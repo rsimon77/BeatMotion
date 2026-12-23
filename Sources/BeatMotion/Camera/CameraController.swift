@@ -1,6 +1,7 @@
 import AVFoundation
 import BeatCore
 import Observation
+import Synchronization
 import Vision
 
 /// Kamerakép → testhelyzetek. A képek csak memóriában léteznek, feldolgozás után eldobjuk őket.
@@ -11,6 +12,15 @@ final class CameraController {
     private(set) var status = Status.off
     /// A legutóbbi képen látott összes alak.
     private(set) var poses: [BodyPose] = []
+    /// A legutóbbi körvonalak; csak bekapcsolt `silhouettesEnabled` mellett frissül.
+    private(set) var silhouettes: SilhouetteFrame?
+    /// Kérhető sziluett-felismerés, alapból kikapcsolva.
+    var silhouettesEnabled = false {
+        didSet {
+            worker.wantsSilhouettes.withLock { $0 = silhouettesEnabled }
+            if !silhouettesEnabled { silhouettes = nil }
+        }
+    }
     @ObservationIgnored var onPoses: (([BodyPose], Double) -> Void)?
     @ObservationIgnored let session = AVCaptureSession()
     @ObservationIgnored private let worker = PoseWorker()
@@ -41,6 +51,12 @@ final class CameraController {
                 self.onPoses?(poses, time)
             }
         }
+        worker.deliverSilhouettes = { [weak self] frame in
+            Task { @MainActor in
+                guard let self, self.status == .running, self.silhouettesEnabled else { return }
+                self.silhouettes = frame
+            }
+        }
         session.beginConfiguration()
         session.inputs.forEach(session.removeInput)
         session.outputs.forEach(session.removeOutput)
@@ -61,6 +77,7 @@ final class CameraController {
         generation += 1
         status = .off
         poses = []
+        silhouettes = nil
         let session = UncheckedBox(session)
         queue.async { session.value.stopRunning() }
     }
@@ -75,6 +92,14 @@ struct UncheckedBox<T>: @unchecked Sendable {
 private final class PoseWorker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     var deliver: (@Sendable ([BodyPose], Double) -> Void)?
     private let request = VNDetectHumanBodyPoseRequest()
+
+    var deliverSilhouettes: (@Sendable (SilhouetteFrame) -> Void)?
+    let wantsSilhouettes = Mutex(false)
+    /// A maszk saját, alacsonyabb rangú sorban fut, hogy a testhelyzet ne késsen.
+    private let maskQueue = DispatchQueue(label: "beatmotion.mask", qos: .userInitiated)
+    private let maskBusy = Mutex(false)
+    /// Csak a kamera sorából írjuk-olvassuk.
+    private var lastMask = 0.0
 
     private static let joints: [(BeatCore.Joint, VNHumanBodyPoseObservation.JointName)] = [
         (.nose, .nose), (.neck, .neck), (.root, .root),
@@ -101,5 +126,27 @@ private final class PoseWorker: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             return points.count >= 5 ? BodyPose(time: time, points: points) : nil
         }
         deliver?(poses, time)
+        outline(image, time: time, aspect: aspect)
+    }
+
+    /// Körülbelül 12 kép/mp (melegedéskor 6); amíg az előző tart, a képet eldobjuk.
+    private func outline(_ image: CVPixelBuffer, time: Double, aspect: Double) {
+        guard wantsSilhouettes.withLock({ $0 }) else { return }
+        let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        // Kis ráhagyás, hogy a kamera ütemének ingadozása ne felezze a gyakoriságot.
+        guard time - lastMask >= (hot ? 1.0 / 6 : 1.0 / 12) - 0.012 else { return }
+        let free = maskBusy.withLock { busy in
+            defer { busy = true }
+            return !busy
+        }
+        guard free else { return }
+        lastMask = time
+        let box = UncheckedBox(image)
+        maskQueue.async { [self] in
+            // A pufferre csak a feldolgozás idejéig hivatkozunk.
+            let outlines = autoreleasepool { PersonOutliner.outlines(in: box.value) }
+            maskBusy.withLock { $0 = false }
+            deliverSilhouettes?(SilhouetteFrame(time: time, aspect: aspect, outlines: outlines))
+        }
     }
 }

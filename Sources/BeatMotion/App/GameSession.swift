@@ -185,6 +185,11 @@ final class GameSession {
         return SceneState.Event(id: item.id, move: item.move, time: item.time, outcome: outcome)
     }
 
+    /// A játékos pillanatnyi testhelyzete a sziluetthez.
+    func currentPose(of id: PlayerID) -> BodyPose? {
+        players.firstIndex { $0.id == id }.flatMap { rounds[$0].pose(at: now) }
+    }
+
     // MARK: - Menet
 
     /// A zene az elejére, állva. A még el sem indított lejátszóhoz nem nyúl (a YouTube tekerésre elindulna).
