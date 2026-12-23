@@ -18,6 +18,19 @@ func worstError(_ grid: BeatGrid, _ beats: [Double], where keep: (Double) -> Boo
     return errors.isEmpty ? .infinity : errors[Int(Double(errors.count - 1) * 0.95)]
 }
 
+/// Szótagszerű, szabálytalan zajlöketek.
+func addSpeech(to audio: inout [Float], from start: Double, to end: Double, seed: UInt64) {
+    var rng = SplitMix64(seed: seed), t = start
+    while t < end {
+        let length = Double.random(in: 0.08...0.3, using: &rng), level = Float.random(in: 0.2...0.8, using: &rng)
+        let first = Int(t * 22050), count = Int(length * 22050)
+        for i in 0..<count where first + i < audio.count {
+            audio[first + i] += level * Float.random(in: -1...1, using: &rng) * min(1, Float(i) / 90) * exp(-Float(i) / (Float(count) * 0.4))
+        }
+        t += Double.random(in: 0.12...0.7, using: &rng)
+    }
+}
+
 @Suite struct TempoChangeTests {
     @Test(arguments: [[(100.0, 40.0), (132, 40)], [(140, 30), (90, 30), (120, 30)], [(120, 40), (126, 40)]])
     func analyzerFollowsMedley(parts: [(Double, Double)]) throws {
@@ -55,19 +68,54 @@ func worstError(_ grid: BeatGrid, _ beats: [Double], where keep: (Double) -> Boo
 
     /// Élő követés: 3 mp-enként az utolsó 40 mp-et elemzi, mint a játék.
     func follow(_ parts: [(bpm: Double, length: Double)], start: BeatGrid) -> (played: BeatGrid, learned: BeatGrid, changedAt: [Double], truth: [Double]) {
-        let m = medley(parts), audio = drumLoop(beats: m.beats, duration: m.duration)
+        let m = medley(parts)
+        return follow(drumLoop(beats: m.beats, duration: m.duration), truth: m.beats, start: start)
+    }
+
+    func follow(_ audio: [Float], truth: [Double], start: BeatGrid) -> (played: BeatGrid, learned: BeatGrid, changedAt: [Double], truth: [Double]) {
         var follower = TempoFollower(known: start), current = start, changedAt: [Double] = []
-        for now in stride(from: 9.0, through: m.duration, by: 3) {
+        for now in stride(from: 9.0, through: Double(audio.count) / 22050, by: 3) {
             let from = max(0, now - 40)
-            guard let heard = BeatAnalyzer.analyze(samples: Array(audio[Int(from * 22050)..<Int(now * 22050)]), sampleRate: 22050, startTime: from)
+            guard let heard = BeatAnalyzer.hear(samples: Array(audio[Int(from * 22050)..<Int(now * 22050)]), sampleRate: 22050, startTime: from)
             else { continue }
-            switch follower.hear(heard, from: from, now: now, current: current) {
+            switch follower.hear(heard.grid, clearSince: heard.clearSince, now: now, current: current) {
             case .same: break
             case .refined(let g): current = g
             case .changed(let g, _): current = g; changedAt.append(now)
             }
         }
-        return (current, follower.known, changedAt, m.beats)
+        return (current, follower.known, changedAt, truth)
+    }
+
+    /// A tárolt ritmus fele annyi, mint amit az elemző hall („Fele tempó”): nem ugrálhat az ütések között.
+    @Test(arguments: [0.2, 0.2 + 60 / 160.0]) func halfTempoRhythmStaysOnItsOwnBeats(anchor: Double) {
+        let start = BeatGrid(bpm: 80, anchors: [anchor], confidence: 1)
+        let r = follow([(160, 120)], start: start)
+        #expect(r.changedAt.isEmpty, "\(r.changedAt)")
+        let expected = stride(from: anchor, to: 119, by: 0.75).map { $0 }
+        #expect(worstError(r.played, expected) { _ in true } < 0.03)
+        #expect(worstError(r.learned, expected) { _ in true } < 0.03)
+    }
+
+    /// Zene, 30 mp beszéd, majd ugyanaz a zene: a beszéd nem új tempó.
+    @Test(arguments: [1, 2, 3, 4, 5, 6] as [UInt64]) func talkingIsNotATempoChange(seed: UInt64) {
+        let beats = Array(stride(from: 0.2, to: 40, by: 0.5)) + Array(stride(from: 70.2, to: 119, by: 0.5))
+        var audio = drumLoop(beats: beats, duration: 120)
+        addSpeech(to: &audio, from: 40, to: 70, seed: seed)
+        let r = follow(audio, truth: beats, start: BeatGrid(bpm: 120, anchors: [0.2], confidence: 1))
+        #expect(r.changedAt.isEmpty, "\(r.changedAt)")
+        #expect(worstError(r.played, beats) { _ in true } < 0.03)
+        #expect(worstError(r.learned, beats) { _ in true } < 0.03)
+    }
+
+    @Test(arguments: [1, 2, 3] as [UInt64]) func rhythmIsFoundAfterALongSpokenIntro(seed: UInt64) throws {
+        let beats = Array(stride(from: 25.2, to: 40, by: 60 / 128.0))
+        var audio = drumLoop(beats: beats, duration: 40)
+        addSpeech(to: &audio, from: 0, to: 25, seed: seed)
+        let grid = try #require(BeatAnalyzer.analyzeClearPart(samples: audio, sampleRate: 22050, startTime: 3))
+        #expect(grid.confidence >= 0.5 && abs(grid.bpm - 128) < 0.7, "\(grid.bpm) \(grid.confidence)")
+        #expect(grid.tempoRange == 128...128, "\(grid.tempoRange)")
+        #expect(worstError(grid, beats.map { $0 + 3 }) { $0 > 30 } < 0.03)
     }
 
     @Test func followsAChangeWhilePlaying() {
@@ -93,7 +141,7 @@ func worstError(_ grid: BeatGrid, _ beats: [Double], where keep: (Double) -> Boo
         let current = BeatGrid(bpm: 120, anchors: [0], confidence: 1)
         var f = TempoFollower(known: current)
         for now in [20.0, 23, 26] {
-            #expect(f.hear(BeatGrid(bpm: 60, anchors: [0], confidence: 1), from: 0, now: now, current: current) == .same)
+            #expect(f.hear(BeatGrid(bpm: 60, anchors: [0], confidence: 1), clearSince: 0, now: now, current: current) == .same)
         }
     }
 
@@ -101,7 +149,7 @@ func worstError(_ grid: BeatGrid, _ beats: [Double], where keep: (Double) -> Boo
         let current = BeatGrid(bpm: 120, anchors: [0], confidence: 1)
         var f = TempoFollower(known: current)
         for now in [20.0, 23, 26] {
-            #expect(f.hear(BeatGrid(bpm: 97, anchors: [0], confidence: 0.3), from: 0, now: now, current: current) == .same)
+            #expect(f.hear(BeatGrid(bpm: 97, anchors: [0], confidence: 0.3), clearSince: nil, now: now, current: current) == .same)
         }
     }
 

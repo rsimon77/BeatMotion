@@ -22,6 +22,7 @@ struct BeatMotionApp: App {
         Window("BeatMotion", id: "main") {
             RootView(model: model)
                 .frame(minWidth: 1200, minHeight: 720)
+                .onAppear { delegate.onQuit = { model.goHome() } }
         }
         .defaultSize(width: 1680, height: 1000)
         .commands {
@@ -40,6 +41,11 @@ struct BeatMotionApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Kilépéskor is elmentjük, amit a zenéről megtudtunk.
+    var onQuit: (() -> Void)?
+
+    func applicationWillTerminate(_ notification: Notification) { onQuit?() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Csomag nélkül (swift run) is rendes, előtérbe hozható alkalmazás legyen.
         NSApp.setActivationPolicy(.regular)

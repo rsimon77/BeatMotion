@@ -9,8 +9,29 @@ public enum BeatAnalyzer {
     static let hop = 220
     static let minimumDuration = 6.0
 
+    public struct Hearing: Sendable {
+        public var grid: BeatGrid
+        /// Innentől a felvétel végéig folyamatosan tiszta a ritmus; `nil`, ha a végén nincs (beszéd, zaj).
+        public var clearSince: Double?
+    }
+
     /// - Parameter startTime: az első minta helye a zenében (mp).
     public static func analyze(samples: [Float], sampleRate: Double, startTime: Double = 0) -> BeatGrid? {
+        hear(samples: samples, sampleRate: sampleRate, startTime: startTime)?.grid
+    }
+
+    /// Beszédes bevezető után csak a zenés részből számol ritmust, hogy a beszéd zaja ne kerüljön bele.
+    public static func analyzeClearPart(samples: [Float], sampleRate: Double, startTime: Double = 0) -> BeatGrid? {
+        guard let all = hear(samples: samples, sampleRate: sampleRate, startTime: startTime) else { return nil }
+        guard let since = all.clearSince, since > startTime + 1 else { return all.grid }
+        // Az első tiszta ablak eleje még belelóghat a beszédbe.
+        let clear = since + 2
+        let rest = Array(samples.dropFirst(Int((clear - startTime) * sampleRate)))
+        guard Double(rest.count) / sampleRate >= 9 else { return all.grid }
+        return analyze(samples: rest, sampleRate: sampleRate, startTime: clear) ?? all.grid
+    }
+
+    public static func hear(samples: [Float], sampleRate: Double, startTime: Double = 0) -> Hearing? {
         guard sampleRate > 0, Double(samples.count) / sampleRate >= minimumDuration else { return nil }
         let audio = resample(samples, from: sampleRate)
         guard vDSP.rootMeanSquare(audio) > 1e-4 else { return nil }
@@ -21,14 +42,15 @@ public enum BeatAnalyzer {
         guard frames.count >= 6 else { return nil }
         // A fluxus akkor ugrik meg, amikor az ütés az ablak végéhez ér; ez az állandó késés korrekciója.
         let latency = Double(fftSize) * 0.68 / workingRate + startTime
-        let confidence = min(1, max(0, (path.clarity - 0.1) / 0.4))
+        let confidence = Self.confidence(path.clarity)
+        let clearSince = path.clearFrame.map { Double($0) / fps + startTime }
 
         let sections = path.sections.compactMap { range -> (times: [Double], fit: LineFit?)? in
             let times = frames.filter { range.contains($0) }.map { $0 / fps + latency }
             return times.isEmpty ? nil : (times, steadyFit(times))
         }
         if sections.count == 1, let fit = sections[0].fit {
-            return BeatGrid(bpm: 60 / fit.slope, anchors: [fit.intercept], confidence: confidence)
+            return Hearing(grid: BeatGrid(bpm: 60 / fit.slope, anchors: [fit.intercept], confidence: confidence), clearSince: clearSince)
         }
         var anchors: [Double] = []
         for (times, fit) in sections {
@@ -46,7 +68,20 @@ public enum BeatAnalyzer {
         guard anchors.count >= 6 else { return nil }
         let tail = zip(anchors.dropFirst(), anchors).map { $0 - $1 }.suffix(8).sorted()
         let period = sections[sections.count - 1].fit?.slope ?? tail[tail.count / 2]
-        return BeatGrid(bpm: 60 / period, anchors: anchors, confidence: confidence)
+        return Hearing(grid: BeatGrid(bpm: 60 / period, anchors: anchors, confidence: confidence), clearSince: clearSince)
+    }
+
+    private static func confidence(_ clarity: Double) -> Double { min(1, max(0, (clarity - 0.1) / 0.4)) }
+
+    /// Az utolsó, megszakítás nélkül tiszta ritmusú rész első ablaka. Négy ablak átlaga számít, hogy egy halk ütem ne szakítsa meg.
+    private static func clearStart(_ clarities: [Double]) -> Int? {
+        var first: Int?
+        for end in clarities.indices.reversed() {
+            let recent = clarities[max(0, end - 3)...end]
+            guard confidence(recent.reduce(0, +) / Double(recent.count)) >= 0.5 else { break }
+            first = end
+        }
+        return first
     }
 
     // MARK: - Lépések
@@ -135,6 +170,8 @@ public enum BeatAnalyzer {
         /// Az első érték helye (az ablak közepe).
         var origin: Int
         var clarity: Double
+        /// Innentől végig tiszta a ritmus.
+        var clearFrame: Int?
         /// Egységes tempójú szakaszok képkockában.
         var sections: [Range<Double>]
 
@@ -193,7 +230,8 @@ public enum BeatAnalyzer {
         for from in back.reversed() { state = from[state]; states.append(state) }
         states.reverse()
 
-        let clarity = zip(states, correlations).map { $1[lags[$0]] }.reduce(0, +) / Double(states.count)
+        let clarities = zip(states, correlations).map { $1[lags[$0]] }
+        let clarity = clarities.reduce(0, +) / Double(clarities.count)
         guard clarity > 0 else { return nil }
         let path = states.map { Double(lags[$0]) }
         let origin = segment / 2
@@ -202,7 +240,7 @@ public enum BeatAnalyzer {
             cuts.append(Double(origin + i * step) - Double(step) / 2)
         }
         cuts.append(.infinity)
-        return TempoPath(lags: path, step: step, origin: origin, clarity: clarity,
+        return TempoPath(lags: path, step: step, origin: origin, clarity: clarity, clearFrame: clearStart(clarities).map { $0 * step },
                          sections: zip(cuts, cuts.dropFirst()).map { $0..<$1 })
     }
 

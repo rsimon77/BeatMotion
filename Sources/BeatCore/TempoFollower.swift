@@ -15,19 +15,29 @@ public struct TempoFollower: Sendable {
     private var pending: BeatGrid?
     /// Ennyi idővel előbb nem írjuk át a pályát, mert a játékos már készül rá.
     static let notice = 2.5
-    static let minimumConfidence = 0.5
+    /// Legalább ennyi ideje tisztán hallható ritmus kell, különben beszéd vagy zaj is „tempót” adna.
+    static let minimumClear = 8.0
 
     public init(known: BeatGrid) { self.known = known }
 
     /// - Parameters:
     ///   - heard: a legutóbbi szakasz elemzése.
-    ///   - from: a szakasz kezdete, `now`: a vége (zenei idő).
+    ///   - clearSince: mióta tiszta a ritmus a szakasz végéig; `now`: a szakasz vége (zenei idő).
     ///   - current: a rács, amelyre a pálya éppen épül.
-    public mutating func hear(_ heard: BeatGrid, from: Double, now: Double, current: BeatGrid) -> Update {
-        guard heard.confidence >= Self.minimumConfidence else { return .same }
+    public mutating func hear(_ heard: BeatGrid, clearSince: Double?, now: Double, current: BeatGrid) -> Update {
+        guard let from = clearSince, now - from >= Self.minimumClear else {
+            pending = nil
+            return .same
+        }
         let ratio = heard.localBPM(at: now - 3) / current.localBPM(at: now - 3)
         // A fele és a dupla tempó ugyanaz a ritmus, csak másképp számolva.
-        let heard = abs(ratio - 0.5) < 0.02 ? heard.scaled(by: 2) : abs(ratio - 2) < 0.06 ? heard.scaled(by: 0.5) : heard
+        let heard = switch ratio {
+        case 0.49...0.51: heard.scaled(by: 2)
+        case 1.94...2.06: Self.halved(heard, like: current, now: now)
+        // Az elemző maga is hallhat fele tempót, a másik ütéstől számolva: ez sem váltás.
+        case 0.97...1.03: Self.halved(heard.scaled(by: 2), like: current, now: now)
+        default: heard
+        }
 
         let error = Self.mismatch(heard, current, in: (now - 5)...now)
         let period = 60 / heard.localBPM(at: now - 2)
@@ -50,9 +60,19 @@ public struct TempoFollower: Sendable {
         return .changed(current.spliced(with: heard, from: now + Self.notice), from: now + Self.notice)
     }
 
+    /// Fele tempónál minden második ütés marad: az a fele, amelyik a mostani rácsra esik.
+    private static func halved(_ heard: BeatGrid, like current: BeatGrid, now: Double) -> BeatGrid {
+        var shifted = heard
+        shifted.anchors = heard.anchors.count > 1 ? Array(heard.anchors.dropFirst()) : [heard.anchors[0] + heard.period]
+        let recent = (now - 5)...now
+        let a = heard.scaled(by: 0.5), b = shifted.scaled(by: 0.5)
+        return mismatch(a, current, in: recent) <= mismatch(b, current, in: recent) ? a : b
+    }
+
     private mutating func learn(_ heard: BeatGrid, from: Double, now: Double) {
         guard Self.mismatch(heard, known, in: from...now) > 0.015 else { return }
         known = known.spliced(with: heard, from: from, to: now)
+        known.confidence = max(known.confidence, 0.5)
     }
 
     /// Két rács ütéseinek jellemző (80%-os) távolsága az adott időszakban.
