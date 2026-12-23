@@ -1,15 +1,14 @@
-import BeatCore
 import Foundation
 
 /// A bemutató figura testhelyzetei. Hátulról látjuk, a játékos bal keze a képen balra van.
 /// Egység a világ métere, a padló y = 0.
-struct NeonFigure {
-    var joints: [Joint: SIMD2<Float>]
-    var head: SIMD2<Float>
+public struct NeonFigure: Sendable {
+    public var joints: [Joint: SIMD2<Float>]
+    public var head: SIMD2<Float>
     /// A mozdulat szempontjából fontos végtagok, ezek aranyszínűek.
-    var key: Set<Joint>
+    public var key: Set<Joint>
 
-    static let neutral = NeonFigure(joints: [
+    public static let neutral = NeonFigure(joints: [
         .neck: [0, 1.84], .root: [0, 1.12],
         .leftShoulder: [-0.33, 1.78], .rightShoulder: [0.33, 1.78],
         .leftElbow: [-0.50, 1.42], .rightElbow: [0.50, 1.42],
@@ -23,13 +22,13 @@ struct NeonFigure {
     private static let rightArm: Set<Joint> = [.rightElbow, .rightWrist]
     private static let legs: Set<Joint> = [.leftKnee, .rightKnee, .leftAnkle, .rightAnkle]
 
-    init(joints: [Joint: SIMD2<Float>], head: SIMD2<Float>, key: Set<Joint>) {
+    public init(joints: [Joint: SIMD2<Float>], head: SIMD2<Float>, key: Set<Joint>) {
         self.joints = joints
         self.head = head
         self.key = key
     }
 
-    init(_ move: Move) {
+    public init(_ move: Move) {
         self = Self.neutral
         func set(_ joint: Joint, _ x: Float, _ y: Float) { joints[joint] = [x, y] }
         switch move {

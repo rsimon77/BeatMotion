@@ -14,6 +14,7 @@ struct NeonPipeline {
     let queue: any MTLCommandQueue
     let background: any MTLRenderPipelineState
     let capsules: any MTLRenderPipelineState
+    let walls: any MTLRenderPipelineState
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
@@ -40,6 +41,7 @@ struct NeonPipeline {
             }
             background = try state("backVertex", "backFragment", blend: false)
             capsules = try state("capsuleVertex", "capsuleFragment", blend: true)
+            walls = try state("wallVertex", "wallFragment", blend: true)
         } catch {
             NSLog("BeatMotion: a Metal árnyalók nem fordultak le: \(error)")
             return nil
@@ -80,9 +82,11 @@ final class NeonRenderer {
             inFlight.signal()
             return nil
         }
-        if scene.seed != worldSeed || scene.sound != world.sound {
-            worldSeed = scene.seed
-            world = World(seed: scene.seed, sound: scene.sound)
+        let leg = scene.isTouring ? WorldTour.leg(atBeat: scene.beat) : (index: 0, veil: 0)
+        let seed = scene.seed &+ UInt64(leg.index) &* 7_919
+        if seed != worldSeed || scene.sound != world.sound {
+            worldSeed = seed
+            world = World(seed: seed, sound: scene.sound)
         }
         index = (index + 1) % buffers.count
         let buffer = buffers[index]
@@ -95,17 +99,35 @@ final class NeonRenderer {
             buffer.contents().copyMemory(from: base + (list.count - count) * stride, byteCount: count * stride)
         }
 
-        var uniforms = Self.uniforms(scene, world: world, width: width, height: height)
+        var uniforms = Self.uniforms(scene, world: world, width: width, height: height, veil: leg.veil)
         let size = MemoryLayout<Uniforms>.stride
         encoder.setRenderPipelineState(pipeline.background)
         encoder.setFragmentBytes(&uniforms, length: size, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        if count > 0 {
+        // a falak a mögöttük lévő szakaszok után, az előttük lévők előtt következnek
+        let skipped = list.count - count
+        var drawn = 0
+        func drawCapsules(upTo end: Int) {
+            let end = min(count, max(0, end))
+            guard end > drawn else { return }
             encoder.setRenderPipelineState(pipeline.capsules)
             encoder.setVertexBytes(&uniforms, length: size, index: 0)
             encoder.setVertexBuffer(buffer, offset: 0, index: 1)
-            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+                                   instanceCount: end - drawn, baseInstance: drawn)
+            drawn = end
         }
+        for wall in composer.walls {
+            drawCapsules(upTo: wall.after - skipped)
+            let length = wall.data.count * MemoryLayout<SIMD4<Float>>.stride
+            encoder.setRenderPipelineState(pipeline.walls)
+            encoder.setVertexBytes(&uniforms, length: size, index: 0)
+            encoder.setVertexBytes(wall.data, length: length, index: 1)
+            encoder.setFragmentBytes(&uniforms, length: size, index: 0)
+            encoder.setFragmentBytes(wall.data, length: length, index: 1)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        drawCapsules(upTo: count)
         encoder.endEncoding()
 
         let semaphore = inFlight, time = gpuTime
@@ -117,7 +139,7 @@ final class NeonRenderer {
         return command
     }
 
-    private static func uniforms(_ scene: SceneState, world: World, width: Int, height: Int) -> Uniforms {
+    private static func uniforms(_ scene: SceneState, world: World, width: Int, height: Int, veil: Double) -> Uniforms {
         let aspect = Float(width) / Float(max(1, height))
         // keskeny ablakban szűkül a látószög, hogy mindkét sáv beleférjen
         let fx = min(2.1 / aspect, 1.65), fy = fx * aspect
@@ -148,6 +170,6 @@ final class NeonRenderer {
             style: [Float(world.celestial.rawValue), Float(world.horizon.rawValue),
                     Float(world.road.rawValue), Float(world.skyExtra.rawValue)],
             sound: [Float(sound.energy), Float(sound.bass), Float(sound.brightness), Float(sound.punch)],
-            extra: [world.variation, world.sunOffset, 0, 0])
+            extra: [world.variation, world.sunOffset, Float(veil), 0])
     }
 }

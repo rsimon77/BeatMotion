@@ -49,3 +49,15 @@ extension SceneState {
         return BodyPose(time: time, points: points)
     }
 }
+
+extension SceneState {
+    /// Egyetlen mozdulat akadálya adott távolságra, szemrevételezéshez.
+    static func obstacle(_ move: Move, ahead: Double, outcome: Event.Outcome = .upcoming, combo: Int = 0,
+                         playerCount: Int = 2) -> SceneState {
+        let players = [PlayerID.regina, .rebeka].prefix(playerCount).map { id in
+            Player(id: id, events: [Event(id: 1, move: move, time: 20 + ahead, beat: 40 + ahead * 2, outcome: outcome),
+                                    Event(id: 2, move: .clap, time: 22 + ahead, beat: 44 + ahead * 2)], combo: combo)
+        }
+        return SceneState(songTime: 20, beat: 40, players: Array(players), seed: 7, sound: .neutral)
+    }
+}

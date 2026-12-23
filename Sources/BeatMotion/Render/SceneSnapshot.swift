@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 enum SceneSnapshot {
     enum Failure: Error { case noMetal, renderFailed, writeFailed }
 
-    @MainActor static func png(of scene: SceneState, width: Int, height: Int, at url: URL) throws {
+    /// A GPU-időt adja vissza másodpercben.
+    @discardableResult
+    @MainActor static func png(of scene: SceneState, width: Int, height: Int, at url: URL) throws -> Double {
         guard let pipeline = NeonPipeline.shared, let renderer = NeonRenderer(pipeline: pipeline) else {
             throw Failure.noMetal
         }
@@ -38,5 +40,6 @@ enum SceneSnapshot {
         else { throw Failure.writeFailed }
         CGImageDestinationAddImage(destination, image, nil)
         guard CGImageDestinationFinalize(destination) else { throw Failure.writeFailed }
+        return command.gpuEndTime - command.gpuStartTime
     }
 }

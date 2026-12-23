@@ -9,7 +9,8 @@ struct World: Equatable {
     enum RoadStyle: Int, CaseIterable { case lines, checker, chevrons, waves, diamonds }
     enum SkyExtra: Int, CaseIterable { case comets, aurora, lasers, ceiling }
     enum Roadside: Int, CaseIterable { case pylons, arches, rings, crystals }
-    enum GateShape: Int, CaseIterable { case octagon, arch, peak, hexagon, portal }
+    /// Az akadályok csíkozása.
+    enum Pattern: Int, CaseIterable { case diagonal, waves, chevrons, checker, sunburst }
 
     /// Összehangolt neon-retro színsor, a melegtől a hideg felé.
     struct Palette: Equatable {
@@ -43,7 +44,7 @@ struct World: Equatable {
     var road: RoadStyle
     var skyExtra: SkyExtra
     var roadside: Roadside
-    var gate: GateShape
+    var pattern: Pattern
     var sound: SoundProfile
     /// 0…1, az árnyaló apró véletlenjeihez.
     var variation: Float
@@ -80,7 +81,7 @@ struct World: Equatable {
         road = pick(RoadStyle.allCases) { [1, 0.2 + 1.6 * punch, 0.2 + 1.6 * punch, 0.2 + 1.6 * (1 - punch), 1][$0] }
         skyExtra = pick(SkyExtra.allCases)
         roadside = pick(Roadside.allCases)
-        gate = pick(GateShape.allCases) {
+        pattern = pick(Pattern.allCases) {
             [1, 0.15 + 1.8 * (1 - punch), 0.15 + 1.8 * punch, 0.15 + 1.8 * punch, 0.15 + 1.8 * (1 - punch)][$0]
         }
         variation = Float(unit())

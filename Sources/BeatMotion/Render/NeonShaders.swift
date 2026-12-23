@@ -13,7 +13,7 @@ struct Uniforms {
     float4 skyTop, skyLow, glow, sunTop, sunBottom, grid, silhouette;
     float4 style;   // égitest, horizont, útminta, égi extra
     float4 sound;   // energia, mély, csillogás, ütősség
-    float4 extra;   // világ saját száma 0…1, nap eltolása
+    float4 extra;   // világ saját száma 0…1, nap eltolása, elsötétülés világváltáskor
 };
 
 // MARK: - háttér
@@ -453,6 +453,7 @@ fragment float4 backFragment(BackOut in [[stage_in]], constant Uniforms& u [[buf
     float2 q = float2(ndc.x * u.res.x / u.res.y, ndc.y - u.cam.x);
     float3 col = q.y > 0 ? sky(q, frag, u) : ground(ndc, u);
     if (abs(q.y) < 0.004) col += u.glow.rgb * 0.55 * (1 - abs(q.y) / 0.004);
+    col *= 1 - 0.92 * smoothstep(0.0, 1.0, u.extra.z);
     return float4(col, 1);
 }
 
@@ -517,5 +518,129 @@ fragment float4 capsuleFragment(CapsuleOut in [[stage_in]]) {
     float a = in.color.a;
     // előszorzott alfa: a mag takar, az udvar hozzáadódik
     return float4(rgb * core * a + in.color.rgb * halo * a, core * a);
+}
+
+// MARK: - csíkos akadályok
+
+struct Wall {
+    float4 place;   // x, z, hossz, átlátszóság
+    float4 tint;    // szín, erő
+    float4 box;     // bal alsó és jobb felső sarok
+    float4 state;   // szürkeség, szétesés, felvillanás, testrészek száma
+    float4 look;    // csíkozás fajtája
+    float4 limbs[24]; // páronként: két végpont; sugár, fontos-e
+};
+
+struct WallOut { float4 position [[position]]; };
+
+vertex WallOut wallVertex(uint vid [[vertex_id]], constant Uniforms& u [[buffer(0)]], constant Wall& w [[buffer(1)]]) {
+    float2 low = float2(1e6), high = float2(-1e6);
+    for (uint i = 0; i < 8; i++) {
+        float3 corner = float3(w.place.x + (i & 1 ? w.box.z : w.box.x), i & 2 ? w.box.w : w.box.y,
+                               w.place.y + (i & 4 ? w.place.z : 0.0));
+        float2 s = project(corner, u).xy;
+        low = min(low, s);
+        high = max(high, s);
+    }
+    float margin = 0.3 * u.res.w * u.res.y * 0.5 / max(w.place.y, 0.6);
+    low -= margin; high += margin;
+    float2 p = float2(vid & 1 ? high.x : low.x, vid >> 1 ? high.y : low.y);
+    WallOut o;
+    o.position = float4(p.x / u.res.x * 2 - 1, 1 - p.y / u.res.y * 2, 0, 1);
+    return o;
+}
+
+/// A képpont helye a z mélységben, az akadály saját koordinátáiban.
+static float2 wallPoint(float2 ndc, float z, constant Uniforms& u, constant Wall& w) {
+    float far = clamp((z - u.cam.z) / 25.0, 0.0, 2.0);
+    return float2(ndc.x * z / u.res.z - u.lane.w * far * far - w.place.x, u.cam.y + (ndc.y - u.cam.x) * z / u.res.w);
+}
+
+/// x: távolság az anyagtól, y: távolság a lyuk szélétől (befelé negatív), z: fontos testrész van-e a közelben.
+static float3 wallDistance(float2 p, constant Wall& w) {
+    float2 q = abs(p - (w.box.xy + w.box.zw) * 0.5) - (w.box.zw - w.box.xy) * 0.5;
+    float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+    float body = 1e3, key = 1e3;
+    int count = min(int(w.state.w), 12);
+    for (int i = 0; i < count; i++) {
+        float4 ab = w.limbs[i * 2], info = w.limbs[i * 2 + 1];
+        float2 d = p - ab.xy, axis = ab.zw - ab.xy;
+        float h = clamp(dot(d, axis) / max(dot(axis, axis), 0.0001), 0.0, 1.0);
+        float e = length(d - axis * h) - info.x;
+        body = min(body, e);
+        if (info.y > 0.5) key = min(key, e);
+    }
+    return float3(max(box, -body), body, key <= body + 0.03 && (count == 0 || body < 0.12) ? 1.0 : 0.0);
+}
+
+/// 0…1 csíkminta; `w` a képpont mérete méterben.
+static float wallStripe(float2 p, int kind, float px) {
+    float s;
+    if (kind == 1) s = p.y * 1.7 + 0.32 * sin(p.x * 3.4);
+    else if (kind == 2) s = p.y * 1.5 - abs(p.x) * 1.3;
+    else if (kind == 3) {
+        float2 f = p * 1.75;
+        float2 c = smoothstep(-px * 1.75, px * 1.75, abs(fract(f) - 0.5) - 0.25);
+        return c.x + c.y - 2 * c.x * c.y;
+    }
+    else if (kind == 4) s = atan2(p.y - 1.3, p.x) * 18.0 / 6.2831853;
+    else s = (p.x + p.y) * 1.25;
+    float soft = kind == 4 ? px * 2.9 / max(length(p - float2(0, 1.3)), 0.05) : px * 1.8;
+    return smoothstep(-soft, soft, abs(fract(s) - 0.5) - 0.25);
+}
+
+fragment float4 wallFragment(WallOut in [[stage_in]], constant Uniforms& u [[buffer(0)]], constant Wall& w [[buffer(1)]]) {
+    float2 ndc = float2(in.position.x / u.res.x * 2 - 1, 1 - in.position.y / u.res.y * 2);
+    float z0 = w.place.y, z = z0, back = z0 + w.place.z;
+    float px = 2 * z0 / (u.res.w * u.res.y);
+    float2 p = wallPoint(ndc, z, u, w), front = p;
+    float3 d = wallDistance(p, w), edge = d;
+    bool face = d.x < 0, solid = face;
+    if (!solid) {
+        // az oldallapokat a látósugár mentén keressük
+        float slope = max(length(float2(ndc.x / u.res.z, (ndc.y - u.cam.x) / u.res.w)), 0.02);
+        for (int i = 0; i < 14; i++) {
+            z += max(d.x, 0.012) / slope;
+            if (z > back) break;
+            p = wallPoint(ndc, z, u, w);
+            d = wallDistance(p, w);
+            if (d.x < 0.006) { solid = true; break; }
+        }
+    }
+    float3 tint = w.tint.rgb, gold = float3(1.0, 0.80, 0.30);
+    float strength = w.tint.w, grey = w.state.x, flash = w.state.z;
+    float3 rim = mix(mix(tint, float3(1.0), 0.45), gold, edge.z);
+    float3 flat_ = float3(0.45, 0.43, 0.52);
+    tint = mix(tint, flat_, grey);
+    rim = mix(rim, flat_ * 1.3, grey);
+
+    float alpha = w.place.w, cover = 0;
+    float3 col = float3(0);
+    if (solid) {
+        float stripe = wallStripe(p, int(w.look.x), px);
+        col = mix(tint * 0.20 + float3(0.020, 0.008, 0.05), tint * 0.92, stripe);
+        col *= 0.42 + 0.58 * strength;
+        if (!face) col *= 0.45 * exp(-(z - z0) * 0.45);
+        cover = 1;
+    } else if (edge.y < 0) {
+        // a lyuk kissé sötét, hogy fényes ég előtt is kirajzolódjon
+        cover = 0.84;
+    }
+    // izzó perem a lyuk és a tömb szélén
+    float a = abs(edge.x);
+    float core = 1 - smoothstep(0.028, 0.028 + px * 1.5, a);
+    float halo = exp(-a * 11.0) * (0.35 + 0.35 * strength + 1.1 * flash) * (1 - grey);
+    float3 rimColor = rim * (0.45 + 0.55 * strength);
+    col = mix(col, rimColor, core);
+    cover = max(cover, core);
+    float3 light = rimColor * halo * (1 - core) * 0.75;
+    col += tint * flash * 0.25 * float(solid);
+
+    if (w.state.y > 0) {
+        float n = hash2(floor(front * 8.0) + 3.0);
+        float keep = 1 - smoothstep(n * 0.8, n * 0.8 + 0.2, w.state.y);
+        alpha *= keep * (1 - 0.6 * w.state.y);
+    }
+    return float4((col * cover + light) * alpha, cover * alpha);
 }
 """

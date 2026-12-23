@@ -172,7 +172,7 @@ final class GameSession {
                                      pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
         }
         return SceneState(songTime: time, beat: grid.beat(at: time), players: states,
-                          seed: song.seed, sound: song.sound ?? .neutral)
+                          seed: song.seed, sound: song.sound ?? .neutral, isTouring: true)
     }
 
     private static func event(_ item: EventTrack.Item) -> SceneState.Event {

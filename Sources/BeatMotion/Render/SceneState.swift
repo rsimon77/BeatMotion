@@ -29,4 +29,6 @@ struct SceneState {
     /// A zene saját száma: ugyanaz a seed és hangzás mindig ugyanazt a világot adja.
     var seed: UInt64 = 1
     var sound = SoundProfile.neutral
+    /// Hosszú zenénél új világokba visz az út.
+    var isTouring = false
 }

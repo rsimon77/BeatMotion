@@ -23,6 +23,36 @@ enum UISnapshots {
         }
     }
 
+    /// `--obstacle-snapshots <mappa>`: minden mozdulat akadálya távolról, közelről és átfutás közben.
+    static func obstacles(into directory: URL) {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let shots: [(String, Double, SceneState.Event.Outcome, Int)] = [
+                ("1-tavol", 1.4, .upcoming, 0), ("2-kozel", 0.3, .upcoming, 12),
+                ("3-talalat", -0.35, .hit(.perfect), 30), ("4-hiba", -0.35, .missed, 0),
+            ]
+            var slowest = 0.0
+            for move in Move.allCases {
+                for (name, ahead, outcome, combo) in shots {
+                    let time = try SceneSnapshot.png(of: .obstacle(move, ahead: ahead, outcome: outcome, combo: combo),
+                                          width: 1920, height: 1080,
+                                          at: directory.appending(path: "\(move.rawValue)-\(name).png"))
+                    slowest = max(slowest, time)
+                }
+            }
+            for beat in [120.0, 127.0, 129.0, 136.0, 264.0] {
+                var scene = SceneState.demo(time: beat / 2, seed: 7)
+                scene.isTouring = true
+                try SceneSnapshot.png(of: scene, width: 960, height: 540,
+                                      at: directory.appending(path: "vilag-\(1000 + Int(beat)).png"))
+            }
+            print(String(format: "leglassabb képkocka: %.1f ms", slowest * 1000))
+        } catch {
+            FileHandle.standardError.write(Data("Nem sikerült a képek mentése: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+
     private static func screens(scratch: URL) -> [(String, AnyView)] {
         let empty = AppModel(library: Library(file: scratch.appending(path: "ures.json")))
         empty.homeError = "Ez nem YouTube-link. Másold ki a videó címét a böngészőből, például: youtube.com/watch?v=…"
