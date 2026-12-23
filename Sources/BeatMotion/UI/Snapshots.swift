@@ -1,0 +1,118 @@
+import AppKit
+import BeatCore
+import SwiftUI
+
+/// `--ui-snapshots <mappa>`: minden képernyő mintaadatokkal PNG-be. Kamerát és hangfigyelést nem indít.
+@MainActor
+enum UISnapshots {
+    static func run(into directory: URL) {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let scratch = FileManager.default.temporaryDirectory.appending(path: "beatmotion-ui-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            for (suffix, size) in [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 800))] {
+                for (name, view) in screens(scratch: scratch) {
+                    try render(view, size: size, to: directory.appending(path: "\(name)-\(suffix).png"))
+                }
+            }
+        } catch {
+            FileHandle.standardError.write(Data("Nem sikerült a képek mentése: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+
+    private static func screens(scratch: URL) -> [(String, AnyView)] {
+        let empty = AppModel(library: Library(file: scratch.appending(path: "ures.json")))
+        empty.homeError = "Ez nem YouTube-link. Másold ki a videó címét a böngészőből, például: youtube.com/watch?v=…"
+
+        let library = Library(file: scratch.appending(path: "tele.json"))
+        let samples: [(String, Song.Source, Double, [String: Int])] = [
+            ("Régi nyári sláger", .file(path: "/nincs/ilyen.mp3"), 96, ["Regina": 8250]),
+            ("Karácsonyi buli mix", .youtube(id: "aaaaaaaaaaa"), 128, ["Rebeka": 23100]),
+            ("Táncoljunk együtt! (hivatalos videó, hosszú című változat)", .youtube(id: "bbbbbbbbbbb"), 104,
+             ["Regina": 41800, "Rebeka": 39250]),
+        ]
+        for (title, source, bpm, best) in samples {
+            var song = library.song(for: source, title: title)
+            song.grid = BeatGrid(bpm: bpm, anchors: [0], confidence: 1)
+            song.best = best
+            library.store(song)
+        }
+        let full = AppModel(library: library)
+
+        var regina = HUDData(id: .regina)
+        regina.score = 24_850; regina.combo = 27; regina.bestCombo = 41
+        regina.grade = .perfect; regina.nextMove = .leftHandUp; regina.isRecord = true
+        regina.counts = [.perfect: 31, .great: 12, .good: 6, .ok: 3, .miss: 4]
+        var rebeka = HUDData(id: .rebeka)
+        rebeka.score = 21_300; rebeka.combo = 8; rebeka.bestCombo = 22
+        rebeka.grade = .miss; rebeka.nextMove = .squat
+        rebeka.counts = [.perfect: 22, .great: 15, .good: 9, .ok: 4, .miss: 6]
+
+        var standing = regina
+        standing.calibration = 0.7
+        var hidden = rebeka
+        hidden.calibration = 0; hidden.isVisible = false
+
+        let camera = CameraController()
+        func game(_ phase: GameSession.Phase, _ players: [HUDData], video: Bool = true,
+                  change: (inout GameScreenData) -> Void = { _ in }) -> AnyView {
+            var data = GameScreenData(phase: phase, players: players)
+            change(&data)
+            let stage = NeonStage(id: "minta", scene: demoScene(playerCount: players.count))
+            return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil, showsVideo: video))
+        }
+        func preparing(_ stage: PreparingStage) -> AnyView {
+            AnyView(PreparingLayout(stage: stage, title: "Táncoljunk együtt!", progress: 0.55,
+                                    player: nil, showsVideo: true))
+        }
+
+        return [
+            ("01-fooldal", AnyView(HomeView(model: full))),
+            ("02-fooldal-ures", AnyView(HomeView(model: empty))),
+            ("03-figyeles", preparing(.listening)),
+            ("04-nincs-hang", preparing(.noSound)),
+            ("05-ritmus-megvan", preparing(.found(bpm: 128))),
+            ("06-ritmus-javitas", AnyView(RhythmLayout(
+                title: "Táncoljunk együtt!", grid: BeatGrid(bpm: 128, anchors: [0], confidence: 0.3), tapCount: 3,
+                player: nil, showsVideo: true, screenDelay: 0.05))),
+            ("07-kalibracio", game(.calibrating, [standing, hidden])),
+            ("08-visszaszamlalas", game(.countdown(3), [regina, rebeka])),
+            ("09-jatek", game(.playing, [regina, rebeka])),
+            ("10-jatek-hang", game(.playing, [regina], video: false) { $0.isWaitingForMusic = true }),
+            ("11-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true }),
+            ("12-nincs-kamera", game(.calibrating, [regina]) { $0.cameraStatus = .denied }),
+            ("13-eredmeny", game(.finished, [regina, rebeka])),
+            ("14-eredmeny-egyedul", game(.finished, [rebeka], video: false)),
+            ("15-beallitasok", AnyView(SettingsView(library: library)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: .infinity, maxHeight: .infinity))),
+        ]
+    }
+
+    private static func render(_ view: AnyView, size: CGSize, to url: URL) throws {
+        let root = view
+            .frame(width: size.width, height: size.height)
+            .background(Theme.night)
+            .foregroundStyle(Theme.text)
+            .tint(Theme.gold)
+            .environment(\.isSnapshot, true)
+            .environment(\.colorScheme, .dark)
+        let host = NSHostingView(rootView: root)
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        guard let image = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0) else { throw CocoaError(.fileWriteUnknown) }
+        image.size = size
+        host.cacheDisplay(in: host.bounds, to: image)
+        guard let png = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+        try png.write(to: url)
+    }
+}

@@ -1,1 +1,55 @@
-@main struct X { static func main() {} }
+import AppKit
+import SwiftUI
+
+@main
+enum BeatMotionMain {
+    @MainActor static func main() {
+        let arguments = CommandLine.arguments
+        // Rejtett kapcsoló: a képernyők PNG-be rajzolása kamera és hangfigyelés nélkül.
+        if let i = arguments.firstIndex(of: "--ui-snapshots"), i + 1 < arguments.count {
+            UISnapshots.run(into: URL(filePath: arguments[i + 1], directoryHint: .isDirectory))
+        } else {
+            BeatMotionApp.main()
+        }
+    }
+}
+
+struct BeatMotionApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        Window("BeatMotion", id: "main") {
+            RootView(model: model)
+                .frame(minWidth: 1200, minHeight: 720)
+        }
+        .defaultSize(width: 1680, height: 1000)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Beállítások…") { model.showSettings = true }
+                    .keyboardShortcut(",")
+                    .disabled(!model.isHome)
+            }
+            CommandGroup(replacing: .newItem) {
+                Button("Fájl kiválasztása…") { model.showFileImporter = true }
+                    .keyboardShortcut("o")
+                    .disabled(!model.isHome)
+            }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Csomag nélkül (swift run) is rendes, előtérbe hozható alkalmazás legyen.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        DispatchQueue.main.async {
+            guard let window = NSApp.windows.first else { return }
+            window.collectionBehavior.insert(.fullScreenPrimary)
+            if let screen = window.screen { window.setFrame(screen.visibleFrame, display: true) }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
