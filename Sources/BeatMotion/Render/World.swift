@@ -6,7 +6,7 @@ struct World: Equatable {
     // Az esetek sorrendje egyezik az árnyaló sorszámaival.
     enum Celestial: Int, CaseIterable { case stripedSun, ringedPlanet, twinMoons, wireSphere, portalRings }
     enum Horizon: Int, CaseIterable { case skyline, mountains, pyramids, palms, prisms, domes }
-    enum Road: Int, CaseIterable { case lines, checker, chevrons, waves, diamonds }
+    enum RoadStyle: Int, CaseIterable { case lines, checker, chevrons, waves, diamonds }
     enum SkyExtra: Int, CaseIterable { case comets, aurora, lasers, ceiling }
     enum Roadside: Int, CaseIterable { case pylons, arches, rings, crystals }
     enum GateShape: Int, CaseIterable { case octagon, arch, peak, hexagon, portal }
@@ -40,7 +40,7 @@ struct World: Equatable {
     var palette: Palette
     var celestial: Celestial
     var horizon: Horizon
-    var road: Road
+    var road: RoadStyle
     var skyExtra: SkyExtra
     var roadside: Roadside
     var gate: GateShape
@@ -49,10 +49,8 @@ struct World: Equatable {
     var variation: Float
     var sunOffset: Float
 
-    /// Méter / zenei másodperc.
-    var speed: Double { 3.4 + 2.4 * sound.energy }
-    /// Az út menti tárgyak távolsága méterben.
-    var roadsideSpacing: Double { 8 - 4.5 * sound.energy }
+    /// Az út menti tárgyak távolsága méterben: két vagy négy ütem, így ütésre suhannak el.
+    var roadsideSpacing: Double { Road.metresPerBeat * (sound.energy > 0.35 ? 2 : 4) }
     /// A távoli útszakasz legnagyobb oldalkilengése méterben.
     var curve: Double { 0.5 + 3.2 * sound.energy }
 
@@ -79,7 +77,7 @@ struct World: Equatable {
         horizon = pick(Horizon.allCases)
         // ütős zene: szögletes formák, sima zene: kerekek
         let punch = sound.punch
-        road = pick(Road.allCases) { [1, 0.2 + 1.6 * punch, 0.2 + 1.6 * punch, 0.2 + 1.6 * (1 - punch), 1][$0] }
+        road = pick(RoadStyle.allCases) { [1, 0.2 + 1.6 * punch, 0.2 + 1.6 * punch, 0.2 + 1.6 * (1 - punch), 1][$0] }
         skyExtra = pick(SkyExtra.allCases)
         roadside = pick(Roadside.allCases)
         gate = pick(GateShape.allCases) {

@@ -6,8 +6,8 @@ extension SceneState {
     static func demo(time: Double, playerCount: Int = 2, seed: UInt64 = 1,
                      sound: SoundProfile = .neutral) -> SceneState {
         let spacing = 1.5
-        let moves: [Move] = [.bothHandsUp, .wideStance, .leftHandUp, .squat, .clap,
-                             .leanLeft, .rightHandUp, .jump, .leanRight]
+        let moves: [Move] = [.bothHandsUp, .stepLeft, .leftHandUp, .squat, .clap, .jump,
+                             .stepRight, .leanLeft, .rightHandUp, .wideStance, .leanRight]
         let ids: [PlayerID] = [.regina, .rebeka]
         let players = ids.prefix(max(1, min(2, playerCount))).enumerated().map { lane, id -> Player in
             let shift = lane * 4
@@ -20,7 +20,7 @@ extension SceneState {
                     let roll = (k * 7 + lane * 3) % 10
                     outcome = roll == 9 ? .missed : .hit(roll < 4 ? .perfect : roll < 7 ? .great : .good)
                 }
-                return Event(id: k, move: moves[(k + shift) % moves.count], time: due, outcome: outcome)
+                return Event(id: k, move: moves[(k + shift) % moves.count], time: due, beat: due * 2, outcome: outcome)
             }
             let current = events.min { abs($0.time - time) < abs($1.time - time) }!
             let weight = max(0, min(1, (0.6 - abs(current.time - time)) / 0.35))

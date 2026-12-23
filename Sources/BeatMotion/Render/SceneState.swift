@@ -8,6 +8,8 @@ struct SceneState {
         var move: Move
         /// Zenei idő, amikor a mozdulatnak kész kell lennie.
         var time: Double
+        /// Ugyanez ütemben; az út ehhez igazodik.
+        var beat: Double
         var outcome = Outcome.upcoming
     }
 

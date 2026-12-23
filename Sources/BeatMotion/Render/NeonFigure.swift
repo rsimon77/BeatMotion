@@ -86,6 +86,18 @@ struct NeonFigure {
             set(.leftElbow, -0.76, 1.34); set(.rightElbow, 0.76, 1.34)
             set(.leftWrist, -0.09, 1.55); set(.rightWrist, 0.09, 1.55)
             key = Self.leftArm.union(Self.rightArm)
+        case .stepLeft, .stepRight:
+            // a test már a kilépő láb felé tart, a másik láb még hátul van
+            let side: Float = move == .stepLeft ? -1 : 1
+            let shift: Float = 0.24 * side
+            for joint in [Joint.neck, .root, .leftShoulder, .rightShoulder, .leftHip, .rightHip,
+                          .leftElbow, .rightElbow, .leftWrist, .rightWrist] { joints[joint]!.x += shift }
+            head.x += shift
+            let lead: (Joint, Joint) = side < 0 ? (.leftKnee, .leftAnkle) : (.rightKnee, .rightAnkle)
+            let trail: (Joint, Joint) = side < 0 ? (.rightKnee, .rightAnkle) : (.leftKnee, .leftAnkle)
+            set(lead.0, side * 0.72, 0.64); set(lead.1, side * 1.02, 0.09)
+            set(trail.0, side * -0.08, 0.58); set(trail.1, side * -0.34, 0.09)
+            key = [lead.0, lead.1]
         case .jump:
             let lift: Float = 0.55
             set(.leftElbow, -0.72, 1.72); set(.rightElbow, 0.72, 1.72)

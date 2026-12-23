@@ -146,20 +146,36 @@ struct GameLayout: View {
                 Button("Kihagyás", action: actions.skip)
                     .buttonStyle(.primary)
                     .disabled(!data.players.contains(where: \.isVisible))
-                Button("Kilépés", action: actions.exit).buttonStyle(.big).keyboardShortcut(.cancelAction)
+                Button("Vissza a zenékhez", action: actions.exit).buttonStyle(.big).keyboardShortcut(.cancelAction)
             }
         }
         .padding(28)
+    }
+
+    /// Játék közben is mindig látszik, hogy bármikor másik klipet lehessen választani.
+    private var back: some View {
+        ViewThatFits(in: .horizontal) {
+            backButton { Label("Vissza a zenékhez", systemImage: "chevron.left") }
+            backButton { Label("Vissza", systemImage: "chevron.left") }
+            backButton { Image(systemName: "chevron.left") }
+        }
+    }
+
+    private func backButton(@ViewBuilder label: () -> some View) -> some View {
+        Button(action: actions.exit) { label().lineLimit(1).fixedSize() }
+            .buttonStyle(BigButtonStyle(kind: .secondary, size: 22))
+            .accessibilityLabel("Vissza a zenékhez")
+            .opacity(data.isPaused ? 0 : 1)
     }
 
     @ViewBuilder private var play: some View {
         HStack(alignment: .top) {
             ForEach(Array(data.players.enumerated()), id: \.element.id) { index, player in
                 let isRight = index == 1
-                if isRight { Spacer(minLength: 16) }
+                if isRight { Spacer(minLength: 12); back; Spacer(minLength: 12) }
                 PlayerHUD(data: player, alignment: isRight ? .trailing : .leading)
             }
-            if data.players.count == 1 { Spacer() }
+            if data.players.count == 1 { Spacer(minLength: 12); back }
         }
         .padding(28)
 
@@ -174,7 +190,7 @@ struct GameLayout: View {
             MessageCard(title: "Szünet", message: nil) {
                 Button("Folytatás", action: actions.pause).buttonStyle(.primary)
                 Button("Újrakezdés", action: actions.restart).buttonStyle(.big)
-                Button("Kilépés", action: actions.exit).buttonStyle(.big)
+                Button("Vissza a zenékhez", action: actions.exit).buttonStyle(.big)
             }
         }
         // Esc és szóköz: szünet, illetve folytatás.

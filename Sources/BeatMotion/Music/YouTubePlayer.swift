@@ -32,6 +32,8 @@ final class YouTubePlayer: NSObject, MusicPlayer {
 
     func play() { run("player.playVideo()") }
     func pause() { run("player.pauseVideo()") }
+    /// 0…100
+    func setVolume(_ volume: Int) { run("player.setVolume(\(volume))") }
     func seek(to time: Double) {
         clock.add(host: Self.hostNow, song: time, playing: false)
         run("player.seekTo(\(time), true)")

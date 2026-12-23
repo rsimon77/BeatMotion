@@ -37,6 +37,7 @@ struct MovePictogram: View {
             var neck = (50.0, 33.0), hip = (50.0, 60.0)
             var left = [(34.0, 45.0), (30.0, 60.0)], right = [(66.0, 45.0), (70.0, 60.0)]
             var legLeft = [(42.0, 77.0), (40.0, 94.0)], legRight = [(58.0, 77.0), (60.0, 94.0)]
+            var extra: [[(Double, Double)]] = []
             let upLeft = [(30.0, 28.0), (26.0, 8.0)], upRight = [(70.0, 28.0), (74.0, 8.0)]
             switch move {
             case .leftHandUp: left = upLeft
@@ -55,12 +56,22 @@ struct MovePictogram: View {
                 head = (74, 26); neck = (68, 37); right = [(84, 48), (88, 64)]; left = [(48, 38), (38, 52)]
             case .clap:
                 left = [(28, 50), (48, 45)]; right = [(72, 50), (52, 45)]
+            case .stepLeft, .stepRight:
+                // Oldalra kilépő láb és egy nagy nyíl a lépés irányába.
+                let side = move == .stepLeft ? -1.0 : 1.0
+                func at(_ x: Double, _ y: Double) -> (Double, Double) { (50 + side * x, y) }
+                head = at(-8, 20); neck = at(-10, 33); hip = at(-10, 58)
+                let front = [at(4, 46), at(2, 60)], back = [at(-26, 45), at(-32, 58)]
+                let lead = [at(8, 74), at(20, 94)], trail = [at(-15, 76), at(-18, 94)]
+                left = side < 0 ? front : back; right = side < 0 ? back : front
+                legLeft = side < 0 ? lead : trail; legRight = side < 0 ? trail : lead
+                extra = [[at(20, 38), at(46, 38)], [at(35, 27), at(46, 38), at(35, 49)]]
             case .jump:
                 head = (50, 14); neck = (50, 26); hip = (50, 50)
                 left = [(32, 26), (24, 10)]; right = [(68, 26), (76, 10)]
                 legLeft = [(34, 62), (40, 76)]; legRight = [(66, 62), (60, 76)]
             }
-            lines = [[neck, hip], [neck] + left, [neck] + right, [hip] + legLeft, [hip] + legRight]
+            lines = [[neck, hip], [neck] + left, [neck] + right, [hip] + legLeft, [hip] + legRight] + extra
         }
     }
 }

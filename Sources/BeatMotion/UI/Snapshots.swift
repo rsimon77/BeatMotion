@@ -41,14 +41,16 @@ enum UISnapshots {
             library.store(song)
         }
         let full = AppModel(library: library)
+        let soloLibrary = Library(file: scratch.appending(path: "egyedul.json"))
+        soloLibrary.settings.players = [.rebeka]
 
         var regina = HUDData(id: .regina)
         regina.score = 24_850; regina.combo = 27; regina.bestCombo = 41
-        regina.grade = .perfect; regina.nextMove = .leftHandUp; regina.isRecord = true
+        regina.grade = .perfect; regina.points = 1500; regina.nextMove = .stepLeft; regina.isRecord = true
         regina.counts = [.perfect: 31, .great: 12, .good: 6, .ok: 3, .miss: 4]
         var rebeka = HUDData(id: .rebeka)
-        rebeka.score = 21_300; rebeka.combo = 8; rebeka.bestCombo = 22
-        rebeka.grade = .miss; rebeka.nextMove = .squat
+        rebeka.score = 21_300; rebeka.combo = 10; rebeka.points = 900; rebeka.bestCombo = 22
+        rebeka.grade = .great; rebeka.nextMove = .jump
         rebeka.counts = [.perfect: 22, .great: 15, .good: 9, .ok: 4, .miss: 6]
 
         var standing = regina
@@ -77,6 +79,7 @@ enum UISnapshots {
         return [
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
+            ("02b-fooldal-egyedul", AnyView(HomeView(model: AppModel(library: soloLibrary)))),
             ("03-figyeles", preparing(.listening)),
             ("04-nincs-hang", preparing(.noSound)),
             ("05-ritmus-megvan", preparing(.found(bpm: 128))),

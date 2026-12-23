@@ -9,6 +9,8 @@ struct HUDData: Identifiable {
     var bestCombo = 0
     var counts: [Grade: Int] = [:]
     var grade: Grade?
+    /// Az utolsó mozdulatért kapott pont.
+    var points = 0
     var judgementCount = 0
     var nextMove: Move?
     var isVisible = true
@@ -23,6 +25,7 @@ struct HUDData: Identifiable {
         bestCombo = state.judge.bestCombo
         counts = state.judge.counts
         grade = state.lastJudgement?.grade
+        points = state.lastJudgement?.points ?? 0
         judgementCount = state.judgementCount
         nextMove = state.nextMove
         isVisible = state.isVisible
@@ -35,9 +38,6 @@ struct HUDData: Identifiable {
 }
 
 extension Grade {
-    /// A hibát sem szidjuk.
-    var cheer: String { self == .miss ? "Majdnem!" : rawValue }
-
     var color: Color {
         switch self {
         case .perfect: Theme.gold
@@ -66,6 +66,7 @@ struct PlayerHUD: View {
                     Text("COMBO \(data.combo)" + (multiplier > 1
                          ? "  ×\(multiplier.formatted(.number.locale(Locale(identifier: "hu_HU"))))" : ""))
                         .font(Theme.body(28, .heavy)).foregroundStyle(Theme.gold).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             .panel(padding: 18, border: data.id.color)
@@ -74,7 +75,7 @@ struct PlayerHUD: View {
             if !data.isVisible {
                 note("Nem látlak. Lépj vissza a kamera elé!")
             } else if !data.legsVisible {
-                note("A lábad nem látszik, ezért a lábas mozdulatok kimaradnak.")
+                note("A lábad nem látszik, ezért a terpesz és a guggolás kimarad.")
             }
 
             // Minden felül marad: alul van a célvonal és a beállandó alakok.
@@ -90,7 +91,8 @@ struct PlayerHUD: View {
                 .accessibilityLabel("\(data.id.rawValue), következő mozdulat: \(move.title)")
             }
             if let grade = data.grade {
-                JudgementText(grade: grade, count: data.judgementCount)
+                JudgementText(grade: grade, points: data.points, combo: data.combo, count: data.judgementCount,
+                              alignment: alignment)
             }
         }
         .frame(maxWidth: 360, maxHeight: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
@@ -106,20 +108,31 @@ struct PlayerHUD: View {
 /// Minden új minősítésnél felugrik, majd halványan eltűnik.
 private struct JudgementText: View {
     let grade: Grade
+    let points: Int
+    let combo: Int
     let count: Int
+    let alignment: HorizontalAlignment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isSnapshot) private var isSnapshot
     @State private var shownCount = -1
     @State private var isBig = false
 
     var body: some View {
-        Text(grade.cheer)
-            .font(Theme.display(46))
-            .foregroundStyle(grade.color)
+        let isSpecial = grade != .miss && Praise.streak(combo) != nil
+        let color = isSpecial ? Theme.gold : grade.color
+        VStack(alignment: alignment, spacing: 0) {
+            // Keskeny ablakban kisebb betűvel, de mindig teljes szöveggel.
+            ViewThatFits(in: .horizontal) {
+                ForEach(isSpecial ? [58.0, 46, 36, 28] : [46.0, 36, 28], id: \.self) { size in
+                    Text(Praise.text(for: grade, count: count, combo: combo))
+                        .font(Theme.display(size)).fixedSize()
+                }
+            }
+            .neon(color, radius: isSpecial ? 26 : 18)
+            if points > 0 { Text("+\(points.pont)").font(Theme.display(34)).monospacedDigit() }
+        }
+            .foregroundStyle(color)
             .shadow(color: Theme.night, radius: 0, x: 3, y: 3)
-            .neon(grade.color, radius: 18)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
             .scaleEffect(isBig && !reduceMotion ? 1.25 : 1)
             .opacity(isSnapshot || shownCount == count ? 1 : 0)
             .task(id: count) {

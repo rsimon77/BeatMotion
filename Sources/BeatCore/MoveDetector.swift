@@ -6,6 +6,10 @@ public struct MoveDetector: Sendable {
     private var clapArmed = false
     private var clapStart: Double?
     private var lastTime: Double?
+    private var held: (move: Move, since: Double)?
+    private struct Place: Sendable { var time: Double, root: Double, neck: Double, ankles: Double? }
+    /// A játékos helye az utolsó 0,6 mp-ben.
+    private var path: [Place] = []
 
     public init(calibration: Calibration) { base = calibration }
 
@@ -30,19 +34,71 @@ public struct MoveDetector: Sendable {
             }
         }
         if isClapping(pose, torso: t) { moves.insert(.clap) }
-        moves.formUnion(legMoves(pose, torso: t))
-        if moves.isEmpty { adapt(to: pose) }
+        let legs = legMoves(pose, torso: t)
+        let isStuck = isStuck(legs, at: pose.time)
+        if !isStuck { moves.formUnion(legs) }
+        if moves.isEmpty || isStuck { adapt(to: pose) }
+        // A lépés után a testméretek is változhatnak, ezért az alaphelyzet közben is követ.
+        moves.formUnion(stepMoves(pose, torso: t))
         lastTime = pose.time
         return moves
     }
 
+    /// Az adott képen eldönthető mozdulatok. Ami nem látszik, az nem hiba.
+    public func watched(in pose: BodyPose) -> Set<Move> {
+        func sees(_ joints: Joint...) -> Bool { joints.allSatisfy { pose[$0] != nil } }
+        var moves: Set<Move> = []
+        if sees(.neck, .leftWrist) { moves.insert(.leftHandUp) }
+        if sees(.neck, .rightWrist) { moves.insert(.rightHandUp) }
+        if sees(.neck, .leftWrist, .rightWrist) { moves.insert(.bothHandsUp) }
+        if sees(.root, .leftWrist, .rightWrist) { moves.insert(.clap) }
+        if sees(.neck, .root) { moves.formUnion([.leanLeft, .leanRight, .stepLeft, .stepRight, .jump]) }
+        if base.ankleHeight != nil, sees(.root, .leftAnkle, .rightAnkle) { moves.formUnion([.wideStance, .squat]) }
+        return moves
+    }
+
     private func legMoves(_ pose: BodyPose, torso t: Double) -> Set<Move> {
-        guard let baseAnkle = base.ankleHeight, let root = pose[.root], let ankle = pose.ankleHeight,
-              let left = pose[.leftAnkle], let right = pose[.rightAnkle] else { return [] }
+        guard let root = pose[.root] else { return [] }
+        let rise = root.y - base.hipHeight
+        guard let baseAnkle = base.ankleHeight, let ankle = pose.ankleHeight,
+              let left = pose[.leftAnkle], let right = pose[.rightAnkle] else {
+            // Boka nélkül (elmosódott vagy a képen kívül van) az egész felsőtestnek kell emelkednie.
+            guard let neck = pose[.neck] else { return [] }
+            return min(rise, neck.y - base.hipHeight - t) > 0.16 * t ? [.jump] : []
+        }
         if abs(left.x - right.x) > 1.05 * t { return [.wideStance] }
         if root.y - ankle < 0.76 * (base.hipHeight - baseAnkle) { return [.squat] }
-        if ankle > baseAnkle + 0.13 * t, root.y > base.hipHeight + 0.13 * t { return [.jump] }
+        if ankle > baseAnkle + 0.13 * t, rise > 0.13 * t { return [.jump] }
         return []
+    }
+
+    /// Lépés: a csípő, a nyak és a lábak együtt kerülnek odébb rövid idő alatt. A kiinduló hely mindegy.
+    private mutating func stepMoves(_ pose: BodyPose, torso t: Double) -> Set<Move> {
+        guard let root = pose[.root], let neck = pose[.neck] else { return [] }
+        var ankles: Double?
+        if let left = pose[.leftAnkle], let right = pose[.rightAnkle] { ankles = (left.x + right.x) / 2 }
+        let place = Place(time: pose.time, root: root.x, neck: neck.x, ankles: ankles)
+        path.removeAll { $0.time < pose.time - 0.6 || $0.time > pose.time }
+        defer { path.append(place) }
+        func moved(_ side: Double) -> Bool {
+            path.contains { old in
+                let feet = zip2(place.ankles, old.ankles).map { ($0 - $1) * side } ?? .infinity
+                return (place.root - old.root) * side > 0.45 * t && (place.neck - old.neck) * side > 0.35 * t && feet > 0.38 * t
+            }
+        }
+        return moved(-1) ? [.stepLeft] : moved(1) ? [.stepRight] : []
+    }
+
+    private func zip2(_ a: Double?, _ b: Double?) -> (Double, Double)? {
+        guard let a, let b else { return nil }
+        return (a, b)
+    }
+
+    /// A levegőben senki sem marad fél másodpercnél sokkal tovább: ha mégis „ugrik”, akkor arrébb állt.
+    private mutating func isStuck(_ moves: Set<Move>, at time: Double) -> Bool {
+        guard let move = moves.first(where: { $0 == .jump || $0 == .squat }) else { held = nil; return false }
+        if held?.move != move { held = (move, time) }
+        return time - held!.since > (move == .jump ? 0.9 : 5)
     }
 
     /// Csak a kezek összeérkezése számít, az összetett kéz nem.

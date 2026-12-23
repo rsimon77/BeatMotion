@@ -69,7 +69,7 @@ struct ResultsView: View {
                 row("Leghosszabb COMBO", player.bestCombo, Theme.gold)
                 Divider()
                 ForEach(Grade.allCases, id: \.self) { grade in
-                    row(grade.cheer.replacingOccurrences(of: "!", with: ""), player.counts[grade] ?? 0, grade.color)
+                    row(Praise.title(of: grade), player.counts[grade] ?? 0, grade.color)
                 }
             }
         }

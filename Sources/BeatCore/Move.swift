@@ -8,6 +8,8 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     case leanRight = "lean_right"
     case clap
     case jump
+    case stepLeft = "step_left"
+    case stepRight = "step_right"
 
     public var title: String {
         switch self {
@@ -20,12 +22,16 @@ public enum Move: String, Codable, CaseIterable, Sendable {
         case .leanRight: "Hajolj jobbra"
         case .clap: "Taps"
         case .jump: "Ugrás"
+        case .stepLeft: "Lépj balra"
+        case .stepRight: "Lépj jobbra"
         }
     }
 
-    public var needsLegs: Bool { self == .wideStance || self == .squat || self == .jump }
+    /// Csak látható bokával ismerhető fel. Az ugrás és a lépés a csípőn és a nyakon is látszik.
+    public var needsLegs: Bool { self == .wideStance || self == .squat }
     /// Fárasztó vagy súlyponthelyezős mozdulat, utána kell egy kis idő.
-    public var isDemanding: Bool { needsLegs }
+    public var isDemanding: Bool { needsLegs || self == .jump }
+    public var isStep: Bool { self == .stepLeft || self == .stepRight }
 }
 
 public enum Difficulty: String, Codable, CaseIterable, Sendable {

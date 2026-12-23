@@ -39,8 +39,8 @@ struct NeonComposer {
     private struct Smoothed { var points: [Joint: SIMD2<Double>]; var torso: Double; var floor: Double }
 
     private var upcoming: Set<Key> = []
-    /// A lezáródás zenei ideje.
-    private var resolved: [Key: Double] = [:]
+    /// A lezáródás zenei ideje és üteme.
+    private var resolved: [Key: (time: Double, beat: Double)] = [:]
     private var live: [PlayerID: Smoothed] = [:]
     private var lastSongTime = -Double.infinity
     private var out: [NeonCapsule] = []
@@ -65,22 +65,22 @@ struct NeonComposer {
                 guard ahead <= Highway.preview, ahead > -2.5 else { continue }
                 let key = Key(player: player.id, id: event.id)
                 present.insert(key)
-                var resolvedAt: Double?
+                var resolvedAt: (time: Double, beat: Double)?
                 if event.outcome == .upcoming {
                     upcoming.insert(key)
                     resolved[key] = nil
                 } else {
                     // ha sosem láttuk várakozni, a saját idejéhez kötjük
-                    let start = resolved[key] ?? (upcoming.contains(key) ? now : min(now, event.time))
+                    let start = resolved[key] ?? (upcoming.contains(key) || now < event.time ? (now, scene.beat) : (event.time, event.beat))
                     resolved[key] = start
                     resolvedAt = start
                 }
-                let reference = resolvedAt ?? now
-                var z = Highway.hitZ + Float(max(0, event.time - reference) * world.speed)
+                let travelled = Road.travel(atBeat: resolvedAt?.beat ?? scene.beat)
+                var z = Highway.hitZ + Float(max(0, Road.travel(atBeat: event.beat) - travelled))
                 if event.outcome == .missed || event.outcome == .skipped {
-                    z -= Float(min(0.6, now - reference) * 1.2)
+                    z -= Float(min(0.6, now - (resolvedAt?.time ?? now)) * 1.2)
                 }
-                items.append((z, event, lane, resolvedAt))
+                items.append((z, event, lane, resolvedAt?.time))
             }
         }
         upcoming.formIntersection(present)
@@ -139,7 +139,8 @@ struct NeonComposer {
 
     private mutating func roadside(_ world: World, scene: SceneState, players: Int) {
         let spacing = world.roadsideSpacing
-        let travelled = scene.songTime * world.speed
+        // minden tárgy pontosan ütésre ér a célvonalhoz
+        let travelled = Road.travel(atBeat: scene.beat) + 3 - Double(Highway.hitZ)
         let first = (travelled / spacing).rounded(.down)
         let offset = Float(travelled - first * spacing)
         let edge = players >= 2 ? Highway.laneCentres(2)[1] + Highway.laneHalfWidth(2) : Highway.laneHalfWidth(1)
@@ -169,7 +170,9 @@ struct NeonComposer {
                          glow: 0.55 + 0.25 * beat)
                 case .arches:
                     guard side > 0 else { continue }
-                    let w = edge + 1.6, h: Float = 5.2 + r2
+                    // az alagút ívei ütésre finoman kitágulnak
+                    let swell = 1 + 0.05 * beat
+                    let w = (edge + 1.6) * swell, h = (5.2 + r2) * swell
                     let points: [SIMD3<Float>] = (0...14).map { k in
                         let a = Float(k) / 14 * .pi
                         let c = cos(a), s = sin(a)
@@ -177,7 +180,7 @@ struct NeonComposer {
                         let power: Float = angular ? 0.45 : 1
                         return [-w * copysign(pow(abs(c), power), c), h * pow(max(0, s), power), z]
                     }
-                    polyline(points, 0.030 * mass, color, alpha: fade * 0.45, glow: 0.45)
+                    polyline(points, 0.034 * mass, color, alpha: fade * (0.45 + 0.3 * beat), glow: 0.45 + 0.2 * beat)
                 case .rings:
                     let radius = (0.45 + 0.5 * r2) * mass * 0.8
                     let y = 1.5 + 2.2 * r1 + 0.15 * sin(Float(scene.songTime) + r2 * 6)
@@ -290,6 +293,8 @@ struct NeonComposer {
         switch move {
         case .leanLeft: chevron([-1.34, 1.85], [-1, 0])
         case .leanRight: chevron([1.34, 1.85], [1, 0])
+        case .stepLeft: chevron([-1.38, 1.05], [-1, 0])
+        case .stepRight: chevron([1.38, 1.05], [1, 0])
         case .squat: chevron([0, 2.18], [0, -1])
         case .wideStance:
             chevron([-1.36, 0.55], [-1, 0])

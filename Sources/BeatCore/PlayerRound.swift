@@ -68,7 +68,8 @@ public struct PlayerRound: Sendable {
     public mutating func play(pose: BodyPose?, songTime: Double, grid: BeatGrid) -> [Judgement] {
         let active = pose.flatMap { detector?.update($0) }
         let before = judge.skipped
-        let results = judge.observe(time: songTime, active: active, grid: grid)
+        let watched = pose.flatMap { detector?.watched(in: $0) } ?? []
+        let results = judge.observe(time: songTime, active: active, watched: watched, grid: grid)
         if !results.isEmpty || judge.skipped > before {
             // Időrendben jelöljük, különben a sorban haladó jelölés átugorna eseményeket.
             let outcomes = results.map { ($0.event, EventTrack.Outcome.judged($0.grade)) }

@@ -44,9 +44,10 @@ public struct Judge: Sendable {
     private let scale: Double
     private var next = 0
     private var spans: [Move: [Span]] = [:]
-    private var visibility: [(time: Double, seen: Bool)] = []
-    /// Ennél régebben felvett tartás már nem számít a mozdulatnak.
-    private let holdLimit = 1.5
+    private var visibility: [(time: Double, seen: Set<Move>)] = []
+    /// Ennél régebben felvett tartás már nem számít a mozdulatnak. Eddig látszik előre a kapu,
+    /// így aki azonnal felveszi a testhelyzetet és megvárja az ütemet, jól csinálja.
+    private let holdLimit = 4.0
     private let dropout = 0.15
 
     public init(events: [ChartEvent], difficulty: Difficulty) {
@@ -74,9 +75,12 @@ public struct Judge: Sendable {
         }
     }
 
-    /// - Parameter active: az éppen látható mozdulatok; `nil`, ha a játékos nem látszik.
-    public mutating func observe(time: Double, active: Set<Move>?, grid: BeatGrid) -> [Judgement] {
-        visibility.append((time, active != nil))
+    /// - Parameters:
+    ///   - active: az éppen látható mozdulatok; `nil`, ha a játékos nem látszik.
+    ///   - watched: a képen eldönthető mozdulatok; amihez nem látszik elég a testből, az kimarad, nem hiba.
+    public mutating func observe(time: Double, active: Set<Move>?, watched: Set<Move> = Set(Move.allCases),
+                                 grid: BeatGrid) -> [Judgement] {
+        visibility.append((time, active == nil ? [] : watched))
         visibility.removeAll { $0.time < time - 3 }
         for move in active ?? [] {
             if let last = spans[move]?.last, time - last.end <= dropout {
@@ -101,7 +105,7 @@ public struct Judge: Sendable {
             } else {
                 guard time > due + limit else { break }
                 let around = visibility.filter { abs($0.time - due) <= limit }
-                if around.filter(\.seen).count * 2 < around.count || around.isEmpty {
+                if around.filter { $0.seen.contains(event.move) }.count * 2 < around.count || around.isEmpty {
                     skippedEvents.append(event)
                 } else {
                     results.append(record(event, .miss))

@@ -389,6 +389,10 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
         float wave = fract((z + u.cam.w + 0.45 * sin(x * 0.9)) / 2.0);
         across = min(wave, 1 - wave) * 2.0;
     }
+    // minden negyedik ütem vonala végigfut az úton és a terepen
+    float barFlow = fract((z + u.cam.w) / 8.0);
+    float bar = min(barFlow, 1 - barFlow) * 8.0;
+    col += u.glow.rgb * neonLine(bar, 0.045, pz) * (0.40 + 0.20 * pulse) * detail * fade;
     col += grid * (neonLine(gx, 0.018, px) * 0.36 + neonLine(across, 0.022, pz) * (0.28 + 0.12 * pulse) * detail) * fade;
 
     int count = int(u.misc.z + 0.5);
@@ -424,6 +428,7 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
                 mark = neonLine(dd, 0.028, pz) * (0.24 + 0.14 * pulse);
             }
             surface += tint * mark * detail;
+            surface += tint * neonLine(bar, 0.050, pz) * (0.45 + 0.20 * pulse) * detail;
             col = mix(col, mix(u.silhouette.rgb * 0.8, surface, fade), inside);
         }
         float edge = abs(abs(lx) - half_);

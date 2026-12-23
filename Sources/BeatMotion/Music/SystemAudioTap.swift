@@ -4,7 +4,7 @@ import CoreAudio
 import os
 
 /// A Mac által éppen lejátszott hangot figyeli (Core Audio process tap, macOS 14.2+).
-/// Semmit nem ír lemezre; a memóriában is csak az utolsó 40 másodperc marad meg.
+/// Semmit nem ír lemezre; a memóriában is csak az utolsó `capacity` (a játékban 40) másodperc marad meg.
 final class SystemAudioTap: @unchecked Sendable {
     enum TapError: Error { case failed(String, OSStatus) }
 
@@ -19,8 +19,11 @@ final class SystemAudioTap: @unchecked Sendable {
         var heardSound = false
     }
 
-    init() throws {
-        state = OSAllocatedUnfairLock(initialState: State(buffer: ListeningBuffer(sampleRate: 48000, capacity: 40)))
+    private let capacity: Double
+
+    init(capacity: Double = 40) throws {
+        self.capacity = capacity
+        state = OSAllocatedUnfairLock(initialState: State(buffer: ListeningBuffer(sampleRate: 48000, capacity: capacity)))
         do { try start() } catch { stop(); throw error }
     }
 
@@ -45,7 +48,7 @@ final class SystemAudioTap: @unchecked Sendable {
         try read(tapID, kAudioTapPropertyFormat, into: &format)
         let rate = format.mSampleRate
         guard rate > 0 else { throw TapError.failed("format", 0) }
-        state.withLock { $0.buffer = ListeningBuffer(sampleRate: rate, capacity: 40) }
+        state.withLock { $0.buffer = ListeningBuffer(sampleRate: rate, capacity: capacity) }
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "BeatMotion ritmusfigyelő",

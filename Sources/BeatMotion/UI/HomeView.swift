@@ -267,10 +267,20 @@ struct PlayerPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Ki táncol?").font(Theme.display(34)).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 12) {
-                ForEach(PlayerID.allCases) { player in toggle(player) }
-            }
             let players = library.settings.players
+            HStack(spacing: 12) {
+                count("Egyedül", "person.fill", isOn: players.count == 1) {
+                    library.settings.players = Array(players.prefix(1))
+                }
+                count("Ketten", "person.2.fill", isOn: players.count == 2) {
+                    library.settings.players += PlayerID.allCases.filter { !players.contains($0) }
+                }
+            }
+            if players.count == 1 {
+                HStack(spacing: 12) {
+                    ForEach(PlayerID.allCases) { player in choice(player) }
+                }
+            }
             ForEach(Array(players.enumerated()), id: \.element) { index, player in
                 card(player, side: players.count == 2 ? (index == 0 ? "Bal oldalon áll" : "Jobb oldalon áll") : nil)
                 if index == 0, players.count == 2 {
@@ -288,15 +298,16 @@ struct PlayerPicker: View {
         .panel(border: Theme.rebeka.opacity(0.7))
     }
 
-    private func toggle(_ player: PlayerID) -> some View {
+    private func count(_ title: String, _ image: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: image).frame(maxWidth: .infinity) }
+            .buttonStyle(ChoiceStyle(color: Theme.gold, isOn: isOn, size: 26))
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// Egyedül játszva: melyikük táncol.
+    private func choice(_ player: PlayerID) -> some View {
         let isOn = library.settings.players.contains(player)
-        return Button {
-            if !isOn {
-                library.settings.players.append(player)
-            } else if library.settings.players.count > 1 {
-                library.settings.players.removeAll { $0 == player }
-            }
-        } label: {
+        return Button { library.settings.players = [player] } label: {
             Label(player.rawValue, systemImage: isOn ? "checkmark.circle.fill" : "circle")
                 .frame(maxWidth: .infinity)
         }
