@@ -28,6 +28,7 @@ struct GameView: View {
                    stage: NeonStage(id: "\(ObjectIdentifier(session))", scene: { session.scene() }),
                    camera: session.camera, player: session.player,
                    showsVideo: MusicVideo.hasVideo(session.player),
+                   silhouette: AnyView(SilhouetteView(session: session)),
                    actions: GameActions(skip: { session.skipCalibration() }, pause: { session.togglePause() },
                                         restart: { session.restart() }, exit: { app.goHome() }))
             // A kijelzőt a `GameSession` tartja ébren.
@@ -45,6 +46,8 @@ struct GameLayout: View {
     let camera: CameraController
     let player: (any MusicPlayer)?
     let showsVideo: Bool
+    /// A játékosok neon körvonala; csak a játék alatt látszik, a jobb alsó sarokban.
+    var silhouette: AnyView?
     var actions = GameActions()
 
     var body: some View {
@@ -55,6 +58,12 @@ struct GameLayout: View {
                     stage.equatable()
                     // A tarka világok felett is olvasható maradjon a szabadon álló szöveg.
                     if data.phase == .calibrating || data.phase == .finished { Theme.night.opacity(0.65) }
+                    if !showsVideo, isDancing {
+                        silhouette
+                            .frame(width: min(400, geometry.size.width * 0.24))
+                            .padding(28)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    }
                     content
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,15 +76,19 @@ struct GameLayout: View {
         .background(Theme.night)
     }
 
+    private var isDancing: Bool {
+        (data.phase == .playing || data.phase.isCountdown) && data.failure == nil
+            && data.cameraStatus != .denied && data.cameraStatus != .missing
+    }
+
     private var colors: [Color] { data.players.map(\.id.color) }
 
     private var column: some View {
         VStack(spacing: 16) {
             MusicVideo(player: player)
-            if data.phase == .playing || data.phase.isCountdown {
-                CameraPanel(camera: camera, colors: colors)
-            }
+            if isDancing { CameraPanel(camera: camera, colors: colors) }
             Spacer(minLength: 0)
+            if isDancing { silhouette }
         }
         .padding(16)
     }

@@ -5,13 +5,14 @@ import SwiftUI
 /// `--ui-snapshots <mappa>`: minden képernyő mintaadatokkal PNG-be. Kamerát és hangfigyelést nem indít.
 @MainActor
 enum UISnapshots {
-    static func run(into directory: URL) {
+    /// - Parameter only: csak az ilyen szélességű képek, hogy a méretek párhuzamosan is futhassanak.
+    static func run(into directory: URL, only: String? = nil) {
         NSApplication.shared.setActivationPolicy(.prohibited)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let scratch = FileManager.default.temporaryDirectory.appending(path: "beatmotion-ui-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: scratch) }
-            for (suffix, size) in [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 800))] {
+            for (suffix, size) in [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 800))] where only == nil || only == suffix {
                 for (name, view) in screens(scratch: scratch) {
                     try render(view, size: size, to: directory.appending(path: "\(name)-\(suffix).png"))
                 }
@@ -65,7 +66,8 @@ enum UISnapshots {
                 .demo(time: 12.3, playerCount: count, seed: 7,
                       sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7))
             })
-            return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil, showsVideo: video))
+            return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil, showsVideo: video,
+                                      silhouette: silhouette(players)))
         }
         func preparing(_ stage: PreparingStage) -> AnyView {
             AnyView(PreparingLayout(stage: stage, title: "Táncoljunk együtt!", progress: 0.55,
@@ -93,6 +95,23 @@ enum UISnapshots {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .frame(maxWidth: .infinity, maxHeight: .infinity))),
         ]
+    }
+
+    /// Valódi kamera nélkül: álló mintaalakok a panelen.
+    private static func silhouette(_ players: [HUDData]) -> AnyView {
+        let model = SilhouetteModel()
+        var scene = (figures: [SilhouetteFigure](), tags: [SilhouetteTag](), aspect: 16.0 / 9)
+        for i in 0..<30 {
+            let now = Double(i) / 30 + 1
+            let states = players.enumerated().map { index, player in
+                var pose = BodyShape.standing(x: players.count == 1 ? 0.89 : index == 0 ? 0.55 : 1.23, floor: 0.05, height: 0.8)
+                pose.time = now
+                return SilhouettePlayer(name: player.id.rawValue, color: player.id.color, pose: pose)
+            }
+            scene = model.step(players: states, frame: nil, everyone: [], now: now, reduceMotion: false)
+        }
+        return AnyView(SilhouetteDrawing(figures: scene.figures, tags: scene.tags, aspect: scene.aspect)
+            .aspectRatio(4.0 / 3.0, contentMode: .fit))
     }
 
     private static func render(_ view: AnyView, size: CGSize, to url: URL) throws {

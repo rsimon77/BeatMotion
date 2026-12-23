@@ -7,7 +7,8 @@ enum BeatMotionMain {
         let arguments = CommandLine.arguments
         // Rejtett kapcsoló: a képernyők PNG-be rajzolása kamera és hangfigyelés nélkül.
         if let i = arguments.firstIndex(of: "--ui-snapshots"), i + 1 < arguments.count {
-            UISnapshots.run(into: URL(filePath: arguments[i + 1], directoryHint: .isDirectory))
+            UISnapshots.run(into: URL(filePath: arguments[i + 1], directoryHint: .isDirectory),
+                            only: i + 2 < arguments.count ? arguments[i + 2] : nil)
         } else {
             BeatMotionApp.main()
         }

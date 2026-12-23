@@ -24,7 +24,7 @@ megmaradnak. Ha nincs, helyi (ad hoc) aláírás készül, és a macOS újra rá
 
 ## Engedélyek
 
-- **Kamera:** a mozdulatok felismeréséhez. A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
+- **Kamera:** a mozdulatok felismeréséhez és a játékosok neon körvonalához a jobb alsó sarokban. A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
 - **Rendszerhang rögzítése:** csak YouTube-zenénél, a ritmus felismeréséhez. A hang sem kerül mentésre.
 
 Ha véletlenül letiltottad: Rendszerbeállítások → Adatvédelem és biztonság → Kamera, illetve
