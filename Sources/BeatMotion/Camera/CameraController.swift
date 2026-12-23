@@ -1,0 +1,98 @@
+import AVFoundation
+import BeatCore
+import Observation
+import Vision
+
+/// Kamerakép → testhelyzetek. A képek csak memóriában léteznek, feldolgozás után eldobjuk őket.
+@MainActor @Observable
+final class CameraController {
+    enum Status: Equatable { case off, running, denied, missing }
+
+    private(set) var status = Status.off
+    /// A legutóbbi képen látott összes alak.
+    private(set) var poses: [BodyPose] = []
+    @ObservationIgnored var onPoses: (([BodyPose], Double) -> Void)?
+    @ObservationIgnored let session = AVCaptureSession()
+    @ObservationIgnored private let worker = PoseWorker()
+    @ObservationIgnored private let queue = DispatchQueue(label: "beatmotion.camera", qos: .userInteractive)
+
+    static func devices() -> [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+                                         mediaType: .video, position: .unspecified).devices
+    }
+
+    func start(deviceID: String?) async {
+        guard await AVCaptureDevice.requestAccess(for: .video) else { status = .denied; return }
+        let devices = Self.devices()
+        guard let device = devices.first(where: { $0.uniqueID == deviceID })
+                ?? devices.first(where: { $0.deviceType == .builtInWideAngleCamera }) ?? devices.first,
+              let input = try? AVCaptureDeviceInput(device: device) else { status = .missing; return }
+
+        worker.deliver = { [weak self] poses, time in
+            Task { @MainActor in
+                guard let self, self.status == .running else { return }
+                self.poses = poses
+                self.onPoses?(poses, time)
+            }
+        }
+        session.beginConfiguration()
+        session.inputs.forEach(session.removeInput)
+        session.outputs.forEach(session.removeOutput)
+        session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
+        guard session.canAddInput(input) else { session.commitConfiguration(); status = .missing; return }
+        session.addInput(input)
+        let output = AVCaptureVideoDataOutput()
+        output.alwaysDiscardsLateVideoFrames = true
+        output.setSampleBufferDelegate(worker, queue: queue)
+        session.addOutput(output)
+        session.commitConfiguration()
+        status = .running
+        let session = UncheckedBox(session)
+        queue.async { session.value.startRunning() }
+    }
+
+    func stop() {
+        status = .off
+        poses = []
+        let session = UncheckedBox(session)
+        queue.async { session.value.stopRunning() }
+    }
+}
+
+struct UncheckedBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}
+
+/// A felismerés a kamera saját sorában fut, így a rajzolást nem akasztja meg.
+private final class PoseWorker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    var deliver: (@Sendable ([BodyPose], Double) -> Void)?
+    private let request = VNDetectHumanBodyPoseRequest()
+
+    private static let joints: [(BeatCore.Joint, VNHumanBodyPoseObservation.JointName)] = [
+        (.nose, .nose), (.neck, .neck), (.root, .root),
+        (.leftShoulder, .leftShoulder), (.rightShoulder, .rightShoulder),
+        (.leftElbow, .leftElbow), (.rightElbow, .rightElbow), (.leftWrist, .leftWrist), (.rightWrist, .rightWrist),
+        (.leftHip, .leftHip), (.rightHip, .rightHip), (.leftKnee, .leftKnee), (.rightKnee, .rightKnee),
+        (.leftAnkle, .leftAnkle), (.rightAnkle, .rightAnkle),
+    ]
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let image = sample.imageBuffer else { return }
+        let time = sample.presentationTimeStamp.seconds
+        let aspect = Double(CVPixelBufferGetWidth(image)) / Double(CVPixelBufferGetHeight(image))
+        try? VNImageRequestHandler(cvPixelBuffer: image).perform([request])
+        let poses = (request.results ?? []).compactMap { body -> BodyPose? in
+            guard let found = try? body.recognizedPoints(.all) else { return nil }
+            var points: [BeatCore.Joint: SIMD2<Double>] = [:]
+            for (joint, name) in Self.joints {
+                if let p = found[name], p.confidence > 0.25 {
+                    // Tükrözés: a játékos bal keze a kép bal oldalára kerül.
+                    points[joint] = [(1 - Double(p.location.x)) * aspect, Double(p.location.y)]
+                }
+            }
+            return points.count >= 5 ? BodyPose(time: time, points: points) : nil
+        }
+        deliver?(poses, time)
+    }
+}

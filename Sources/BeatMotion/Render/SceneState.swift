@@ -1,0 +1,27 @@
+import BeatCore
+
+/// Egy képkocka teljes bemenete a grafikának. A renderelő csak ezt látja, a játéklogikát nem.
+struct SceneState {
+    struct Event {
+        enum Outcome: Equatable { case upcoming, hit(Grade), missed, skipped }
+        var id: Int
+        var move: Move
+        /// Zenei idő, amikor a mozdulatnak kész kell lennie.
+        var time: Double
+        var outcome = Outcome.upcoming
+    }
+
+    struct Player {
+        var id: PlayerID
+        /// Időrendben; a renderelő maga szűr a látható tartományra.
+        var events: [Event]
+        /// Élő testhelyzet, `nil`, ha nem látszik.
+        var pose: BodyPose?
+        var combo = 0
+    }
+
+    var songTime: Double
+    /// Folyamatos ütemszám; a tört része az ütemen belüli hely. A környezet erre pulzál.
+    var beat: Double
+    var players: [Player]
+}

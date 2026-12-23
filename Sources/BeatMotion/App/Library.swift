@@ -1,0 +1,86 @@
+import BeatCore
+import Foundation
+import Observation
+
+struct Song: Codable, Identifiable, Equatable {
+    enum Source: Codable, Equatable {
+        case youtube(id: String)
+        case file(path: String)
+    }
+
+    var id = UUID()
+    var title: String
+    var source: Source
+    var grid: BeatGrid?
+    var seed: UInt64
+    /// Legjobb eredmény játékosonként.
+    var best: [String: Int] = [:]
+    var lastPlayed = Date.now
+
+    var isMissing: Bool {
+        if case .file(let path) = source { return !FileManager.default.fileExists(atPath: path) }
+        return false
+    }
+}
+
+enum PlayerID: String, Codable, CaseIterable, Identifiable {
+    case regina = "Regina", rebeka = "Rebeka"
+    var id: String { rawValue }
+}
+
+struct Settings: Codable, Equatable {
+    var players: [PlayerID] = [.regina, .rebeka]
+    var difficulty: [String: Difficulty] = [:]
+    var jumpingAllowed = true
+    /// Ennyivel később jelenik meg a kép a TV-n (mp).
+    var screenDelay = 0.05
+    var cameraID: String?
+
+    func difficulty(of player: PlayerID) -> Difficulty { difficulty[player.rawValue] ?? .kids }
+}
+
+/// Zenetár és beállítások egyetlen JSON fájlban.
+@MainActor @Observable
+final class Library {
+    private(set) var songs: [Song] = []
+    var settings = Settings() { didSet { if settings != oldValue { save() } } }
+    @ObservationIgnored private let file: URL
+
+    private struct Contents: Codable { var songs: [Song]; var settings: Settings }
+
+    init(file: URL = URL.applicationSupportDirectory.appending(path: "BeatMotion/zenetar.json")) {
+        self.file = file
+        guard let data = try? Data(contentsOf: file) else { return }
+        if let contents = try? JSONDecoder().decode(Contents.self, from: data) {
+            songs = contents.songs
+            settings = contents.settings
+        } else {
+            // Sérült fájlt nem írunk felül, félretesszük.
+            try? FileManager.default.moveItem(at: file, to: file.appendingPathExtension("serult-\(Int(Date.now.timeIntervalSince1970))"))
+        }
+    }
+
+    /// Ugyanazt a zenét nem veszi fel kétszer.
+    func song(for source: Song.Source, title: String) -> Song {
+        if let known = songs.first(where: { $0.source == source }) { return known }
+        return Song(title: title, source: source, seed: UInt64.random(in: 1...UInt64(UInt32.max)))
+    }
+
+    func store(_ song: Song) {
+        songs.removeAll { $0.id == song.id }
+        songs.insert(song, at: 0)
+        save()
+    }
+
+    func remove(_ song: Song) {
+        songs.removeAll { $0.id == song.id }
+        save()
+    }
+
+    private func save() {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(Contents(songs: songs, settings: settings)).write(to: file, options: .atomic)
+        } catch { NSLog("BeatMotion: a zenetár mentése nem sikerült: \(error)") }
+    }
+}
