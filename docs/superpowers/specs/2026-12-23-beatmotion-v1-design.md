@@ -15,6 +15,14 @@ felnőtt segítsége nélkül bedobnak egy zenét, és a kamera előtt játszana
 - Kids (alapértelmezett), Easy, Normal.
 - Bizonytalan ritmus: jelzés, felezés/duplázás, kopogás.
 
+## Menet közben kért kiegészítések (2026-12-23)
+- **Folyamatos BPM:** a YouTube-klipen belül változhat a zene és a tempó, ezért a játék végig figyel.
+  Váltás után néhány másodperccel a hátralévő pálya az új tempóhoz igazodik, a pontszám megmarad,
+  és a megtanult ritmus a zenével együtt mentődik. Helyi fájlnál a váltások előre ismertek.
+- **Generált látvány:** futurisztikus, színes neon-retró világ, zenénként véletlen, a hangzáshoz igazodva.
+- **Neon sziluett:** a játékképernyő sarkában a felismert játékosok valódi körvonala, saját színükkel.
+  Csak a memóriában készül, és a YouTube-videót nem takarja.
+
 ## Nem része
 Többi pálya és játékmód, trófeák, lejátszási listák, külső BPM-adatbázis, MediaPipe.
 

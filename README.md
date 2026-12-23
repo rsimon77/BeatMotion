@@ -50,7 +50,9 @@ időközönként ismétlődnek (ez a tempó), majd megkeresi, hol vannak pontosa
 
 - **Helyi fájlnál** az egész zenét közvetlenül elemzi.
 - **YouTube-nál** a videóból nem lehet kivenni a hangot, ezért az app belehallgat abba, amit a Mac lejátszik
-  (nagyjából 10–25 másodperc), és játék közben tovább pontosít. Közben ne szóljon más a gépen.
+  (nagyjából 10–25 másodperc). Játék közben is végig figyel: ha a klipben megváltozik a zene vagy a tempó, néhány
+  másodperc múlva az új ritmusra jönnek a mozdulatok, a pontszám megmarad. Közben ne szóljon más a gépen.
+- **Amit megtanult, elmenti** a zenével, így a következő játéknál a tempóváltások már a helyükön vannak.
 
 Ha a ritmus bizonytalan, az app jelzi. Ilyenkor megfelezheted vagy megduplázhatod a tempót, vagy te magad
 kopoghatod ki a szóközzel (legalább 8 koppintás).
@@ -58,7 +60,7 @@ kopoghatod ki a szóközzel (legalább 8 koppintás).
 ## Ismert korlátok
 
 - A felismerés tévedhet fél- vagy dupla tempót, és ritmus nélküli, lassan induló vagy nagyon változó zenénél
-  bizonytalan. YouTube-nál állandó tempót feltételez.
+  bizonytalan. YouTube-nál az első lejátszáskor a tempóváltást csak pár másodperc késéssel tudja követni.
 - Van olyan videó, amelyet a feltöltő nem enged más alkalmazásban lejátszani.
 - A YouTube-reklám alatt a pálya általában megáll és vár; ezt érdemes a saját gépeteken kipróbálni.
 - A kamerás felismerés tűrései még a TV előtti kipróbálásra várnak. Takarás, rossz fény vagy laza, egybeolvadó
