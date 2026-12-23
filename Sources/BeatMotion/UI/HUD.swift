@@ -49,7 +49,7 @@ extension Grade {
     }
 }
 
-/// Felül név, pont és COMBO; alul a minősítés és a következő mozdulat.
+/// Név, pont, COMBO, a következő mozdulat és a minősítés, egymás alatt a saját oldalon.
 struct PlayerHUD: View {
     let data: HUDData
     /// Jobb oldali játékosnál a szöveg jobbra zárt.
@@ -77,21 +77,20 @@ struct PlayerHUD: View {
                 note("A lábad nem látszik, ezért a lábas mozdulatok kimaradnak.")
             }
 
-            Spacer(minLength: 0)
-
-            if let grade = data.grade {
-                JudgementText(grade: grade, count: data.judgementCount)
-            }
+            // Minden felül marad: alul van a célvonal és a beállandó alakok.
             if let move = data.nextMove {
-                VStack(spacing: 6) {
-                    MovePictogram(move: move, color: data.id.color).frame(width: 120, height: 120)
+                VStack(spacing: 4) {
+                    MovePictogram(move: move, color: data.id.color).frame(width: 96, height: 96)
                         .neon(data.id.color)
-                    Text(move.title).font(Theme.display(34)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(move.title).font(Theme.display(26)).lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .frame(maxWidth: 300)
-                .panel(padding: 16, border: data.id.color)
+                .frame(width: 210)
+                .panel(padding: 12, border: data.id.color)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(data.id.rawValue), következő mozdulat: \(move.title)")
+            }
+            if let grade = data.grade {
+                JudgementText(grade: grade, count: data.judgementCount)
             }
         }
         .frame(maxWidth: 360, maxHeight: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
@@ -115,7 +114,7 @@ private struct JudgementText: View {
 
     var body: some View {
         Text(grade.cheer)
-            .font(Theme.display(52))
+            .font(Theme.display(46))
             .foregroundStyle(grade.color)
             .shadow(color: Theme.night, radius: 0, x: 3, y: 3)
             .neon(grade.color, radius: 18)

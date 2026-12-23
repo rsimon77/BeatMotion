@@ -1,4 +1,5 @@
 import BeatCore
+import QuartzCore
 import SwiftUI
 
 extension EnvironmentValues {
@@ -136,7 +137,7 @@ struct NeonStage: View, Equatable {
     var body: some View {
         ZStack {
             if isSnapshot {
-                StagePlaceholder()
+                StillStage(scene: scene)
             } else {
                 NeonView(scene: scene)
             }
@@ -146,24 +147,29 @@ struct NeonStage: View, Equatable {
     }
 }
 
-private struct StagePlaceholder: View {
+/// PNG-rajzoláskor a `MTKView` üres maradna, ezért a pályát képként rajzoljuk ki.
+private struct StillStage: View {
+    let scene: @MainActor () -> SceneState
+
     var body: some View {
-        Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)),
-                         with: .linearGradient(Gradient(colors: [Theme.night, Theme.dusk, Theme.night]),
-                                               startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-            let horizon = CGPoint(x: size.width / 2, y: size.height * 0.4)
-            for i in -3...3 {
-                var line = Path()
-                line.move(to: horizon)
-                line.addLine(to: CGPoint(x: size.width / 2 + CGFloat(i) * size.width * 0.22, y: size.height))
-                context.stroke(line, with: .color((i < 0 ? Theme.regina : Theme.rebeka).opacity(0.5)), lineWidth: 3)
+        GeometryReader { geometry in
+            if let image = render(geometry.size) {
+                Image(nsImage: image).resizable()
             }
         }
     }
+
+    private func render(_ size: CGSize) -> NSImage? {
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let file = FileManager.default.temporaryDirectory.appending(path: "beatmotion-stage-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (try? SceneSnapshot.png(of: scene(), width: Int(size.width), height: Int(size.height), at: file)) != nil,
+              let data = try? Data(contentsOf: file) else { return nil }
+        return NSImage(data: data)
+    }
 }
 
-/// Egy zene saját világa háttérként, a mintajelenettel.
+/// Egy zene saját világa háttérként, a bemutató jelenettel.
 struct SongBackdrop: View {
     let song: Song?
     var dim = 0.6
@@ -173,7 +179,8 @@ struct SongBackdrop: View {
         let seed = song?.seed ?? 1
         let sound = song?.sound ?? .neutral
         NeonStage(id: "\(seed)-\(playerCount)-\(sound)",
-                  scene: demoScene(playerCount: playerCount, seed: seed, sound: sound), dim: dim)
+                  scene: { .demo(time: CACurrentMediaTime(), playerCount: playerCount, seed: seed, sound: sound) },
+                  dim: dim)
             .equatable()
             .ignoresSafeArea()
     }

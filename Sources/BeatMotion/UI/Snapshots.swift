@@ -60,7 +60,11 @@ enum UISnapshots {
                   change: (inout GameScreenData) -> Void = { _ in }) -> AnyView {
             var data = GameScreenData(phase: phase, players: players)
             change(&data)
-            let stage = NeonStage(id: "minta", scene: demoScene(playerCount: players.count))
+            let count = players.count
+            let stage = NeonStage(id: "minta", scene: {
+                .demo(time: 12.3, playerCount: count, seed: 7,
+                      sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7))
+            })
             return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil, showsVideo: video))
         }
         func preparing(_ stage: PreparingStage) -> AnyView {
