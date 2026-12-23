@@ -30,6 +30,12 @@ public struct TempoFollower: Sendable {
             return .same
         }
         let ratio = heard.localBPM(at: now - 3) / current.localBPM(at: now - 3)
+        let knowsFuture = current.anchors[current.anchors.count - 1] > now + Self.notice
+        // Ismert klip dob nélküli részén az elemző másfélszeres ütemközt is hallhat; ilyenkor a teljes felvétel ritmusa a jó.
+        if knowsFuture, (0.64...0.69).contains(ratio) {
+            pending = nil
+            return .same
+        }
         // A fele és a dupla tempó ugyanaz a ritmus, csak másképp számolva.
         let heard = switch ratio {
         case 0.49...0.51: heard.scaled(by: 2)
@@ -44,7 +50,6 @@ public struct TempoFollower: Sendable {
         if error < 0.12 * period {
             pending = nil
             learn(heard, from: from, now: now)
-            let knowsFuture = current.anchors[current.anchors.count - 1] > now + Self.notice
             let ahead = knowsFuture ? error : Self.mismatch(heard, current, in: now...(now + 10))
             guard ahead > (knowsFuture ? 0.05 : 0.015) else { return .same }
             return .refined(current.spliced(with: heard, from: now + Self.notice))

@@ -71,7 +71,7 @@ enum ClipAnalysis {
         }
         if lastOffset != nil { await finishSegment() }
 
-        guard let grid else { return log("Nem találtam ritmust.") }
+        guard let grid = grid?.steadied() else { return log("Nem találtam ritmust.") }
         let library = Library()
         var song = library.song(for: .youtube(id: videoID), title: player.title ?? "YouTube-videó")
         song.grid = grid

@@ -54,7 +54,12 @@ final class Library {
         self.file = file
         guard let data = try? Data(contentsOf: file) else { return }
         if let contents = try? JSONDecoder().decode(Contents.self, from: data) {
-            songs = contents.songs
+            // a régebben mentett ritmusokban még maradhattak téves lassulások
+            songs = contents.songs.map { song in
+                var song = song
+                song.grid = song.grid?.steadied()
+                return song
+            }
             settings = contents.settings
         } else {
             // Sérült fájlt nem írunk felül, félretesszük.

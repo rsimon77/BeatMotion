@@ -35,6 +35,55 @@ public struct BeatGrid: Codable, Equatable, Sendable {
         return 60 * 4 / (self.time(atBeat: b + 2) - self.time(atBeat: b - 2))
     }
 
+    /// Dob nélküli átvezetőnél az elemző fél-, másfél- vagy dupla ütemközre ugorhat, pedig a zene nem lassul.
+    /// Az ilyen, legfeljebb fél perces kitérőt az előtte és utána hallott tempó egyenletes ütéseivel tölti ki.
+    /// A tartós tempóváltás és a lassú gyorsulás érintetlen marad.
+    public func steadied() -> BeatGrid {
+        let run = 8, longest = 30.0
+        guard anchors.count > 2 * run else { return self }
+        let gaps = zip(anchors.dropFirst(), anchors).map { $0 - $1 }
+        func median(_ x: ArraySlice<Double>) -> Double { x.sorted()[x.count / 2] }
+        func fits(_ gap: Double, _ period: Double, _ limit: Double = 0.12) -> Bool { abs(log(gap / period)) < limit }
+
+        var beats = [anchors[0]], period = median(gaps.prefix(run)), i = 0
+        /// `period` egyenletes ütései az utolsó jó ütéstől `end`-ig.
+        func fill(to end: Double) {
+            let start = beats[beats.count - 1], count = max(1, Int(((end - start) / period).rounded()))
+            beats += (1...count).map { start + (end - start) * Double($0) / Double(count) }
+        }
+        while i < gaps.count {
+            if fits(gaps[i], period) {
+                beats.append(anchors[i + 1])
+                i += 1
+                period = median(gaps[max(0, i - run)..<i].filter { fits($0, period) }[...])
+                continue
+            }
+            // visszatér-e hamarosan ugyanez a tempó?
+            var back: Int?
+            var j = i + 1
+            while j + run <= gaps.count, anchors[j] - anchors[i] <= longest {
+                if gaps[j..<(j + run)].allSatisfy({ fits($0, period) }) { back = j; break }
+                j += 1
+            }
+            if let back {
+                fill(to: anchors[back])
+                i = back
+                continue
+            }
+            let next = median(gaps[i..<min(gaps.count, i + run)])
+            let isOctave = [2, 0.5].contains { fits(next, period * $0, 0.06) }
+            if isOctave, anchors[anchors.count - 1] - anchors[i] <= longest {
+                fill(to: anchors[anchors.count - 1])
+                break
+            }
+            // valódi váltás: innen ez az új tempó
+            beats += anchors[(i + 1)...min(gaps.count, i + run)]
+            i = min(gaps.count, i + run)
+            period = next
+        }
+        return BeatGrid(bpm: fits(self.period, period) ? bpm : 60 / period, anchors: beats, confidence: confidence)
+    }
+
     /// Váltás más zenére vagy tempóra: `from`-ig ez a rács szól, utána a másik; az ütemszámozás folytatódik.
     /// `to` után visszatér ez a rács, ha ott már ismert ütései vannak.
     public func spliced(with other: BeatGrid, from: Double, to: Double? = nil) -> BeatGrid {

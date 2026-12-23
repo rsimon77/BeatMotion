@@ -68,7 +68,7 @@ public enum BeatAnalyzer {
         guard anchors.count >= 6 else { return nil }
         let tail = zip(anchors.dropFirst(), anchors).map { $0 - $1 }.suffix(8).sorted()
         let period = sections[sections.count - 1].fit?.slope ?? tail[tail.count / 2]
-        return Hearing(grid: BeatGrid(bpm: 60 / period, anchors: anchors, confidence: confidence), clearSince: clearSince)
+        return Hearing(grid: BeatGrid(bpm: 60 / period, anchors: anchors, confidence: confidence).steadied(), clearSince: clearSince)
     }
 
     private static func confidence(_ clarity: Double) -> Double { min(1, max(0, (clarity - 0.1) / 0.4)) }
