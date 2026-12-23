@@ -11,6 +11,7 @@ final class RhythmListener {
     /// 0…1, a felület folyamatjelzőjéhez.
     private(set) var progress = 0.0
     private(set) var grid: BeatGrid?
+    private(set) var sound: SoundProfile?
     @ObservationIgnored private var tap: SystemAudioTap?
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -72,6 +73,10 @@ final class RhythmListener {
             let agrees = previous.map { abs($0.bpm / found.bpm - 1) < 0.006 } ?? false
             if (agrees && found.confidence >= 0.5) || duration >= Self.longest {
                 grid = found
+                let heard = tap.snapshot()
+                sound = await Task.detached {
+                    SoundProfile.analyze(samples: heard.samples, sampleRate: heard.sampleRate, bpm: found.bpm)
+                }.value
                 break
             }
             previous = found

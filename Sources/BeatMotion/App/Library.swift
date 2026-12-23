@@ -12,6 +12,8 @@ struct Song: Codable, Identifiable, Equatable {
     var title: String
     var source: Source
     var grid: BeatGrid?
+    /// A ritmussal együtt mért hangzás; a látványvilágot alakítja.
+    var sound: SoundProfile?
     var seed: UInt64
     /// Legjobb eredmény játékosonként.
     var best: [String: Int] = [:]
