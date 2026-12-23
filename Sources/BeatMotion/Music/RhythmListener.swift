@@ -26,7 +26,8 @@ final class RhythmListener {
         }
         task = Task { [weak self] in
             await self?.listen(to: player)
-            self?.task = nil
+            // Leállított feladat nem törölheti az utána indított pontosítást.
+            if !Task.isCancelled { self?.task = nil }
         }
     }
 
@@ -87,12 +88,21 @@ final class RhythmListener {
     /// Játék közben 10 másodpercenként pontosítja a rácsot, így hosszú számnál sem csúszik el.
     func refine(during player: YouTubePlayer, current: @escaping @MainActor () -> BeatGrid,
                 apply: @escaping @MainActor (BeatGrid) -> Void) {
-        guard task == nil, tap != nil else { return }
+        // A még futó első felismerést leváltja; mentett zenénél itt indul a figyelés.
+        if tap == nil { tap = try? SystemAudioTap() }
+        guard tap != nil else { return }
+        task?.cancel()
         task = Task { [weak self] in
             var next = 20.0
+            var offset: Double?
             while !Task.isCancelled, let tap = self?.tap {
                 try? await Task.sleep(for: .milliseconds(200))
-                guard player.clock.isRunning else { tap.reset(); next = 20; continue }
+                guard player.clock.isRunning, let latest = player.clock.hostOffset else {
+                    tap.reset(); next = 20; offset = nil; continue
+                }
+                // Alvás közbeni szünet vagy újrakezdés: a régi hang már nem illik a zenei időhöz.
+                if let offset, abs(latest - offset) > 0.15 { tap.reset(); next = 20 }
+                offset = latest
                 let duration = tap.snapshot().duration
                 guard duration >= next || duration >= 80 else { continue }
                 if let found = await Self.analyze(tap, player), found.confidence >= 0.5,

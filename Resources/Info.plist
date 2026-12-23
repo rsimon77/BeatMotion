@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>hu</string>
+    <key>CFBundleExecutable</key><string>BeatMotion</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIdentifier</key><string>hu.beatmotion.app</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>BeatMotion</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.music-games</string>
+    <key>LSSupportsGameMode</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSCameraUsageDescription</key>
+    <string>A BeatMotion a kamerával figyeli a táncmozdulataidat. A kamera képéről semmit nem veszünk fel, nem mentünk el és nem küldünk el sehová.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>A BeatMotion belehallgat a lejátszott zenébe, hogy megtalálja a ritmusát. A hangról nem készül felvétel: semmit nem mentünk el és nem küldünk el sehová.</string>
+</dict>
+</plist>

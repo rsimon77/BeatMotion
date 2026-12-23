@@ -1,0 +1,75 @@
+# BeatMotion
+
+Magyar nyelvű, táncos ritmusjáték Macre és TV-re. Bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
+magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
+(Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és nehézséggel (Gyerek, Könnyű, Normál).
+
+Minden zene saját, megismételhető neon-retró világot kap, amelyet a hangzása formál: ugyanaz a szám mindig
+ugyanazt a világot adja.
+
+## Fordítás és indítás
+
+Kell hozzá macOS 15 vagy újabb, Apple Silicon Mac és az Xcode (Swift 6). Külső függősége nincs.
+
+```sh
+./scripts/build-app.sh
+open build/BeatMotion.app
+```
+
+A kamera- és hangengedély miatt az alkalmazást a kész `.app`-ból indítsd, ne `swift run`-nal.
+A tesztek: `swift test`.
+
+Ha van a gépen „Apple Development” tanúsítvány, a script azzal ír alá, így az engedélyek újrafordítás után is
+megmaradnak. Ha nincs, helyi (ad hoc) aláírás készül, és a macOS újra rákérdezhet.
+
+## Engedélyek
+
+- **Kamera:** a mozdulatok felismeréséhez. A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
+- **Rendszerhang rögzítése:** csak YouTube-zenénél, a ritmus felismeréséhez. A hang sem kerül mentésre.
+
+Ha véletlenül letiltottad: Rendszerbeállítások → Adatvédelem és biztonság → Kamera, illetve
+Képernyő- és rendszerhang-felvétel. Utána indítsd újra a játékot.
+
+## Felállás a TV-nél
+
+- Kösd a Macet HDMI-vel a TV-re, és kapcsold a TV-t **játék módba** (Game Mode), különben a kép késik.
+- A macOS Game Mode teljes képernyőn kapcsol be.
+- A MacBook maradjon nyitva, a TV alatt vagy mellett, a kamerája nézzen a játékosokra.
+- Álljatok kb. **2–3,5 méterre**, hogy fejtől lábfejig látszódjatok. Ha a láb nem látszik, csak felsőtestes
+  mozdulatok jönnek (nincs terpesz, guggolás, ugrás).
+- A fény szemből vagy felülről jöjjön; a hátatok mögötti ablak vagy lámpa zavarja a felismerést.
+- Kalibráláskor álljatok nyugodtan körülbelül másfél másodpercig. Kétjátékos módban egyszerre legyetek a képben;
+  induláskor a bal oldali játékos az első.
+- Ha a pontozás rendszeresen késésnek látja a mozdulatokat, állíts a képkésés beállításán (alapérték: 50 ms).
+- Esti játéknál az ugrás kikapcsolható.
+
+## Hogyan működik az automatikus BPM?
+
+A program a hangban a hirtelen energiaugrásokat (dob, basszus, új hang) keresi, ezekből megméri, milyen
+időközönként ismétlődnek (ez a tempó), majd megkeresi, hol vannak pontosan az ütések.
+
+- **Helyi fájlnál** az egész zenét közvetlenül elemzi.
+- **YouTube-nál** a videóból nem lehet kivenni a hangot, ezért az app belehallgat abba, amit a Mac lejátszik
+  (nagyjából 10–25 másodperc), és játék közben tovább pontosít. Közben ne szóljon más a gépen.
+
+Ha a ritmus bizonytalan, az app jelzi. Ilyenkor megfelezheted vagy megduplázhatod a tempót, vagy te magad
+kopoghatod ki a szóközzel (legalább 8 koppintás).
+
+## Ismert korlátok
+
+- A felismerés tévedhet fél- vagy dupla tempót, és ritmus nélküli, lassan induló vagy nagyon változó zenénél
+  bizonytalan. YouTube-nál állandó tempót feltételez.
+- Van olyan videó, amelyet a feltöltő nem enged más alkalmazásban lejátszani.
+- A YouTube-reklám alatt a pálya általában megáll és vár; ezt érdemes a saját gépeteken kipróbálni.
+- A kamerás felismerés tűrései még a TV előtti kipróbálásra várnak. Takarás, rossz fény vagy laza, egybeolvadó
+  ruha ronthatja. Ha nem látszol, a mozdulat kimarad, nem hibának számít.
+- Kétjátékos módban a követés arcfelismerés nélkül, helyzet alapján megy: ha egymást hosszan takarjátok,
+  felcserélődhettek.
+- Ha a két játékos nehézsége vagy a lábai láthatósága eltér, a pályájuk is különbözik.
+
+## A YouTube-ról
+
+A videó mindig látható, takaratlan panelen, a hivatalos YouTube lejátszóban fut. A lejátszott hangba való
+belehallgatás viszont a YouTube felhasználási feltételei szempontjából **szürke zóna**: a hangot nem mentjük
+és nem adjuk tovább, de a YouTube feltételei ezt kifejezetten nem is engedik meg. Saját, otthoni
+használatra készült; ha biztosra akarsz menni, játssz helyi zenefájllal.
