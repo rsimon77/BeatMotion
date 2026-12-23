@@ -1,0 +1,404 @@
+import BeatCore
+import SwiftUI
+
+/// Egy izzó szakasz a GPU-nak; a mezők sorrendje egyezik az árnyaló `Capsule` szerkezetével.
+struct NeonCapsule {
+    var a: SIMD4<Float>
+    var b: SIMD4<Float>
+    var color: SIMD4<Float>
+}
+
+/// A pálya állandó méretei, a CPU és az árnyaló közös alapja.
+enum Highway {
+    static let cameraHeight: Float = 3.6
+    static let horizon: Float = 0.35
+    static let hitZ: Float = 7
+    /// Ennyi másodperccel előre látszik a mozdulat.
+    static let preview = 4.0
+    static let liveZ: Float = 5.8
+
+    static func laneCentres(_ count: Int) -> [Float] { count >= 2 ? [-2.05, 2.05] : [0] }
+    static func laneHalfWidth(_ count: Int) -> Float { count >= 2 ? 1.75 : 2.0 }
+}
+
+enum NeonPalette {
+    static func rgb(_ color: Color) -> SIMD3<Float> {
+        let c = NSColor(color).usingColorSpace(.sRGB) ?? .white
+        return [Float(c.redComponent), Float(c.greenComponent), Float(c.blueComponent)]
+    }
+    static let night = rgb(Theme.night)
+    static let gold = rgb(Theme.gold)
+    static let text = rgb(Theme.text)
+    static let grey: SIMD3<Float> = [0.45, 0.43, 0.52]
+    static func player(_ id: PlayerID) -> SIMD3<Float> { rgb(id.color) }
+}
+
+/// A jelenetből szakaszlistát épít. A részecskék és a simítás állapota itt él.
+struct NeonComposer {
+    private struct Key: Hashable { var player: PlayerID; var id: Int }
+    private struct Smoothed { var points: [Joint: SIMD2<Double>]; var torso: Double; var floor: Double }
+
+    private var upcoming: Set<Key> = []
+    /// A lezáródás zenei ideje.
+    private var resolved: [Key: Double] = [:]
+    private var live: [PlayerID: Smoothed] = [:]
+    private var lastSongTime = -Double.infinity
+    private var out: [NeonCapsule] = []
+
+    /// - Parameter delta: valós idő az előző képkocka óta, a kameraképes figura simításához.
+    mutating func compose(_ scene: SceneState, world: World, delta: Double) -> [NeonCapsule] {
+        out.removeAll(keepingCapacity: true)
+        let now = scene.songTime
+        // újraindításnál minden részecske elvész
+        if now < lastSongTime - 0.25 { upcoming = []; resolved = [:] }
+        lastSongTime = now
+
+        let players = Array(scene.players.prefix(2))
+        let centres = Highway.laneCentres(players.count)
+        roadside(world, scene: scene, players: players.count)
+
+        var present: Set<Key> = []
+        var items: [(z: Float, event: SceneState.Event, lane: Int, resolvedAt: Double?)] = []
+        for (lane, player) in players.enumerated() {
+            for event in player.events {
+                let ahead = event.time - now
+                guard ahead <= Highway.preview, ahead > -2.5 else { continue }
+                let key = Key(player: player.id, id: event.id)
+                present.insert(key)
+                var resolvedAt: Double?
+                if event.outcome == .upcoming {
+                    upcoming.insert(key)
+                    resolved[key] = nil
+                } else {
+                    // ha sosem láttuk várakozni, a saját idejéhez kötjük
+                    let start = resolved[key] ?? (upcoming.contains(key) ? now : min(now, event.time))
+                    resolved[key] = start
+                    resolvedAt = start
+                }
+                let reference = resolvedAt ?? now
+                var z = Highway.hitZ + Float(max(0, event.time - reference) * world.speed)
+                if event.outcome == .missed || event.outcome == .skipped {
+                    z -= Float(min(0.6, now - reference) * 1.2)
+                }
+                items.append((z, event, lane, resolvedAt))
+            }
+        }
+        upcoming.formIntersection(present)
+        resolved = resolved.filter { present.contains($0.key) }
+
+        // távolról közelre, hogy a közelebbi takarjon
+        for item in items.sorted(by: { $0.z > $1.z }) {
+            let player = players[item.lane], x = centres[item.lane]
+            let tint = NeonPalette.player(player.id)
+            let ahead = item.event.time - now
+            let age = item.resolvedAt.map { max(0, now - $0) } ?? 0
+            func draw(alpha: Float, strength: Float, grey: Float = 0) {
+                gate(item.event.move, shape: world.gate, x: x, z: item.z, tint: tint, alpha: alpha,
+                     strength: strength, time: now, grey: grey)
+            }
+            switch item.event.outcome {
+            case .upcoming:
+                let entry = Float(min(1, max(0, (Highway.preview - ahead) / 0.5)))
+                let late = Float(min(1, max(0, (-ahead - 0.45) / 0.4)))
+                draw(alpha: entry * (1 - late), strength: 1 - 0.55 * smooth(Float((ahead - 0.15) / 2.2)))
+            case .hit:
+                if age < 0.22 { draw(alpha: Float(1 - age / 0.22), strength: 1) }
+                burst(item.event, age: age, x: x, z: item.z, tint: tint)
+            case .missed:
+                if age < 0.7 { draw(alpha: Float(1 - age / 0.7) * 0.8, strength: 1, grey: smooth(Float(age / 0.2))) }
+            case .skipped:
+                if age < 0.4 { draw(alpha: Float(1 - age / 0.4), strength: 0.6) }
+            }
+        }
+
+        for (lane, player) in players.enumerated() {
+            skeleton(player, x: centres[lane], delta: delta)
+        }
+        return out
+    }
+
+    // MARK: - alapelemek
+
+    private func smooth(_ x: Float) -> Float {
+        let t = min(1, max(0, x))
+        return t * t * (3 - 2 * t)
+    }
+
+    private mutating func line(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ radius: Float,
+                               _ color: SIMD3<Float>, alpha: Float = 1, glow: Float = 0.5) {
+        guard alpha > 0.004 else { return }
+        out.append(NeonCapsule(a: SIMD4(a, radius), b: SIMD4(b, glow), color: SIMD4(color, alpha)))
+    }
+
+    private mutating func polyline(_ points: [SIMD3<Float>], _ radius: Float, _ color: SIMD3<Float>,
+                                   alpha: Float, glow: Float) {
+        for (a, b) in zip(points, points.dropFirst()) { line(a, b, radius, color, alpha: alpha, glow: glow) }
+    }
+
+    // MARK: - út menti tárgyak
+
+    private mutating func roadside(_ world: World, scene: SceneState, players: Int) {
+        let spacing = world.roadsideSpacing
+        let travelled = scene.songTime * world.speed
+        let first = (travelled / spacing).rounded(.down)
+        let offset = Float(travelled - first * spacing)
+        let edge = players >= 2 ? Highway.laneCentres(2)[1] + Highway.laneHalfWidth(2) : Highway.laneHalfWidth(1)
+        let palette = world.palette
+        let mass = Float(0.7 + 0.9 * world.sound.bass)
+        let angular = world.sound.punch > 0.5
+        let count = Int(46 / spacing)
+
+        for i in stride(from: count, through: 0, by: -1) {
+            let z = 3 + Float(i) * Float(spacing) - offset
+            guard z > 2 else { continue }
+            // a tárgy saját sorszáma, hogy görgetés közben ne változzon a mérete
+            var rng = SplitMix64(seed: UInt64(bitPattern: Int64(first) &+ Int64(i)) &+ 97)
+            let r1 = Float(rng.next() % 1000) / 1000, r2 = Float(rng.next() % 1000) / 1000
+            let fade = smooth((46 - z) / 14) * smooth((z - 2) / 2)
+            let beat = Float(0.5 + 0.5 * cos(scene.beat * 2 * .pi))
+            let color = (Int(first) + i) % 2 == 0 ? palette.glow : palette.sunBottom
+
+            for side: Float in [-1, 1] {
+                let x = side * (edge + 1.3 + r1 * 1.1)
+                func p(_ dx: Float, _ y: Float) -> SIMD3<Float> { [x + side * dx, y, z] }
+                switch world.roadside {
+                case .pylons:
+                    let h = 1.4 + 1.6 * r2 * mass
+                    line(p(0, 0), p(0, h), 0.07 * mass, color, alpha: fade * 0.8, glow: 0.4)
+                    line(p(0, h + 0.25), p(0, h + 0.25), 0.16 * mass, palette.sunTop, alpha: fade,
+                         glow: 0.55 + 0.25 * beat)
+                case .arches:
+                    guard side > 0 else { continue }
+                    let w = edge + 1.6, h: Float = 5.2 + r2
+                    let points: [SIMD3<Float>] = (0...14).map { k in
+                        let a = Float(k) / 14 * .pi
+                        let c = cos(a), s = sin(a)
+                        // ütősnél szögletesebb, simánál kerek ív
+                        let power: Float = angular ? 0.45 : 1
+                        return [-w * copysign(pow(abs(c), power), c), h * pow(max(0, s), power), z]
+                    }
+                    polyline(points, 0.030 * mass, color, alpha: fade * 0.45, glow: 0.45)
+                case .rings:
+                    let radius = (0.45 + 0.5 * r2) * mass * 0.8
+                    let y = 1.5 + 2.2 * r1 + 0.15 * sin(Float(scene.songTime) + r2 * 6)
+                    let sides = angular ? 6 : 18
+                    let points: [SIMD3<Float>] = (0...sides).map { k in
+                        let a = Float(k) / Float(sides) * 2 * .pi
+                        return p(cos(a) * radius, y + sin(a) * radius)
+                    }
+                    polyline(points, 0.055 * mass, color, alpha: fade * 0.8, glow: 0.5)
+                case .crystals:
+                    for (k, dx) in [Float(-0.45), 0, 0.5].enumerated() {
+                        let h = (k == 1 ? 1.9 : 1.0) * (0.6 + 0.7 * r2) * mass
+                        let tip = p(dx * 1.6, h), width = 0.20 * mass
+                        line(p(dx - width, 0), tip, 0.04, color, alpha: fade * 0.85, glow: 0.45)
+                        line(p(dx + width, 0), tip, 0.04, color, alpha: fade * 0.85, glow: 0.45)
+                        line(p(dx, 0), tip, 0.025, palette.sunTop, alpha: fade * 0.7, glow: 0.4)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - kapu és bemutató figura
+
+    private func frame(_ shape: World.GateShape) -> [SIMD2<Float>] {
+        let w: Float = 1.45, h: Float = 3.15
+        func arc(_ centre: SIMD2<Float>, _ rx: Float, _ ry: Float, _ from: Float, _ to: Float) -> [SIMD2<Float>] {
+            (0...16).map { k in
+                let a = (from + (to - from) * Float(k) / 16) * .pi / 180
+                return centre + [cos(a) * rx, sin(a) * ry]
+            }
+        }
+        return switch shape {
+        case .octagon: [[-w, 0], [-w, h - 0.4], [-w + 0.4, h], [w - 0.4, h], [w, h - 0.4], [w, 0]]
+        case .arch: [[-w, 0]] + arc([0, h - 1.15], w, 1.25, 180, 0) + [[w, 0]]
+        case .peak: [[-w, 0], [-w, h - 0.8], [0, h + 0.3], [w, h - 0.8], [w, 0]]
+        case .hexagon: [[-1.0, 0], [-1.62, 1.55], [-0.95, h + 0.05], [0.95, h + 0.05], [1.62, 1.55], [1.0, 0]]
+        case .portal: arc([0, 1.60], 1.55, 1.68, 250, -70)
+        }
+    }
+
+    private mutating func gate(_ move: Move, shape: World.GateShape, x: Float, z: Float, tint: SIMD3<Float>,
+                               alpha: Float, strength: Float, time: Double, grey: Float) {
+        let night = NeonPalette.night
+        func shade(_ c: SIMD3<Float>) -> SIMD3<Float> {
+            let base = c + (NeonPalette.grey - c) * grey
+            return night + (base - night) * (0.35 + 0.65 * strength)
+        }
+        let body = shade(tint), gold = shade(NeonPalette.gold)
+        let glow = (0.15 + 0.45 * strength) * (1 - grey)
+        func at(_ p: SIMD2<Float>, _ depth: Float = 0) -> SIMD3<Float> { [x + p.x, p.y, z + depth] }
+
+        polyline(frame(shape).map { at($0, 0.05) }, 0.040, body, alpha: alpha * (0.35 + 0.65 * strength),
+                 glow: glow * 1.3)
+
+        if move == .jump {
+            // talajjel: hova fogsz visszaérkezni
+            let ring: [SIMD3<Float>] = (0...20).map { k in
+                let t = Float(k) / 20 * 2 * .pi
+                return [x + cos(t) * 0.78, 0.02, z + sin(t) * 0.42]
+            }
+            polyline(ring, 0.045, gold, alpha: alpha, glow: glow)
+            for dx: Float in [-0.42, 0, 0.42] {
+                line(at([dx, 0.14]), at([dx, 0.52]), 0.032, gold, alpha: alpha, glow: glow)
+            }
+        }
+
+        let figure = NeonFigure(move)
+        let j = figure.joints
+        // hajlásnál az egész felsőtest aranyszínű, a többinél a fontos végtagok
+        let leaning = move == .leanLeft || move == .leanRight
+        func isKey(_ a: Joint, _ b: Joint) -> Bool { !leaning && figure.key.contains(b) }
+        func silhouette(radius: Float, colour: (Bool) -> SIMD3<Float>, headColour: SIMD3<Float>,
+                        alpha: Float, glow: Float) {
+            for (a, b) in Joint.bones where !isKey(a, b) {
+                line(at(j[a]!), at(j[b]!), radius, colour(false), alpha: alpha, glow: glow)
+            }
+            // törzs
+            for (a, b) in [(Joint.leftShoulder, Joint.leftHip), (.rightShoulder, .rightHip),
+                           (.leftShoulder, .rightShoulder), (.leftHip, .rightHip)] {
+                line(at(j[a]!), at(j[b]!), radius * 0.8, colour(leaning && a != .leftHip), alpha: alpha, glow: glow * 0.4)
+            }
+            let neck = j[.neck]!, root = j[.root]!
+            line(at((neck * 3 + root) / 4), at((neck + root * 3) / 4), radius * 1.55,
+                 colour(leaning), alpha: alpha, glow: 0)
+            line(at(figure.head), at(figure.head), radius * 2.35, headColour, alpha: alpha, glow: glow)
+            for (a, b) in Joint.bones where isKey(a, b) {
+                line(at(j[a]!), at(j[b]!), radius * 1.12, colour(true), alpha: alpha, glow: glow * 1.25)
+            }
+        }
+        // előbb a sötét kontúr, hogy a figura az égitest és a többi kapu előtt is elváljon
+        silhouette(radius: 0.170, colour: { _ in night }, headColour: night, alpha: alpha * 0.85, glow: 0)
+        silhouette(radius: 0.105, colour: { $0 ? gold : body }, headColour: leaning ? gold : body, alpha: alpha, glow: glow * 0.6)
+
+        // kéz- és lábfejek
+        for joint in [Joint.leftWrist, .rightWrist, .leftAnkle, .rightAnkle] {
+            let isGold = figure.key.contains(joint)
+            line(at(j[joint]!), at(j[joint]!), isGold ? 0.170 : 0.125, isGold ? gold : body,
+                 alpha: alpha, glow: glow * 0.6)
+        }
+
+        func chevron(_ tip: SIMD2<Float>, _ dir: SIMD2<Float>) {
+            let side = SIMD2<Float>(-dir.y, dir.x)
+            for offset: Float in [0, 0.26] {
+                let t = tip - dir * offset
+                polyline([at(t - dir * 0.2 + side * 0.24), at(t), at(t - dir * 0.2 - side * 0.24)],
+                         0.052, gold, alpha: alpha, glow: glow)
+            }
+        }
+        switch move {
+        case .leanLeft: chevron([-1.34, 1.85], [-1, 0])
+        case .leanRight: chevron([1.34, 1.85], [1, 0])
+        case .squat: chevron([0, 2.18], [0, -1])
+        case .wideStance:
+            chevron([-1.36, 0.55], [-1, 0])
+            chevron([1.36, 0.55], [1, 0])
+        case .clap:
+            let centre = SIMD2<Float>(0, 1.54)
+            let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi))
+            line(at(centre), at(centre), 0.10, NeonPalette.text, alpha: alpha, glow: glow)
+            for degrees: Float in [50, 90, 130, 230, 270, 310] {
+                let t = degrees * .pi / 180, d = SIMD2<Float>(cos(t), sin(t))
+                line(at(centre + d * 0.24), at(centre + d * (0.42 + 0.06 * beat)), 0.032, NeonPalette.text,
+                     alpha: alpha, glow: glow)
+            }
+        default: break
+        }
+    }
+
+    // MARK: - részecskék
+
+    /// Teljesen a zenei időből számolt: megállított zenénél a szikrák is megállnak.
+    private mutating func burst(_ event: SceneState.Event, age: Double, x: Float, z: Float, tint: SIMD3<Float>) {
+        guard case .hit(let grade) = event.outcome, age < 1.1 else { return }
+        let count = switch grade {
+        case .perfect: 60
+        case .great: 42
+        case .good: 28
+        case .ok, .miss: 16
+        }
+        var rng = SplitMix64(seed: UInt64(bitPattern: Int64(event.id)) &* 2_654_435_761 &+ 17)
+        func unit() -> Float { Float(rng.next() >> 40) / Float(1 << 24) }
+        let t = Float(age)
+        for i in 0..<count {
+            let angle = unit() * 2 * .pi
+            let speed = 1.2 + unit() * (grade == .perfect ? 3.2 : 2.2)
+            let life = 0.35 + unit() * 0.45
+            let lift = (unit() - 0.5) * 2
+            let size = 0.022 + unit() * 0.028
+            guard t < life else { continue }
+            let start = SIMD3<Float>(x + cos(angle) * 0.9, 1.6 + sin(angle) * 1.1, z)
+            let velocity = SIMD3<Float>(cos(angle) * speed, sin(angle) * speed + 1.2, lift)
+            func position(_ t: Float) -> SIMD3<Float> {
+                let drag = (1 - exp(-2.2 * t)) / 2.2
+                return start + velocity * drag + [0, -2.6 * t * t, 0]
+            }
+            let color = grade == .perfect && i % 3 == 0 ? NeonPalette.gold : (i % 7 == 0 ? NeonPalette.text : tint)
+            line(position(max(0, t - 0.06)), position(t), size, color, alpha: 1 - smooth((t / life - 0.5) * 2), glow: 0.6)
+        }
+        // lágy, táguló gyűrű a talajon
+        if age < 0.6 {
+            let radius = 0.6 + t * 2.2
+            let ring: [SIMD3<Float>] = (0...24).map { k in
+                let a = Float(k) / 24 * 2 * .pi
+                return [x + cos(a) * radius, 0.02, z + sin(a) * radius * 0.45]
+            }
+            polyline(ring, 0.035, tint, alpha: (1 - t / 0.6) * 0.7, glow: 0.5)
+        }
+    }
+
+    // MARK: - élő testhelyzet
+
+    private mutating func skeleton(_ player: SceneState.Player, x: Float, delta: Double) {
+        guard let pose = player.pose, let center = pose.center else {
+            live[player.id] = nil
+            return
+        }
+        let old = live[player.id]
+        var torso = old?.torso
+        if let neck = pose[.neck], let root = pose[.root] {
+            let d = neck - root, length = (d.x * d.x + d.y * d.y).squareRoot()
+            if length > 0.02 { torso = torso.map { $0 + (length - $0) * ease(delta, 0.6) } ?? length }
+        }
+        guard let torso else { return }
+
+        var points: [Joint: SIMD2<Double>] = [:]
+        for (joint, p) in pose.points {
+            if let previous = old?.points[joint] {
+                points[joint] = previous + (p - previous) * ease(delta, 0.06)
+            } else {
+                points[joint] = p
+            }
+        }
+        // a padló gyorsan lejjebb, lassan feljebb követ, így az ugrás és a guggolás is látszik
+        let ankles = [points[.leftAnkle], points[.rightAnkle]].compactMap { $0?.y }
+        let measured = ankles.min() ?? (points[.root] ?? center).y - 1.55 * torso
+        var floor = old?.floor ?? measured
+        floor += (measured - floor) * ease(delta, measured < floor ? 0.1 : 1.4)
+        live[player.id] = Smoothed(points: points, torso: torso, floor: floor)
+
+        let unit = 0.43 / torso
+        let middle = (points[.root] ?? points[.neck] ?? center).x
+        func at(_ p: SIMD2<Double>) -> SIMD3<Float> {
+            [x + Float((p.x - middle) * unit), Float((p.y - floor) * unit) + 0.06, Highway.liveZ]
+        }
+        let tint = NeonPalette.player(player.id)
+        let color = tint + (NeonPalette.text - tint) * 0.45
+        for (a, b) in Joint.bones {
+            guard let pa = points[a], let pb = points[b] else { continue }
+            line(at(pa), at(pb), 0.052, NeonPalette.night, alpha: 0.55, glow: 0)
+            line(at(pa), at(pb), 0.030, color, alpha: 0.8, glow: 0.7)
+        }
+        if let head = points[.nose] ?? points[.neck].map({ $0 + [0, torso * 0.4] }) {
+            let c = at(head)
+            let ring: [SIMD3<Float>] = (0...14).map { k in
+                let a = Float(k) / 14 * 2 * .pi
+                return c + [cos(a) * 0.16, sin(a) * 0.16, 0]
+            }
+            polyline(ring, 0.026, color, alpha: 0.8, glow: 0.6)
+        }
+    }
+
+    private func ease(_ delta: Double, _ tau: Double) -> Double { 1 - exp(-max(0, delta) / tau) }
+}
