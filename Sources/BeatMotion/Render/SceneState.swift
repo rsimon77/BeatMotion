@@ -24,4 +24,7 @@ struct SceneState {
     /// Folyamatos ütemszám; a tört része az ütemen belüli hely. A környezet erre pulzál.
     var beat: Double
     var players: [Player]
+    /// A zene saját száma: ugyanaz a seed és hangzás mindig ugyanazt a világot adja.
+    var seed: UInt64 = 1
+    var sound = SoundProfile.neutral
 }
