@@ -1,0 +1,147 @@
+import BeatCore
+import Foundation
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Melyik képernyő látszik, és ki birtokolja éppen a lejátszót.
+@MainActor @Observable
+final class AppModel {
+    enum Screen {
+        case home
+        case preparing(PreparingModel)
+        case rhythm(RhythmModel)
+        case game(GameSession)
+    }
+
+    let library: Library
+    let camera = CameraController()
+    private(set) var screen = Screen.home
+    var showSettings = false
+    var showFileImporter = false
+    var homeError: String?
+
+    static let fileTypes: [UTType] = [.mp3, .wav, .mpeg4Audio, .aiff, .mpeg4Movie, .quickTimeMovie]
+        + [UTType(filenameExtension: "flac")].compactMap { $0 }
+    private static let extensions: Set<String> = ["mp3", "wav", "flac", "m4a", "aif", "aiff", "mp4", "mov"]
+
+    init(library: Library = Library()) { self.library = library }
+
+    var isHome: Bool { if case .home = screen { true } else { false } }
+
+    // MARK: Zene bedobása
+
+    /// Beillesztett vagy behúzott szöveg.
+    @discardableResult
+    func open(text: String) -> Bool {
+        guard let id = YouTubeLink.videoID(from: text) else {
+            homeError = "Ez nem YouTube-link. Másold ki a videó címét a böngészőből, "
+                + "például: youtube.com/watch?v=…"
+            return false
+        }
+        play(library.song(for: .youtube(id: id), title: "YouTube-videó"))
+        return true
+    }
+
+    @discardableResult
+    func open(url: URL) -> Bool {
+        guard url.isFileURL else { return open(text: url.absoluteString) }
+        guard Self.extensions.contains(url.pathExtension.lowercased()) else {
+            homeError = "Ezt a fájlt nem tudom lejátszani. MP3, WAV, FLAC, M4A, AIFF, MP4 vagy MOV fájlt válassz."
+            return false
+        }
+        play(library.song(for: .file(path: url.path(percentEncoded: false)),
+                          title: url.deletingPathExtension().lastPathComponent))
+        return true
+    }
+
+    // MARK: Képernyőváltás
+
+    func play(_ song: Song) {
+        guard !song.isMissing else {
+            homeError = "Ez a fájl már nincs a helyén: \(song.title). Tedd vissza, vagy dobd be újra."
+            return
+        }
+        homeError = nil
+        show(.preparing(PreparingModel(song: song, library: library)))
+    }
+
+    func fixRhythm(of song: Song) {
+        guard !song.isMissing else { return play(song) }
+        show(.rhythm(RhythmModel(song: song, player: Self.makePlayer(for: song), listener: nil, library: library)))
+    }
+
+    func fixRhythm(_ model: RhythmModel) { show(.rhythm(model)) }
+
+    /// A lejátszó és a belehallgatás átkerül a játékhoz.
+    func startGame(song: Song, player: any MusicPlayer, listener: RhythmListener?) {
+        var song = song
+        song.lastPlayed = .now
+        library.store(song)
+        Self.rewind(player)
+        // Mentett YouTube-zenénél is kell figyelő, hogy játék közben pontosodjon a ritmus.
+        var listener = listener
+        if listener == nil, player is YouTubePlayer { listener = RhythmListener() }
+        show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library)))
+    }
+
+    func goHome() {
+        switch screen {
+        case .home: break
+        case .preparing(let model): model.close()
+        case .rhythm(let model): model.close()
+        case .game(let session): session.close()
+        }
+        show(.home)
+    }
+
+    private func show(_ next: Screen) {
+        showSettings = false
+        screen = next
+    }
+
+    /// Az elejére, állva. A még el sem indított lejátszóhoz nem nyúl: a YouTube tekerésre elindulna.
+    static func rewind(_ player: any MusicPlayer) {
+        guard player.status != .loading, player.status != .ready else { return }
+        player.pause()
+        player.seek(to: 0)
+        player.pause()
+    }
+
+    /// Új véletlen mag: új látványvilág és új koreográfia, a legjobb eredmények maradnak.
+    func newWorld(for song: Song) {
+        var song = song
+        song.seed = UInt64.random(in: 1...UInt64(UInt32.max))
+        library.store(song)
+    }
+
+    static func makePlayer(for song: Song) -> any MusicPlayer {
+        switch song.source {
+        case .youtube(let id): YouTubePlayer(videoID: id)
+        case .file(let path): LocalPlayer(url: URL(filePath: path))
+        }
+    }
+}
+
+struct RootView: View {
+    let model: AppModel
+
+    var body: some View {
+        ZStack {
+            Theme.night.ignoresSafeArea()
+            switch model.screen {
+            case .home:
+                HomeView(model: model)
+            case .preparing(let preparing):
+                PreparingView(app: model, model: preparing).id(ObjectIdentifier(preparing))
+            case .rhythm(let rhythm):
+                RhythmFixView(app: model, model: rhythm).id(ObjectIdentifier(rhythm))
+            case .game(let session):
+                GameView(app: model, session: session).id(ObjectIdentifier(session))
+            }
+        }
+        .foregroundStyle(Theme.text)
+        .preferredColorScheme(.dark)
+        .tint(Theme.gold)
+    }
+}
