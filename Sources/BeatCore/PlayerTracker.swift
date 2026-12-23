@@ -7,6 +7,8 @@ public struct PlayerTracker: Sendable {
     private let count: Int
     private var tracks: [Track?]
     private let forgetAfter = 3.0
+    /// 16:9-es kép közepe képmagasságban mérve.
+    private static let imageCenter = 8.0 / 9.0
 
     public init(playerCount: Int) {
         count = playerCount
@@ -22,7 +24,12 @@ public struct PlayerTracker: Sendable {
 
         if tracks.allSatisfy({ $0 == nil }) {
             // Induláskor a legnagyobb (legközelebbi) alakok számítanak, balról jobbra.
-            guard candidates.count >= count else { return result }
+            guard candidates.count >= count else {
+                // Amíg a másik nem állt be, a kép fele dönt; a végleges sorrendet még nem jegyezzük meg.
+                let pose = candidates.max { ($0.torso ?? 0) < ($1.torso ?? 0) }!
+                result[pose.center!.x < Self.imageCenter ? 0 : 1] = pose
+                return result
+            }
             let chosen = candidates.sorted { ($0.torso ?? 0) > ($1.torso ?? 0) }.prefix(count)
                 .sorted { $0.center!.x < $1.center!.x }
             for (i, pose) in chosen.enumerated() { set(i, pose, time); result[i] = pose }

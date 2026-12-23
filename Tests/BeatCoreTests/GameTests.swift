@@ -212,6 +212,18 @@ func standing(x: Double = 0.9, time: Double = 0, scale: Double = 1, legs: Bool =
         #expect(t.assign([standing(x: 1.3), standing(x: 0.6)], time: 2.1)[0]?.center?.x == 0.6)
     }
 
+    @Test func firstOfTwoPlayersIsSeenAloneOnTheirSide() {
+        var t = PlayerTracker(playerCount: 2)
+        let right = t.assign([standing(x: 1.3)], time: 0)
+        #expect(right[0] == nil && right[1] != nil)
+        let left = t.assign([standing(x: 0.4)], time: 0.03)
+        #expect(left[0] != nil && left[1] == nil)
+        // Amikor a másik is beáll, a bal–jobb sorrend dönt, akkor is, ha az első középről indult.
+        _ = t.assign([standing(x: 0.95)], time: 0.06)
+        let both = t.assign([standing(x: 0.95), standing(x: 1.5)], time: 0.1)
+        #expect(both[0]?.center?.x == 0.95 && both[1]?.center?.x == 1.5)
+    }
+
     @Test func ignoresSmallFiguresInTheBackground() {
         var t = PlayerTracker(playerCount: 1)
         #expect(t.assign([standing(x: 0.2, scale: 0.35), standing(x: 1)], time: 0)[0]?.center?.x == 1)
