@@ -83,6 +83,9 @@ enum UISnapshots {
         rebeka.grade = .great; rebeka.nextMove = .jump
         rebeka.counts = [.perfect: 22, .great: 15, .good: 9, .ok: 4, .miss: 6]
 
+        regina.difficulty = .easy; regina.levelProgress = 0.6
+        rebeka.levelProgress = 0.35
+
         var standing = regina
         standing.calibration = 0.7
         var hidden = rebeka
@@ -121,6 +124,9 @@ enum UISnapshots {
             ("09-jatek", game(.playing, [regina, rebeka])),
             ("10-jatek-hang", game(.playing, [regina], video: false) { $0.isWaitingForMusic = true }),
             ("11-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true }),
+            ("11b-fokozat", game(.playing, [regina, rebeka]) {
+                $0.announcement = .init(player: .regina, next: .easy, until: 1)
+            }),
             ("12-nincs-kamera", game(.calibrating, [regina]) { $0.cameraStatus = .denied }),
             ("13-eredmeny", game(.finished, [regina, rebeka])),
             ("14-eredmeny-egyedul", game(.finished, [rebeka], video: false)),

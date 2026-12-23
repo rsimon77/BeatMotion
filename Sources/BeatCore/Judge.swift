@@ -41,7 +41,8 @@ public struct Judge: Sendable {
 
     private struct Span { var start: Double; var end: Double; var used = false }
     private var events: [ChartEvent]
-    private let scale: Double
+    /// Fokozatonként az időablak szorzója és az ütem, amelytől érvényes.
+    private var scales: [(fromBeat: Double, scale: Double)]
     private var next = 0
     private var spans: [Move: [Span]] = [:]
     private var visibility: [(time: Double, seen: Set<Move>)] = []
@@ -52,7 +53,7 @@ public struct Judge: Sendable {
 
     public init(events: [ChartEvent], difficulty: Difficulty) {
         self.events = events
-        scale = difficulty.toleranceScale
+        scales = [(-.infinity, difficulty.toleranceScale)]
     }
 
     /// A még el nem bírált mozdulatok cseréje tempóváltásnál; a pontszám megmarad.
@@ -60,6 +61,13 @@ public struct Judge: Sendable {
         precondition(new.count >= next && new[..<next] == events[..<next])
         events = new
     }
+
+    /// Új fokozat: a már látható mozdulatokra a régi időablak marad.
+    mutating func change(to difficulty: Difficulty, fromBeat: Double) {
+        scales.append((fromBeat, difficulty.toleranceScale))
+    }
+
+    private func scale(atBeat beat: Double) -> Double { scales.last { $0.fromBeat <= beat }!.scale }
 
     /// Ennyi mozdulat dőlt már el.
     var resolvedCount: Int { next }
@@ -93,7 +101,7 @@ public struct Judge: Sendable {
 
         var results: [Judgement] = []
         while next < events.count {
-            let event = events[next], due = grid.time(atBeat: event.beat), limit = Grade.ok.window * scale
+            let event = events[next], due = grid.time(atBeat: event.beat), scale = scale(atBeat: event.beat), limit = Grade.ok.window * scale
             guard time >= due else { break }
             let best = (spans[event.move] ?? []).indices
                 .compactMap { i in delay(of: spans[event.move]![i], due: due).map { (i, $0) } }
@@ -101,7 +109,7 @@ public struct Judge: Sendable {
             if let (index, delay) = best, delay <= limit + 1e-9 {
                 guard time >= due + delay - 1e-9 else { break }
                 spans[event.move]![index].used = true
-                results.append(record(event, grade(for: delay)))
+                results.append(record(event, grade(for: delay, scale: scale)))
             } else {
                 guard time > due + limit else { break }
                 let around = visibility.filter { abs($0.time - due) <= limit }
@@ -122,7 +130,7 @@ public struct Judge: Sendable {
         return max(0, due - span.end)
     }
 
-    private func grade(for delay: Double) -> Grade {
+    private func grade(for delay: Double, scale: Double) -> Grade {
         [Grade.perfect, .great, .good, .ok].first { delay <= $0.window * scale + 1e-9 } ?? .miss
     }
 

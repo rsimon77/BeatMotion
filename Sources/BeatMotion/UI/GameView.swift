@@ -9,10 +9,12 @@ struct GameScreenData {
     var isPaused = false
     var failure: String?
     var cameraStatus = CameraController.Status.running
+    var announcement: GameSession.Announcement?
 }
 
 struct GameActions {
     var skip: () -> Void = {}, pause: () -> Void = {}, restart: () -> Void = {}, exit: () -> Void = {}
+    var alone: (PlayerID) -> Void = { _ in }
 }
 
 struct GameView: View {
@@ -23,14 +25,16 @@ struct GameView: View {
         let data = GameScreenData(
             phase: session.phase, players: session.players.map(HUDData.init),
             isWaitingForMusic: session.isWaitingForMusic, isPaused: session.isPaused,
-            failure: failure, cameraStatus: session.camera.status)
+            failure: failure, cameraStatus: session.camera.status,
+            announcement: session.announcement)
         GameLayout(data: data,
                    stage: NeonStage(id: "\(ObjectIdentifier(session))", scene: { session.scene() }),
                    camera: session.camera, player: session.player,
                    showsVideo: MusicVideo.hasVideo(session.player),
                    silhouette: AnyView(SilhouetteView(session: session)),
                    actions: GameActions(skip: { session.skipCalibration() }, pause: { session.togglePause() },
-                                        restart: { session.restart() }, exit: { app.goHome() }))
+                                        restart: { session.restart() }, exit: { app.goHome() },
+                                        alone: { session.playAlone($0) }))
             // A kijelzőt a `GameSession` tartja ébren.
             .task { session.start() }
     }
@@ -142,6 +146,14 @@ struct GameLayout: View {
                 }
             }
             .frame(maxWidth: 900)
+            if data.players.count > 1 {
+                HStack(spacing: 16) {
+                    Text("Egyedül táncolsz?").font(Theme.body(24, .bold))
+                    ForEach(data.players) { player in
+                        Button("Csak \(player.id.rawValue)") { actions.alone(player.id) }.buttonStyle(.big)
+                    }
+                }
+            }
             HStack(spacing: 20) {
                 Button("Kihagyás", action: actions.skip)
                     .buttonStyle(.primary)
@@ -182,6 +194,10 @@ struct GameLayout: View {
         if case .countdown(let number) = data.phase, !data.isPaused {
             Countdown(number: number)
         }
+        if let news = data.announcement, !data.isPaused {
+            LevelBanner(news: news, showsName: data.players.count > 1).id(news.until)
+                .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 40)   // a következő mozdulat kártyája látszik
+        }
         if data.isWaitingForMusic, !data.isPaused {
             Text("Várom a zenét…").font(Theme.display(40)).panel(border: Theme.rebeka)
         }
@@ -206,6 +222,34 @@ struct GameLayout: View {
 
 extension GameSession.Phase {
     var isCountdown: Bool { if case .countdown = self { true } else { false } }
+}
+
+/// Új fokozat: nagy felirat, a világváltással együtt.
+private struct LevelBanner: View {
+    let news: GameSession.Announcement
+    let showsName: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isBig = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(showsName ? "\(news.player.rawValue), teljesítve!" : "Teljesítve!")
+                .font(Theme.display(40)).foregroundStyle(news.player.color).neon(news.player.color)
+            Text(news.next.map { "Jön a \($0.level). fokozat!" } ?? "Mind a három fokozat kész!")
+                .font(Theme.display(76)).foregroundStyle(Theme.gold).neon(Theme.sun, radius: 26)
+        }
+        .lineLimit(1).minimumScaleFactor(0.4)
+        .shadow(color: Theme.night, radius: 0, x: 4, y: 4)
+        .padding(28)
+        .background(Theme.night.opacity(0.6), in: RoundedRectangle(cornerRadius: 28))
+        .padding(.horizontal, 40)
+        .scaleEffect(isBig && !reduceMotion ? 1.2 : 1)
+        .allowsHitTesting(false)
+        .onAppear {
+            isBig = true
+            withAnimation(.spring(duration: 0.5)) { isBig = false }
+        }
+    }
 }
 
 private struct Countdown: View {

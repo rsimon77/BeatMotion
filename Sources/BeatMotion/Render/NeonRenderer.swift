@@ -82,7 +82,7 @@ final class NeonRenderer {
             inFlight.signal()
             return nil
         }
-        let leg = scene.isTouring ? WorldTour.leg(atBeat: scene.beat) : (index: 0, veil: 0)
+        let leg = scene.isTouring ? WorldTour.leg(atBeat: scene.beat, levels: scene.levelBeats) : (index: 0, veil: 0)
         let seed = scene.seed &+ UInt64(leg.index) &* 7_919
         if seed != worldSeed || scene.sound != world.sound {
             worldSeed = seed
@@ -149,7 +149,8 @@ final class NeonRenderer {
         let sound = world.sound, palette = world.palette
         let phase = scene.beat - scene.beat.rounded(.down)
         // lágy pulzus, villanás nélkül; ütős zenénél hegyesebb, de folytonos
-        let pulse = pow(0.5 + 0.5 * cos(phase * 2 * .pi), 1 + 5 * sound.punch)
+        let loudness = scene.loudness ?? 0.7
+        let pulse = pow(0.5 + 0.5 * cos(phase * 2 * .pi), 1 + 3 * sound.punch) * (0.3 + 0.7 * loudness)
         let swell = 0.5 + 0.5 * cos(scene.beat / 4 * 2 * .pi)
         // négy ütemenként ismétlődik; a keresztvonalak ütésre érnek a célvonalhoz, minden negyedik erősebb
         let bar = 4 * Road.metresPerBeat
@@ -170,6 +171,6 @@ final class NeonRenderer {
             style: [Float(world.celestial.rawValue), Float(world.horizon.rawValue),
                     Float(world.road.rawValue), Float(world.skyExtra.rawValue)],
             sound: [Float(sound.energy), Float(sound.bass), Float(sound.brightness), Float(sound.punch)],
-            extra: [world.variation, world.sunOffset, Float(veil), 0])
+            extra: [world.variation, world.sunOffset, Float(veil), Float(loudness)])
     }
 }

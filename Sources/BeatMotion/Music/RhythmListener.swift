@@ -15,6 +15,9 @@ final class RhythmListener {
     @ObservationIgnored private var tap: SystemAudioTap?
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    /// A most szóló zene ereje a látványhoz.
+    var loudness: Double? { tap?.loudness }
+
     static let firstAnalysis = 10.0, longest = 24.0
     /// Beszédes bevezetőnél eddig várunk a zenére.
     static let patience = 45.0

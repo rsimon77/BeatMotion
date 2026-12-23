@@ -15,6 +15,8 @@ struct Song: Codable, Identifiable, Equatable {
     /// A ritmussal együtt mért hangzás; a látványvilágot alakítja.
     var sound: SoundProfile?
     var seed: UInt64
+    /// Itt kezdődik a tánc (mp); a hosszú, beszédes bevezetőt a játék átugorja.
+    var start: Double?
     /// Legjobb eredmény játékosonként.
     var best: [String: Int] = [:]
     var lastPlayed = Date.now

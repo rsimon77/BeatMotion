@@ -2,7 +2,9 @@
 
 Magyar nyelvű, táncos ritmusjáték Macre és TV-re. Bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
-(Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és nehézséggel (Gyerek, Könnyű, Normál).
+(Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Ha egy fokozat teljesül
+(az utolsó 24 mozdulatból 18 sikerül), zene közben magától jön a következő.
+A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
 Minden zene saját, megismételhető neon-retró világot kap, amelyet a hangzása formál: ugyanaz a szám mindig
 ugyanazt a világot adja.

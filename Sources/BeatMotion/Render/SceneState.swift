@@ -31,4 +31,8 @@ struct SceneState {
     var sound = SoundProfile.neutral
     /// Hosszú zenénél új világokba visz az út.
     var isTouring = false
+    /// Ezeknél az ütéseknél lépett valaki új fokozatra; ott is új világ jön.
+    var levelBeats: [Double] = []
+    /// A zene pillanatnyi ereje 0…1; `nil`, ha nem halljuk.
+    var loudness: Double?
 }

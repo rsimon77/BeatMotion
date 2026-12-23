@@ -13,6 +13,11 @@ public struct Chart: Codable, Equatable, Sendable {
 
     static let phraseBeats = 16.0
     static let leadIn = 4.5, leadOut = 3.0
+    /// Ilyen sorrendben telik meg egy 16 ütéses frázis: előbb az ütemek eleje, aztán a felük, végül a többi ütés.
+    static let strongFirst: [Double] = {
+        let beats: [Double] = [0, 8, 4, 12, 6, 14, 2, 10, 7, 15, 3, 11, 5, 13, 1, 9]
+        return beats + beats.map { $0 + 0.5 }
+    }()
 
     /// 16 ütemes frázisokból épít pályát. Minden frázis kétszer hangzik el, hogy tanulható legyen,
     /// minden negyedik vége pedig pihenő.
@@ -24,8 +29,8 @@ public struct Chart: Codable, Equatable, Sendable {
         guard !moves.isEmpty else { return chart }
         var rng = SplitMix64(seed: seed)
 
-        var start = from.map { grid.beat(at: $0).rounded(.up) } ?? (grid.beat(at: leadIn) / 4).rounded(.up) * 4
-        if let last = kept.last { start = max(start, last.beat + 2) }
+        var start = from.map { (grid.beat(at: $0) / 4).rounded(.up) * 4 } ?? (grid.beat(at: leadIn) / 4).rounded(.up) * 4
+        if let last = kept.last { start = max(start, ((last.beat + 2) / 4).rounded(.up) * 4) }
         let last = grid.beat(at: duration - leadOut)
         let range = difficulty.movesPerMinute
         let perMinute = (range.lowerBound + range.upperBound) / 2 * 1.05
@@ -37,14 +42,13 @@ public struct Chart: Codable, Equatable, Sendable {
             // A frázis tényleges hosszából, így tempóváltás után is jó a sűrűség.
             let seconds = grid.time(atBeat: start + phraseBeats) - grid.time(atBeat: start)
             let exact = perMinute * seconds / 60 + carry
-            let count = max(1, Int(exact.rounded()))
+            let count = min(Self.strongFirst.count, max(1, Int(exact.rounded())))
             carry = exact - Double(count)
-            let slot = [2, 1, 0.5].first { Double(count) <= phraseBeats / $0 } ?? 0.25
+            let positions = Self.strongFirst.prefix(count).sorted()
             if phraseIndex % 2 == 0 { pattern = [] }
             while pattern.count < count { pattern.append(deck.draw(using: &rng)) }
 
-            for i in 0..<count {
-                let position = (Double(i) * phraseBeats / Double(count) / slot).rounded(.down) * slot
+            for (i, position) in positions.enumerated() {
                 if phraseIndex % 4 == 3, position >= 12 { continue }
                 guard start + position <= last else { break }
                 let beat = start + position

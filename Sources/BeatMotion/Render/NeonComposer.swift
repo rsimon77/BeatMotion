@@ -20,8 +20,6 @@ enum Highway {
     static let cameraHeight: Float = 3.6
     static let horizon: Float = 0.35
     static let hitZ: Float = 7
-    /// Ennyi másodperccel előre látszik a mozdulat.
-    static let preview = 4.0
     static let liveZ: Float = 5.8
     /// Ennél közelebb a kamerához már nem rajzoljuk az akadályt.
     static let goneZ: Float = 3.7
@@ -74,7 +72,7 @@ struct NeonComposer {
         for (lane, player) in players.enumerated() {
             for event in player.events {
                 let ahead = event.time - now
-                guard ahead <= Highway.preview, ahead > -2.5 else { continue }
+                guard event.beat - scene.beat <= Road.previewBeats, ahead > -2.5 else { continue }
                 let key = Key(player: player.id, id: event.id)
                 present.insert(key)
                 var resolvedAt: Double?
@@ -88,7 +86,7 @@ struct NeonComposer {
                 }
                 // az akadály megállás nélkül átfut a játékoson, és a kamera mellett tűnik el
                 let z = Highway.hitZ + Float(Road.travel(atBeat: event.beat) - Road.travel(atBeat: scene.beat))
-                guard z > Highway.goneZ else { continue }
+                guard z > Highway.goneZ || event.outcome != .upcoming else { continue }
                 items.append((z, event, lane, resolvedAt))
             }
         }
@@ -108,15 +106,17 @@ struct NeonComposer {
             }
             switch item.event.outcome {
             case .upcoming:
-                let entry = Float(min(1, max(0, (Highway.preview - ahead) / 0.5)))
+                let entry = Float(min(1, max(0, Road.previewBeats - (item.event.beat - scene.beat))))
                 draw(alpha: entry, strength: 1 - 0.55 * smooth(Float((ahead - 0.15) / 2.2)))
             case .hit:
                 draw(alpha: 1, strength: 1, flash: Float(exp(-age * 3)))
-                burst(item.event, age: age, x: x, z: item.z, tint: tint, combo: player.combo)
+                // a szikrák a játékosnál maradnak, amikor a fal már elsuhant
+                burst(item.event, age: age, x: x, z: max(item.z, Highway.liveZ - 0.5), tint: tint, combo: player.combo)
             case .missed:
                 // elszürkül és kockákra esik szét
                 if age < 0.8 {
                     draw(alpha: 1, strength: 0.8, grey: smooth(Float(age / 0.15)), dissolve: Float(age / 0.8))
+                    rubble(item.event, age: age, x: x)
                 }
             case .skipped:
                 if age < 0.4 { draw(alpha: Float(1 - age / 0.4), strength: 0.6) }
@@ -163,7 +163,7 @@ struct NeonComposer {
         let palette = world.palette
         let mass = Float(0.7 + 0.9 * world.sound.bass)
         let angular = world.sound.punch > 0.5
-        let count = Int(46 / spacing)
+        let count = Int(60 / spacing)
 
         for i in stride(from: count, through: 0, by: -1) {
             let z = 3 + Float(i) * Float(spacing) - offset
@@ -171,8 +171,8 @@ struct NeonComposer {
             // a tárgy saját sorszáma, hogy görgetés közben ne változzon a mérete
             var rng = SplitMix64(seed: UInt64(bitPattern: Int64(first) &+ Int64(i)) &+ 97)
             let r1 = Float(rng.next() % 1000) / 1000, r2 = Float(rng.next() % 1000) / 1000
-            let fade = smooth((46 - z) / 14) * smooth((z - 2) / 2)
-            let beat = Float(0.5 + 0.5 * cos(scene.beat * 2 * .pi))
+            let fade = smooth((60 - z) / 18) * smooth((z - 2) / 2)
+            let beat = Float((0.5 + 0.5 * cos(scene.beat * 2 * .pi)) * (0.3 + 0.7 * (scene.loudness ?? 0.7)))
             let color = (Int(first) + i) % 2 == 0 ? palette.glow : palette.sunBottom
 
             for side: Float in [-1, 1] {
@@ -180,14 +180,14 @@ struct NeonComposer {
                 func p(_ dx: Float, _ y: Float) -> SIMD3<Float> { [x + side * dx, y, z] }
                 switch world.roadside {
                 case .pylons:
-                    let h = 1.4 + 1.6 * r2 * mass
+                    let h = (1.4 + 1.6 * r2 * mass) * (0.9 + 0.3 * beat)
                     line(p(0, 0), p(0, h), 0.07 * mass, color, alpha: fade * 0.8, glow: 0.4)
                     line(p(0, h + 0.25), p(0, h + 0.25), 0.16 * mass, palette.sunTop, alpha: fade,
                          glow: 0.55 + 0.25 * beat)
                 case .arches:
                     guard side > 0 else { continue }
                     // az alagút ívei ütésre finoman kitágulnak
-                    let swell = 1 + 0.05 * beat
+                    let swell = 1 + 0.10 * beat
                     let w = (edge + 1.6) * swell, h = (5.2 + r2) * swell
                     let points: [SIMD3<Float>] = (0...14).map { k in
                         let a = Float(k) / 14 * .pi
@@ -198,7 +198,7 @@ struct NeonComposer {
                     }
                     polyline(points, 0.034 * mass, color, alpha: fade * (0.45 + 0.3 * beat), glow: 0.45 + 0.2 * beat)
                 case .rings:
-                    let radius = (0.45 + 0.5 * r2) * mass * 0.8
+                    let radius = (0.45 + 0.5 * r2) * mass * 0.8 * (0.9 + 0.3 * beat)
                     let y = 1.5 + 2.2 * r1 + 0.15 * sin(Float(scene.songTime) + r2 * 6)
                     let sides = angular ? 6 : 18
                     let points: [SIMD3<Float>] = (0...sides).map { k in
@@ -208,7 +208,7 @@ struct NeonComposer {
                     polyline(points, 0.055 * mass, color, alpha: fade * 0.8, glow: 0.5)
                 case .crystals:
                     for (k, dx) in [Float(-0.45), 0, 0.5].enumerated() {
-                        let h = (k == 1 ? 1.9 : 1.0) * (0.6 + 0.7 * r2) * mass
+                        let h = (k == 1 ? 1.9 : 1.0) * (0.6 + 0.7 * r2) * mass * (0.9 + 0.3 * beat)
                         let tip = p(dx * 1.6, h), width = 0.20 * mass
                         line(p(dx - width, 0), tip, 0.04, color, alpha: fade * 0.85, glow: 0.45)
                         line(p(dx + width, 0), tip, 0.04, color, alpha: fade * 0.85, glow: 0.45)
@@ -389,6 +389,18 @@ struct NeonComposer {
                 return [x + cos(a) * radius, 0.02, z + sin(a) * radius * 0.45]
             }
             polyline(ring, 0.035, tint, alpha: (1 - t / 0.6) * 0.7, glow: 0.5)
+        }
+    }
+
+    /// Hibánál szürke kockák potyognak a játékos elé; a fal maga addigra már elsuhant.
+    private mutating func rubble(_ event: SceneState.Event, age: Double, x: Float) {
+        guard age < 0.7 else { return }
+        var rng = SplitMix64(seed: UInt64(bitPattern: Int64(event.id)) &* 40_503 &+ 5)
+        func unit() -> Float { Float(rng.next() >> 40) / Float(1 << 24) }
+        let t = Float(age)
+        for _ in 0..<14 {
+            let p = SIMD3<Float>(x + (unit() - 0.5) * 2.6 * (1 + t), max(0.06, 0.4 + unit() * 2.2 - 4.5 * t * t), Highway.liveZ)
+            line(p, p + [0.05, 0, 0], 0.045 + unit() * 0.04, NeonPalette.grey, alpha: 0.8 * (1 - t / 0.7), glow: 0)
         }
     }
 

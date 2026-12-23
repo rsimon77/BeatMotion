@@ -17,6 +17,7 @@ final class SystemAudioTap: @unchecked Sendable {
     private struct State {
         var buffer: ListeningBuffer
         var heardSound = false
+        var loudness = LoudnessMeter()
     }
 
     private let capacity: Double
@@ -31,6 +32,8 @@ final class SystemAudioTap: @unchecked Sendable {
 
     /// Engedély nélkül a rendszer néma csomagokat ad, ezért külön számít, hallottunk-e bármit.
     var heardSound: Bool { state.withLock { $0.heardSound } }
+    /// A most szóló zene ereje, 0…1.
+    var loudness: Double? { state.withLock { $0.heardSound ? $0.loudness.level : nil } }
     func reset() { state.withLock { $0.buffer.reset() } }
     var duration: Double { state.withLock { $0.buffer.duration } }
     /// Az utolsó hallott minta gépideje.
@@ -73,7 +76,9 @@ final class SystemAudioTap: @unchecked Sendable {
             let mono = (0..<frames).map { source[$0 * channels] }
             let host = AVAudioTime.seconds(forHostTime: time.pointee.mHostTime)
             let audible = mono.contains { abs($0) > 1e-4 }
+            let rms = frames > 0 ? (mono.reduce(0) { $0 + $1 * $1 } / Float(frames)).squareRoot() : 0
             state.withLock {
+                $0.loudness.add(rms: rms, seconds: Double(frames) / rate)
                 $0.buffer.append(mono, hostTime: host)
                 if audible { $0.heardSound = true }
             }

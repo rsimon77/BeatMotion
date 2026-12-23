@@ -39,9 +39,9 @@ public enum Difficulty: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .kids: "Gyerek"
-        case .easy: "Könnyű"
-        case .normal: "Normál"
+        case .kids: "Könnyű"
+        case .easy: "Közepes"
+        case .normal: "Nehéz"
         }
     }
 
@@ -52,6 +52,11 @@ public enum Difficulty: String, Codable, CaseIterable, Sendable {
         case .normal: 50...75
         }
     }
+
+    /// 1, 2 vagy 3.
+    public var level: Int { Self.allCases.firstIndex(of: self)! + 1 }
+    /// A következő fokozat; a harmadik után nincs több.
+    public var next: Difficulty? { level < Self.allCases.count ? Self.allCases[level] : nil }
 
     public var toleranceScale: Double { self == .kids ? 1.5 : 1 }
 }

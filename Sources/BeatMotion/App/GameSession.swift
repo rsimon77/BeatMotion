@@ -10,7 +10,12 @@ final class GameSession {
 
     struct PlayerState: Identifiable {
         let id: PlayerID
+        /// Az éppen táncolt fokozat; ha teljesül, a következőre vált.
         var difficulty: Difficulty
+        /// 0…1, mennyi van meg a mostani fokozatból.
+        var levelProgress = 0.0
+        /// Mindhárom fokozat teljesült.
+        var hasFinishedLevels = false
         var isVisible = false
         /// 0…1, a kalibráció haladása.
         var calibration = 0.0
@@ -25,7 +30,16 @@ final class GameSession {
         var isRecord = false
     }
 
+    /// Teljesített fokozat híre, pár másodpercig látszik.
+    struct Announcement: Equatable {
+        var player: PlayerID
+        /// Az új fokozat; `nil`, ha a harmadik is megvan.
+        var next: Difficulty?
+        var until: Double
+    }
+
     private(set) var phase = Phase.calibrating
+    private(set) var announcement: Announcement?
     private(set) var players: [PlayerState]
     private(set) var song: Song
     /// Pufferelés vagy reklám miatt áll a zene.
@@ -41,10 +55,14 @@ final class GameSession {
     @ObservationIgnored private let listener: RhythmListener?
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private var rounds: [PlayerRound]
+    @ObservationIgnored private var goals: [LevelGoal]
+    @ObservationIgnored private var levelBeats: [Double] = []
+    /// Itt kezdődik a tánc a zenében.
+    @ObservationIgnored private let danceStart: Double
     @ObservationIgnored private var tracker: PlayerTracker
     @ObservationIgnored private var countdown: Countdown?
     @ObservationIgnored private var monitor: MusicMonitor?
-    @ObservationIgnored private var sceneTime = SceneTime(-Countdown.length)
+    @ObservationIgnored private var sceneTime: SceneTime
     @ObservationIgnored private var sceneEvents: [(revision: Int, events: [SceneState.Event])]
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
@@ -58,6 +76,8 @@ final class GameSession {
 
     /// Ennyi kimaradt kamerakép után az események „kimaradtak” lesznek, hogy ne ragadjanak be.
     private static let cameraTimeout = 0.5
+    /// A hang ennyivel később ér a táncoshoz, mint ahogy a lejátszó órája mutatja.
+    private static let hearingDelay = 0.05
 
     /// `song.grid` nem lehet nil. A `listener` csak YouTube-nál van: játék közben pontosítja a ritmust.
     init(song: Song, player: any MusicPlayer, camera: CameraController, listener: RhythmListener?, library: Library) {
@@ -70,6 +90,9 @@ final class GameSession {
         let settings = library.settings
         self.settings = settings
         rounds = settings.players.map { PlayerRound(difficulty: settings.difficulty(of: $0)) }
+        goals = settings.players.map { _ in LevelGoal() }
+        danceStart = song.start ?? 0
+        sceneTime = SceneTime(danceStart - Countdown.length)
         tracker = PlayerTracker(playerCount: settings.players.count)
         sceneEvents = settings.players.map { _ in (0, []) }
         players = settings.players.map {
@@ -110,6 +133,17 @@ final class GameSession {
         guard phase == .calibrating, !isClosed else { return }
         skipRequested = true
         advanceFromCalibration()
+    }
+
+    /// Ketten voltak beállítva, de most csak egyikük táncol.
+    func playAlone(_ id: PlayerID) {
+        guard phase == .calibrating, players.count > 1, !isClosed else { return }
+        let difficulty = settings.difficulty(of: id)
+        rounds = [PlayerRound(difficulty: difficulty)]
+        goals = [LevelGoal()]
+        tracker = PlayerTracker(playerCount: 1)
+        sceneEvents = [(0, [])]
+        players = [PlayerState(id: id, difficulty: difficulty, judge: Judge(events: [], difficulty: difficulty))]
     }
 
     func togglePause() {
@@ -157,10 +191,12 @@ final class GameSession {
     /// A `NeonView` hívja képkockánként.
     func scene() -> SceneState {
         let host = now
+        // A TV késését előre behozzuk, így a kép az ütéssel egyszerre látszik.
+        let lead = player.clock.isRunning ? settings.screenDelay : 0
         let raw: Double? = switch phase {
-        case .calibrating: -Countdown.length
-        case .countdown: countdown?.sceneTime(at: host)
-        case .playing, .finished: player.clock.time(atHost: host)
+        case .calibrating: danceStart - Countdown.length
+        case .countdown: (countdown?.sceneTime(at: host)).map { $0 + danceStart }
+        case .playing, .finished: player.clock.time(atHost: host).map { max($0, danceStart) + lead }
         }
         let time = sceneTime.update(raw)
         let states = rounds.indices.map { i in
@@ -172,7 +208,8 @@ final class GameSession {
                                      pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
         }
         return SceneState(songTime: time, beat: grid.beat(at: time), players: states,
-                          seed: song.seed, sound: song.sound ?? .neutral, isTouring: true)
+                          seed: song.seed, sound: song.sound ?? .neutral, isTouring: true, levelBeats: levelBeats,
+                          loudness: phase == .playing ? listener?.loudness : nil)
     }
 
     private static func event(_ item: EventTrack.Item) -> SceneState.Event {
@@ -196,7 +233,7 @@ final class GameSession {
     private func rewind() {
         guard !playerFailed, player.status != .loading, player.status != .ready else { return }
         player.pause()
-        player.seek(to: 0)
+        player.seek(to: danceStart)
         player.pause()
     }
 
@@ -212,8 +249,15 @@ final class GameSession {
 
     private func startRound() {
         grid = song.grid ?? grid
+        levelBeats = []
+        announcement = nil
         for i in rounds.indices {
-            rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed, jumping: settings.jumpingAllowed)
+            rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed,
+                               jumping: settings.jumpingAllowed, start: danceStart)
+            goals[i] = LevelGoal()
+            players[i].difficulty = rounds[i].difficulty
+            players[i].levelProgress = 0
+            players[i].hasFinishedLevels = false
             players[i].judge = rounds[i].judge
             players[i].lastJudgement = nil
             players[i].nextMove = rounds[i].track.nextMove
@@ -222,7 +266,7 @@ final class GameSession {
         }
         countdown = Countdown(start: now)
         monitor = nil
-        sceneTime = SceneTime(-Countdown.length)
+        sceneTime = SceneTime(danceStart - Countdown.length)
         isPaused = false
         setWaiting(false)
         phase = .countdown(Int(Countdown.length))
@@ -234,7 +278,7 @@ final class GameSession {
         lastCommand = now
         lastFrame = now
         if !playerFailed {
-            player.seek(to: 0)
+            player.seek(to: danceStart)
             player.play()
         }
         phase = .playing
@@ -272,6 +316,7 @@ final class GameSession {
     private func tick() {
         guard !isClosed else { return }
         for i in players.indices { publish(i) }
+        if let shown = announcement, now > shown.until { announcement = nil }
         switch phase {
         case .calibrating:
             advanceFromCalibration()
@@ -305,6 +350,11 @@ final class GameSession {
         monitor = watched
         if state == .finished { return finish() }
         setWaiting(state == .waiting && !playerFailed)
+        // Reklám után a YouTube néha az elejéről indul, a kért hely helyett.
+        if state == .running, danceStart > 3, host - lastCommand > 2, let time = player.clock.time(atHost: host), time < danceStart - 2 {
+            player.seek(to: danceStart)
+            lastCommand = host
+        }
         if state == .waiting, watched.hasStarted, player.status == .paused, host - lastCommand > 1.5 {
             // A videóban állították meg.
             isPaused = true
@@ -346,7 +396,7 @@ final class GameSession {
     /// `nil`, ha a zene nem megy: olyankor nem pontozunk.
     private func judgingTime(atHost host: Double) -> Double? {
         guard player.clock.isRunning, let time = player.clock.time(atHost: host) else { return nil }
-        return time - settings.screenDelay
+        return time - Self.hearingDelay
     }
 
     private func judge(_ i: Int, pose: BodyPose?, time: Double) {
@@ -358,7 +408,28 @@ final class GameSession {
             players[i].lastJudgement = last
             players[i].judgementCount += results.count
         }
+        advanceLevel(i, results, time: time)
         players[i].nextMove = rounds[i].track.nextMove
+    }
+
+    /// Ha a fokozat célja teljesült, a zene megállása nélkül jön a következő.
+    private func advanceLevel(_ i: Int, _ results: [Judgement], time: Double) {
+        guard !results.isEmpty, !players[i].hasFinishedLevels else { return }
+        for result in results { goals[i].add(result.grade) }
+        if goals[i].isReached {
+            let next = rounds[i].difficulty.next
+            announcement = Announcement(player: players[i].id, next: next, until: now + 3.5)
+            if let next {
+                levelBeats.append((grid.beat(at: time) + 2).rounded())
+                rounds[i].levelUp(to: next, now: time, grid: grid, duration: player.duration, seed: song.seed,
+                                  jumping: settings.jumpingAllowed)
+                players[i].difficulty = next
+                goals[i] = LevelGoal()
+            } else {
+                players[i].hasFinishedLevels = true
+            }
+        }
+        players[i].levelProgress = goals[i].progress
     }
 
     /// Csak valódi változásnál ír, hogy a felület ne frissüljön képkockánként.

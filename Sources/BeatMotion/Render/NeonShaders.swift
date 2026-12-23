@@ -13,7 +13,7 @@ struct Uniforms {
     float4 skyTop, skyLow, glow, sunTop, sunBottom, grid, silhouette;
     float4 style;   // égitest, horizont, útminta, égi extra
     float4 sound;   // energia, mély, csillogás, ütősség
-    float4 extra;   // világ saját száma 0…1, nap eltolása, elsötétülés világváltáskor
+    float4 extra;   // világ saját száma 0…1, nap eltolása, elsötétülés világváltáskor, a zene ereje 0…1
 };
 
 // MARK: - háttér
@@ -110,12 +110,12 @@ static float3 celestial(float3 col, float2 q, constant Uniforms& u) {
     float t = u.misc.x, pulse = u.misc.y, swell = u.misc.w;
     float aa = 2.0 / u.res.y;
     float bass = u.sound.y;
-    float radius = 0.34 + 0.13 * bass + 0.012 * bass * swell;
+    float radius = 0.34 + 0.13 * bass + 0.012 * bass * swell + 0.030 * pulse;
     float2 c = float2(u.extra.y * 0.18, 0.13);
     float2 p = q - c;
     float d = length(p);
     float3 top = u.sunTop.rgb, bottom = u.sunBottom.rgb, glow = u.glow.rgb;
-    col += glow * (0.24 + 0.05 * pulse + 0.10 * bass * swell) * exp(-max(d - radius, 0.0) * 8.0);
+    col += glow * (0.20 + 0.20 * pulse + 0.10 * u.extra.w + 0.10 * bass * swell) * exp(-max(d - radius, 0.0) * 8.0);
 
     if (kind == 0) {
         if (d < radius + aa) {
@@ -206,7 +206,8 @@ static float3 horizon(float3 col, float2 q, constant Uniforms& u) {
     float aa = 2.0 / u.res.y;
     float seed = u.extra.x * 40.0, t = u.misc.x;
     float bass = u.sound.y, punch = u.sound.w;
-    float tall = 0.75 + 0.55 * bass;
+    // a táj ütésre megemelkedik, és a hangosabb résznél magasabb
+    float tall = (0.70 + 0.55 * bass) * (0.90 + 0.12 * u.extra.w + 0.13 * u.misc.y);
     float3 dark = u.silhouette.rgb, glow = u.glow.rgb, sunBottom = u.sunBottom.rgb;
     float side = smoothstep(0.35, 1.25, abs(q.x));
 
@@ -372,9 +373,9 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
     float px = 2.0 * z / (u.res.z * u.res.x);
     float pz = 2.0 * z / (drop * u.res.y);
     float pulse = u.misc.y, punch = u.sound.w;
-    float fade = exp(-max(z - 8.0, 0.0) / 34.0);
-    float flow = fract((z + u.cam.w) / 2.0);
-    float dz = min(flow, 1 - flow) * 2.0;
+    float fade = exp(-max(z - 8.0, 0.0) / 42.0);
+    float flow = fract((z + u.cam.w) / 3.0);
+    float dz = min(flow, 1 - flow) * 3.0;
     float detail = clamp(1.6 - pz * 2.2, 0.0, 1.0);
     float3 base = u.silhouette.rgb * 0.7;
     float3 grid = u.grid.rgb;
@@ -386,13 +387,17 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
     float across = dz;
     if (punch < 0.45) {
         // sima zene: hullámzó keresztvonalak
-        float wave = fract((z + u.cam.w + 0.45 * sin(x * 0.9)) / 2.0);
-        across = min(wave, 1 - wave) * 2.0;
+        float wave = fract((z + u.cam.w + 0.45 * sin(x * 0.9)) / 3.0);
+        across = min(wave, 1 - wave) * 3.0;
     }
     // minden negyedik ütem vonala végigfut az úton és a terepen
-    float barFlow = fract((z + u.cam.w) / 8.0);
-    float bar = min(barFlow, 1 - barFlow) * 8.0;
-    col += u.glow.rgb * neonLine(bar, 0.045, pz) * (0.40 + 0.20 * pulse) * detail * fade;
+    float barFlow = fract((z + u.cam.w) / 24.0);
+    float bar = min(barFlow, 1 - barFlow) * 24.0;
+    // az ütések vonala: pontosan ütésre éri el a célvonalat
+    float beatFlow = fract((z + u.cam.w) / 6.0);
+    float beat = min(beatFlow, 1 - beatFlow) * 6.0;
+    col += mix(grid, u.glow.rgb, 0.5) * neonLine(beat, 0.07, pz) * (0.34 + 0.30 * pulse) * detail * fade;
+    col += u.glow.rgb * neonLine(bar, 0.12, pz) * (0.45 + 0.35 * pulse) * detail * fade;
     col += grid * (neonLine(gx, 0.018, px) * 0.36 + neonLine(across, 0.022, pz) * (0.28 + 0.12 * pulse) * detail) * fade;
 
     int count = int(u.misc.z + 0.5);
@@ -410,25 +415,26 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
                 mark = neonLine(dz, 0.030, pz) * (0.34 + 0.16 * pulse) + neonLine(lx, 0.012, px) * step(flow, 0.5) * 0.14;
             } else if (road == 1) {
                 float cx = floor((lx + half_) / (half_ * 0.5));
-                float cz = floor(s);
+                float cz = floor(s / 1.5);
                 mark = fmod(cx + cz, 2.0) < 0.5 ? 0.10 + 0.05 * pulse : 0.0;
                 mark += neonLine(dz, 0.014, pz) * 0.18;
             } else if (road == 2) {
-                float v = fract((s - abs(lx) * 0.85) / 2.0);
-                mark = neonLine(min(v, 1 - v) * 2.0, 0.085, pz) * (0.24 + 0.14 * pulse);
+                float v = fract((s - abs(lx) * 0.85) / 3.0);
+                mark = neonLine(min(v, 1 - v) * 3.0, 0.085, pz) * (0.24 + 0.14 * pulse);
             } else if (road == 3) {
-                float v = fract((s + 0.35 * sin(lx * 3.2)) / 2.0);
-                mark = neonLine(min(v, 1 - v) * 2.0, 0.040, pz) * (0.32 + 0.14 * pulse);
-                float v2 = fract((s + 0.35 * sin(lx * 3.2 + 3.14)) / 2.0 + 0.5);
-                mark += neonLine(min(v2, 1 - v2) * 2.0, 0.016, pz) * 0.18;
+                float v = fract((s + 0.35 * sin(lx * 3.2)) / 3.0);
+                mark = neonLine(min(v, 1 - v) * 3.0, 0.040, pz) * (0.32 + 0.14 * pulse);
+                float v2 = fract((s + 0.35 * sin(lx * 3.2 + 3.14)) / 3.0 + 0.5);
+                mark += neonLine(min(v2, 1 - v2) * 3.0, 0.016, pz) * 0.18;
             } else {
-                float2 cell = float2(lx / (half_ * 0.5), s / 2.0);
+                float2 cell = float2(lx / (half_ * 0.5), s / 3.0);
                 float2 f = abs(fract(cell) - 0.5);
-                float dd = (f.x * half_ * 0.5 + f.y * 2.0) - 0.42;
+                float dd = (f.x * half_ * 0.5 + f.y * 3.0) - 0.42;
                 mark = neonLine(dd, 0.028, pz) * (0.24 + 0.14 * pulse);
             }
             surface += tint * mark * detail;
-            surface += tint * neonLine(bar, 0.050, pz) * (0.45 + 0.20 * pulse) * detail;
+            surface += tint * neonLine(beat, 0.07, pz) * (0.50 + 0.35 * pulse) * detail;
+            surface += mix(tint, float3(1), 0.35) * neonLine(bar, 0.12, pz) * (0.45 + 0.35 * pulse) * detail;
             col = mix(col, mix(u.silhouette.rgb * 0.8, surface, fade), inside);
         }
         float edge = abs(abs(lx) - half_);
@@ -629,7 +635,7 @@ fragment float4 wallFragment(WallOut in [[stage_in]], constant Uniforms& u [[buf
     // izzó perem a lyuk és a tömb szélén
     float a = abs(edge.x);
     float core = 1 - smoothstep(0.028, 0.028 + px * 1.5, a);
-    float halo = exp(-a * 11.0) * (0.35 + 0.35 * strength + 1.1 * flash) * (1 - grey);
+    float halo = exp(-a * 11.0) * (0.35 + 0.35 * strength + 0.45 * u.misc.y + 1.1 * flash) * (1 - grey);
     float3 rimColor = rim * (0.45 + 0.55 * strength);
     col = mix(col, rimColor, core);
     cover = max(cover, core);

@@ -17,6 +17,9 @@ struct HUDData: Identifiable {
     var calibration = 1.0
     var legsVisible = true
     var isRecord = false
+    var difficulty = Difficulty.kids
+    var levelProgress = 0.0
+    var hasFinishedLevels = false
 
     @MainActor init(_ state: GameSession.PlayerState) {
         id = state.id
@@ -32,6 +35,9 @@ struct HUDData: Identifiable {
         calibration = state.calibration
         legsVisible = state.legsVisible
         isRecord = state.isRecord
+        difficulty = state.difficulty
+        levelProgress = state.levelProgress
+        hasFinishedLevels = state.hasFinishedLevels
     }
 
     init(id: PlayerID) { self.id = id }
@@ -61,6 +67,11 @@ struct PlayerHUD: View {
                 Text(data.id.rawValue).font(Theme.display(28)).foregroundStyle(data.id.color)
                 Text(data.score.pont).font(Theme.display(52)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
+                Text(data.hasFinishedLevels ? "Mind a 3 fokozat kész!" : "\(data.difficulty.level). fokozat: \(data.difficulty.title.lowercased())")
+                    .font(Theme.body(22, .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                Meter(value: data.hasFinishedLevels ? 1 : data.levelProgress, color: data.id.color,
+                      label: "\(data.difficulty.level). fokozat teljesítése")
+                    .frame(width: 220)
                 if data.combo > 1 {
                     let multiplier = Judge.multiplier(for: data.combo)
                     Text("COMBO \(data.combo)" + (multiplier > 1

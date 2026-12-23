@@ -13,7 +13,9 @@ enum BeatMotionMain {
             UISnapshots.obstacles(into: URL(filePath: arguments[i + 1]))
         } else if let i = arguments.firstIndex(of: "--analyze"), i + 2 < arguments.count {
             // Rejtett kapcsoló: egy klip végighallgatása halkan, a teljes ritmus elmentése a zenetárba.
-            ClipAnalysis.run(videoID: arguments[i + 1], report: URL(filePath: arguments[i + 2]))
+            ClipAnalysis.run(videoID: arguments[i + 1], report: URL(filePath: arguments[i + 2]),
+                             start: i + 3 < arguments.count ? Double(arguments[i + 3]) ?? 0 : 0,
+                             end: i + 4 < arguments.count ? Double(arguments[i + 4]) : nil)
         } else {
             BeatMotionApp.main()
         }

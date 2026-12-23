@@ -66,6 +66,7 @@ struct ResultsView: View {
                 .opacity(player.isRecord ? 1 : 0)
                 .accessibilityHidden(!player.isRecord)
             VStack(spacing: 6) {
+                row(player.hasFinishedLevels ? "Mind a 3 fokozat kész!" : "Elért fokozat", player.difficulty.level, player.id.color)
                 row("Leghosszabb COMBO", player.bestCombo, Theme.gold)
                 Divider()
                 ForEach(Grade.allCases, id: \.self) { grade in

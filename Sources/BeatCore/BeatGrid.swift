@@ -38,14 +38,80 @@ public struct BeatGrid: Codable, Equatable, Sendable {
     /// Dob nélküli átvezetőnél az elemző fél-, másfél- vagy dupla ütemközre ugorhat, pedig a zene nem lassul.
     /// Az ilyen, legfeljebb fél perces kitérőt az előtte és utána hallott tempó egyenletes ütéseivel tölti ki.
     /// A tartós tempóváltás és a lassú gyorsulás érintetlen marad.
-    public func steadied() -> BeatGrid {
+    public func steadied() -> BeatGrid { bridged().followingClearPart().straightened() }
+
+    private static func median(_ x: some Collection<Double>) -> Double { x.sorted()[x.count / 2] }
+    private static func isNear(_ gap: Double, _ period: Double, _ limit: Double) -> Bool { abs(log(gap / period)) < limit }
+    private var gaps: [Double] { zip(anchors.dropFirst(), anchors).map { $0 - $1 } }
+
+    /// Hosszú, halk rész után tiszta, egyenletes ütem jön: ha előtte pontosan a tempó felét, 5/8-át vagy kétharmadát
+    /// hallotta a felismerő, akkor az is ugyanaz a zene, ezért visszafelé is ez a tempó szól.
+    private func followingClearPart() -> BeatGrid {
+        let run = 32, gaps = gaps
+        guard gaps.count > run + 8 else { return self }
+        var result = self, i = gaps.count - run
+        while i > 0 {
+            let clear = gaps[i..<(i + run)], period = clear.reduce(0, +) / Double(run)
+            guard clear.allSatisfy({ Self.isNear($0, period, 0.03) }), !Self.isNear(gaps[i - 1], period, 0.03) else { i -= 1; continue }
+            func isRelated(_ gap: Double) -> Bool { [2, 1.6, 1.5].contains { Self.isNear(gap, period * $0, 0.015) } }
+            // meddig tart visszafelé a rokon tempó; rövid átmenet lehet benne
+            var first = i, misses = 0, hits = 0, j = i - 1
+            while j >= 0, misses < 8, !Self.isNear(gaps[j], period, 0.06) {
+                if isRelated(gaps[j]) { first = j; misses = 0; hits += 1 } else { misses += 1 }
+                j -= 1
+            }
+            if hits >= 8, hits * 2 > i - first {
+                // az átmenet is ide tartozik az előző, tisztán más tempóig
+                while first > 0, first > j + 1 { first -= 1 }
+                let count = max(1, Int(((anchors[i] - anchors[first]) / period - 0.6).rounded(.up)) - 1)
+                let filled = (1...count).reversed().map { anchors[i] - Double($0) * period }
+                result.anchors.replaceSubrange((first + 1)..<i, with: filled)
+            }
+            i = first - run
+        }
+        return result
+    }
+
+    /// Azonos tempójú részek között a rács néha elhagy vagy hozzáad egy ütést. Ha a kitérő hossza egész számú ütés, végig egyenletes.
+    private func straightened() -> BeatGrid {
+        let run = 8, longest = 30.0, gaps = gaps
+        guard gaps.count > 3 * run else { return self }
+        var beats = [anchors[0]], i = 0
+        while i < gaps.count {
+            if i >= run {
+                let before = gaps[max(0, i - 2 * run)..<i], period = before.reduce(0, +) / Double(before.count)
+                if before.allSatisfy({ Self.isNear($0, period, 0.012) }), !Self.isNear(gaps[i], period, 0.012) {
+                    var j = i + 1, back: (index: Int, count: Int)?
+                    while j + run <= gaps.count, anchors[j] - anchors[i] <= longest {
+                        if gaps[j..<(j + run)].allSatisfy({ Self.isNear($0, period, 0.012) }) {
+                            let length = (anchors[j] - anchors[i]) / period, count = Int(length.rounded())
+                            if abs(length - Double(count)) < 0.15 { back = (j, count); break }
+                        }
+                        j += 1
+                    }
+                    if let back, back.count != back.index - i, abs(back.count - (back.index - i)) <= 2 {
+                        let start = anchors[i], length = anchors[back.index] - start
+                        beats += (1...back.count).map { start + length * Double($0) / Double(back.count) }
+                        i = back.index
+                        continue
+                    }
+                }
+            }
+            beats.append(anchors[i + 1])
+            i += 1
+        }
+        var result = self
+        result.anchors = beats
+        return result
+    }
+
+    private func bridged() -> BeatGrid {
         let run = 8, longest = 30.0
         guard anchors.count > 2 * run else { return self }
-        let gaps = zip(anchors.dropFirst(), anchors).map { $0 - $1 }
-        func median(_ x: ArraySlice<Double>) -> Double { x.sorted()[x.count / 2] }
+        let gaps = gaps
         func fits(_ gap: Double, _ period: Double, _ limit: Double = 0.12) -> Bool { abs(log(gap / period)) < limit }
 
-        var beats = [anchors[0]], period = median(gaps.prefix(run)), i = 0
+        var beats = [anchors[0]], period = Self.median(gaps.prefix(run)), i = 0
         /// `period` egyenletes ütései az utolsó jó ütéstől `end`-ig.
         func fill(to end: Double) {
             let start = beats[beats.count - 1], count = max(1, Int(((end - start) / period).rounded()))
@@ -55,7 +121,7 @@ public struct BeatGrid: Codable, Equatable, Sendable {
             if fits(gaps[i], period) {
                 beats.append(anchors[i + 1])
                 i += 1
-                period = median(gaps[max(0, i - run)..<i].filter { fits($0, period) }[...])
+                period = Self.median(gaps[max(0, i - run)..<i].filter { fits($0, period) }[...])
                 continue
             }
             // visszatér-e hamarosan ugyanez a tempó?
@@ -70,7 +136,7 @@ public struct BeatGrid: Codable, Equatable, Sendable {
                 i = back
                 continue
             }
-            let next = median(gaps[i..<min(gaps.count, i + run)])
+            let next = Self.median(gaps[i..<min(gaps.count, i + run)])
             let isOctave = [2, 0.5].contains { fits(next, period * $0, 0.06) }
             if isOctave, anchors[anchors.count - 1] - anchors[i] <= longest {
                 fill(to: anchors[anchors.count - 1])

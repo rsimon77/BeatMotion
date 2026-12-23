@@ -58,6 +58,7 @@ final class PreparingModel {
             guard let youtube = player as? YouTubePlayer else { return }
             let listener = RhythmListener()
             self.listener = listener
+            if let start = song.start { player.seek(to: start) }
             player.play()
             listener.start(with: youtube)
             listening: while true {
@@ -93,7 +94,7 @@ final class PreparingModel {
         listener?.stop()
         let next = RhythmListener()
         listener = next
-        youtube.seek(to: 0)
+        youtube.seek(to: song.start ?? 0)
         youtube.play()
         next.start(with: youtube)
         stage = .waiting

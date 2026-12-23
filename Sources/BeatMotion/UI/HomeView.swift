@@ -292,6 +292,8 @@ struct PlayerPicker: View {
                     .padding(.vertical, -8)
                 }
             }
+            Text("A választott fokozatról indultok. Ha teljesül, tánc közben magától jön a következő.")
+                .font(Theme.body(20)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -326,7 +328,7 @@ struct PlayerPicker: View {
                 ForEach(Difficulty.allCases, id: \.self) { difficulty in
                     let isOn = library.settings.difficulty(of: player) == difficulty
                     Button { library.settings.difficulty[player.rawValue] = difficulty } label: {
-                        Text(difficulty.title).frame(maxWidth: .infinity)
+                        Text("\(difficulty.level). \(difficulty.title)").minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(ChoiceStyle(color: player.color, isOn: isOn, size: 20))
                     .accessibilityLabel("\(player.rawValue) nehézsége: \(difficulty.title)")

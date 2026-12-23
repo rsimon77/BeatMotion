@@ -50,8 +50,8 @@ struct World: Equatable {
     var variation: Float
     var sunOffset: Float
 
-    /// Az út menti tárgyak távolsága méterben: két vagy négy ütem, így ütésre suhannak el.
-    var roadsideSpacing: Double { Road.metresPerBeat * (sound.energy > 0.35 ? 2 : 4) }
+    /// Az út menti tárgyak távolsága méterben: egy vagy két ütés, így ütésre suhannak el.
+    var roadsideSpacing: Double { Road.metresPerBeat * (sound.energy > 0.35 ? 1 : 2) }
     /// A távoli útszakasz legnagyobb oldalkilengése méterben.
     var curve: Double { 0.5 + 3.2 * sound.energy }
 

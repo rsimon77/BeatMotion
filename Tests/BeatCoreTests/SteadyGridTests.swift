@@ -42,6 +42,25 @@ import Testing
         #expect(BeatGrid(bpm: 120, anchors: [0, 0.5, 1.5], confidence: 1).steadied().anchors == [0, 0.5, 1.5])
     }
 
+    /// Halk dobnál a felismerő a tempó 5/8-át és kétharmadát hallja, akár egy percig; az utána jövő tiszta rész dönt.
+    @Test func aLongQuietStartFollowsTheClearPartAfterIt() {
+        let t = 60 / 132.0
+        let fixed = grid([(60 / 128.4, 50), (t * 1.55, 3), (t * 1.6, 30), (t * 1.5, 40), (t, 70)]).steadied()
+        let clear = 0.5 + 50 * 60 / 128.4
+        for time in stride(from: clear + 3, to: clear + 80, by: 4) { #expect(abs(fixed.localBPM(at: time) - 132) < 1) }
+        #expect(abs(fixed.localBPM(at: 15) - 128.4) < 0.5, "az előző zene marad")
+        for (a, b) in zip(fixed.anchors, fixed.anchors.dropFirst()) { #expect(b - a > 0.25 && b - a < 0.75) }
+    }
+
+    /// Ha a tempó ugyanaz marad és a kitérő egész számú ütés hosszú, a rács nem csúszhat fél ütést.
+    @Test func aSlipOfTheBeatIsStraightened() {
+        let p = 60 / 124.0
+        // 37 ütésnyi idő alatt csak 36-ot számolt, közben fél ütéssel odébb is járt
+        let fixed = grid([(p, 60), (p * 6.5 / 6, 6), (p, 12), (p * 18.5 / 18, 18), (p, 60)]).steadied()
+        #expect(fixed.anchors.count == 158)
+        for (a, b) in zip(fixed.anchors, fixed.anchors.dropFirst()) { #expect(abs(b - a - p) < 0.005) }
+    }
+
     /// Végighallgatott klipnél a dob nélküli rész másfélszeres ütemköze nem írja át a pályát.
     @Test func aKnownClipIsNotSlowedDownByABreak() {
         let known = BeatGrid(bpm: 136, anchors: (0..<600).map { Double($0) * 60 / 136 }, confidence: 1)

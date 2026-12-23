@@ -39,7 +39,10 @@ final class AppModel {
                 + "például: youtube.com/watch?v=…"
             return false
         }
-        play(library.song(for: .youtube(id: id), title: "YouTube-videó"))
+        var song = library.song(for: .youtube(id: id), title: "YouTube-videó")
+        // A linkben megadott időponttól indul a tánc, például a hosszú bevezető után.
+        song.start = YouTubeLink.start(from: text) ?? song.start
+        play(song)
         return true
     }
 
