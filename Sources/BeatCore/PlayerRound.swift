@@ -54,6 +54,16 @@ public struct PlayerRound: Sendable {
         detector = calibration.map { MoveDetector(calibration: $0) }
     }
 
+    /// Tempóváltás játék közben: `from` előtt minden marad, utána új pálya készül az új tempóra.
+    public mutating func continueChart(grid: BeatGrid, from: Double, duration: Double, seed: UInt64, jumping: Bool) {
+        let old = track.items.map { ChartEvent(beat: $0.beat, move: $0.move) }
+        let kept = max(judge.resolvedCount, old.firstIndex { grid.time(atBeat: $0.beat) >= from } ?? old.count)
+        let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty, allowed: allowedMoves(jumping: jumping),
+                                   seed: seed &+ UInt64(kept), keeping: Array(old[..<kept]), from: from)
+        judge.replaceEvents(with: chart.events)
+        track.replace(after: kept, with: chart, grid: grid)
+    }
+
     /// Csak futó zene alatt hívható. `pose` nélkül (vagy kalibráció nélkül) a mozdulat kimarad, nem hiba.
     public mutating func play(pose: BodyPose?, songTime: Double, grid: BeatGrid) -> [Judgement] {
         let active = pose.flatMap { detector?.update($0) }

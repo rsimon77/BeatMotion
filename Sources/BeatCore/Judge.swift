@@ -40,7 +40,7 @@ public struct Judge: Sendable {
     public var skipped: Int { skippedEvents.count }
 
     private struct Span { var start: Double; var end: Double; var used = false }
-    private let events: [ChartEvent]
+    private var events: [ChartEvent]
     private let scale: Double
     private var next = 0
     private var spans: [Move: [Span]] = [:]
@@ -53,6 +53,15 @@ public struct Judge: Sendable {
         self.events = events
         scale = difficulty.toleranceScale
     }
+
+    /// A még el nem bírált mozdulatok cseréje tempóváltásnál; a pontszám megmarad.
+    mutating func replaceEvents(with new: [ChartEvent]) {
+        precondition(new.count >= next && new[..<next] == events[..<next])
+        events = new
+    }
+
+    /// Ennyi mozdulat dőlt már el.
+    var resolvedCount: Int { next }
 
     public static func multiplier(for combo: Int) -> Double {
         switch combo {

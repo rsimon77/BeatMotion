@@ -2,7 +2,7 @@ import Accelerate
 import Foundation
 
 /// Automatikus BPM- és ütemkezdet-felismerés.
-/// Spektrális fluxus → autokorreláció → dinamikus programozású ütemkövetés → egyenes illesztése.
+/// Spektrális fluxus → autokorreláció → tempómenet → ütemkövetés → egyenes illesztése szakaszonként.
 public enum BeatAnalyzer {
     static let workingRate = 22050.0
     static let fftSize = 1024
@@ -16,19 +16,37 @@ public enum BeatAnalyzer {
         guard vDSP.rootMeanSquare(audio) > 1e-4 else { return nil }
         let onset = onsetEnvelope(audio)
         let fps = workingRate / Double(hop)
-        guard let (lag, clarity) = dominantLag(onset, fps: fps) else { return nil }
-
-        let frames = trackBeats(onset, lag: lag)
+        guard let path = tempoPath(onset, fps: fps) else { return nil }
+        let frames = trackBeats(onset, path: path)
         guard frames.count >= 6 else { return nil }
         // A fluxus akkor ugrik meg, amikor az ütés az ablak végéhez ér; ez az állandó késés korrekciója.
-        let latency = Double(fftSize) * 0.68 / workingRate
-        let times = frames.map { $0 / fps + latency + startTime }
-        let confidence = min(1, max(0, (clarity - 0.1) / 0.4))
+        let latency = Double(fftSize) * 0.68 / workingRate + startTime
+        let confidence = min(1, max(0, (path.clarity - 0.1) / 0.4))
 
-        if let steady = steadyGrid(times, period: lag / fps, confidence: confidence) { return steady }
-        let smooth = smoothed(times)
-        let intervals = zip(smooth.dropFirst(), smooth).map { $0 - $1 }.sorted()
-        return BeatGrid(bpm: 60 / intervals[intervals.count / 2], anchors: smooth, confidence: confidence)
+        let sections = path.sections.compactMap { range -> (times: [Double], fit: LineFit?)? in
+            let times = frames.filter { range.contains($0) }.map { $0 / fps + latency }
+            return times.isEmpty ? nil : (times, steadyFit(times))
+        }
+        if sections.count == 1, let fit = sections[0].fit {
+            return BeatGrid(bpm: 60 / fit.slope, anchors: [fit.intercept], confidence: confidence)
+        }
+        var anchors: [Double] = []
+        for (times, fit) in sections {
+            let beats: [Double]
+            if let fit {
+                let count = Int(((times[times.count - 1] - fit.intercept) / fit.slope).rounded())
+                beats = (0...max(0, count)).map { fit.intercept + Double($0) * fit.slope }
+            } else {
+                beats = smoothed(times)
+            }
+            // A szakaszhatáron ne torlódjanak össze az ütések.
+            let gap = beats.count > 1 ? 0.6 * (beats[1] - beats[0]) : 0.2
+            anchors += beats.filter { $0 > (anchors.last ?? -.infinity) + gap }
+        }
+        guard anchors.count >= 6 else { return nil }
+        let tail = zip(anchors.dropFirst(), anchors).map { $0 - $1 }.suffix(8).sorted()
+        let period = sections[sections.count - 1].fit?.slope ?? tail[tail.count / 2]
+        return BeatGrid(bpm: 60 / period, anchors: anchors, confidence: confidence)
     }
 
     // MARK: - Lépések
@@ -110,52 +128,96 @@ public enum BeatAnalyzer {
         return deviation > 0 ? vDSP.divide(y, deviation) : y
     }
 
-    /// 10 mp-es szakaszok autokorrelációjának átlagából választ tempót (50–200 BPM).
-    static func dominantLag(_ onset: [Float], fps: Double) -> (lag: Double, clarity: Double)? {
+    struct TempoPath {
+        /// Ütésköz képkockában, `step` képkockánként.
+        var lags: [Double]
+        var step: Int
+        /// Az első érték helye (az ablak közepe).
+        var origin: Int
+        var clarity: Double
+        /// Egységes tempójú szakaszok képkockában.
+        var sections: [Range<Double>]
+
+        func lag(at frame: Int) -> Double {
+            lags[min(lags.count - 1, max(0, (frame - origin + step / 2) / step))]
+        }
+    }
+
+    /// 6 mp-es ablakok autokorrelációjából a legvalószínűbb tempómenet (Viterbi), 50–200 BPM.
+    /// A tempóváltásnak ára van, ezért csak akkor vált, ha a zene is tartósan vált.
+    static func tempoPath(_ onset: [Float], fps: Double) -> TempoPath? {
         let minLag = Int(fps * 60 / 200), maxLag = Int(fps * 60 / 50)
-        let segment = min(onset.count, Int(fps * 10))
-        guard segment > maxLag * 2 else { return nil }
-        let longest = min(maxLag * 2 + 2, segment - 1)
-        var ac = [Double](repeating: 0, count: longest + 1)
-        var used = 0
-        for start in stride(from: 0, through: onset.count - segment, by: max(1, segment / 2)) {
+        let segment = min(onset.count, Int(fps * 6)), step = Int(fps)
+        guard segment > maxLag * 2 + 2 else { return nil }
+        let lags = Array(minLag...maxLag)
+
+        var correlations: [[Double]] = [], scores: [[Double]] = []
+        for start in stride(from: 0, through: onset.count - segment, by: step) {
             let part = Array(onset[start..<(start + segment)])
             let x = vDSP.add(-vDSP.mean(part), part)
             let energy = Double(vDSP.sumOfSquares(x)) / Double(segment)
-            guard energy > 1e-6 else { continue }
-            used += 1
-            for lag in 0...longest {
-                let n = segment - lag
-                ac[lag] += Double(vDSP.dot(x[0..<n], x[lag..<segment])) / Double(n) / energy
+            var ac = [Double](repeating: 0, count: 2 * maxLag + 2)
+            if energy > 1e-6 {
+                for lag in 0..<ac.count {
+                    let n = segment - lag
+                    ac[lag] = Double(vDSP.dot(x[0..<n], x[lag..<segment])) / Double(n) / energy
+                }
             }
+            correlations.append(ac)
+            scores.append(lags.map { lag in
+                let octaves = log2(60 * fps / Double(lag) / 118)
+                let prior = exp(-0.5 * pow(octaves / 0.75, 2))
+                let double = max(ac[2 * lag - 1], ac[2 * lag], ac[2 * lag + 1])
+                // Ha a kétszeres köz jóval erősebb, akkor ez csak a köztes nyolcadokat követi.
+                return (ac[lag] + 0.5 * double - 2 * max(0, double - ac[lag])) * prior
+            })
         }
-        guard used > 0 else { return nil }
-        ac = ac.map { $0 / Double(used) }
 
-        func score(_ lag: Int) -> Double {
-            let octaves = log2(60 * fps / Double(lag) / 118)
-            let prior = exp(-0.5 * pow(octaves / 0.75, 2))
-            let double = (2 * lag - 1...2 * lag + 1).map { $0 <= longest ? ac[$0] : 0 }.max()!
-            // Ha a kétszeres köz jóval erősebb, akkor ez csak a köztes nyolcadokat követi.
-            return (ac[lag] + 0.5 * double - 2 * max(0, double - ac[lag])) * prior
+        let logs = lags.map { log2(Double($0)) }
+        var total = scores[0], back: [[Int]] = []
+        for row in scores.dropFirst() {
+            var next = [Double](repeating: 0, count: lags.count), from = [Int](repeating: 0, count: lags.count)
+            for j in lags.indices {
+                var best = -Double.infinity
+                for i in lags.indices {
+                    let value = total[i] - min(0.9, 4 * abs(logs[i] - logs[j]))
+                    if value > best { best = value; from[j] = i }
+                }
+                next[j] = best + row[j]
+            }
+            total = next
+            back.append(from)
         }
-        let candidates = (minLag...maxLag).filter { ac[$0] >= ac[$0 - 1] && ac[$0] >= ac[$0 + 1] }
-        guard let best = candidates.max(by: { score($0) < score($1) }), ac[best] > 0 else { return nil }
-        let (a, b, c) = (ac[best - 1], ac[best], ac[best + 1])
-        let curve = a - 2 * b + c
-        let shift = curve < 0 ? 0.5 * (a - c) / curve : 0
-        return (Double(best) + shift, b)
+        var state = total.indices.max { total[$0] < total[$1] }!
+        var states = [state]
+        for from in back.reversed() { state = from[state]; states.append(state) }
+        states.reverse()
+
+        let clarity = zip(states, correlations).map { $1[lags[$0]] }.reduce(0, +) / Double(states.count)
+        guard clarity > 0 else { return nil }
+        let path = states.map { Double(lags[$0]) }
+        let origin = segment / 2
+        var cuts = [-Double.infinity]
+        for i in path.indices.dropFirst() where abs(log(path[i] / path[i - 1])) > 0.04 {
+            cuts.append(Double(origin + i * step) - Double(step) / 2)
+        }
+        cuts.append(.infinity)
+        return TempoPath(lags: path, step: step, origin: origin, clarity: clarity,
+                         sections: zip(cuts, cuts.dropFirst()).map { $0..<$1 })
     }
 
-    /// Ellis-féle ütemkövetés: erős ütések láncát keresi, közel egyenletes távolsággal.
-    static func trackBeats(_ onset: [Float], lag: Double) -> [Double] {
+    /// Ellis-féle ütemkövetés: erős ütések láncát keresi, a helyi tempóhoz közeli távolsággal.
+    static func trackBeats(_ onset: [Float], path: TempoPath) -> [Double] {
         let tightness = 120.0
-        let near = max(1, Int(lag * 0.6)), far = Int(lag * 1.6)
-        guard onset.count > far else { return [] }
-        let penalty = (0...far).map { d in d < near ? 0 : tightness * pow(log(Double(d) / lag), 2) }
         var score = onset.map(Double.init)
         var back = [Int](repeating: -1, count: onset.count)
-        for i in near..<onset.count {
+        var penalties: [Double: [Double]] = [:]
+        for i in onset.indices {
+            let lag = path.lag(at: i)
+            let near = max(1, Int(lag * 0.6)), far = Int(lag * 1.6)
+            guard i >= near else { continue }
+            let penalty = penalties[lag] ?? (0...far).map { d in d < near ? 0 : tightness * pow(log(Double(d) / lag), 2) }
+            penalties[lag] = penalty
             var best = 0.0, from = -1
             for d in near...min(far, i) {
                 let s = score[i - d] - penalty[d]
@@ -164,6 +226,7 @@ public enum BeatAnalyzer {
             score[i] += best
             back[i] = from
         }
+        guard let lag = path.lags.last else { return [] }
         let tail = max(0, onset.count - Int(lag * 1.2))
         var i = (tail..<onset.count).max { score[$0] < score[$1] }!
         var frames: [Double] = []
@@ -181,18 +244,16 @@ public enum BeatAnalyzer {
     }
 
     /// Állandó tempó, ha az ütések 90%-a 35 ms-on belül egy egyenesre esik.
-    private static func steadyGrid(_ times: [Double], period: Double, confidence: Double) -> BeatGrid? {
-        var points = times.enumerated().map { (Double($0.offset), $0.element) }
-        guard var fit = LineFit(points) else { return nil }
+    private static func steadyFit(_ times: [Double]) -> LineFit? {
+        let points = times.enumerated().map { (Double($0.offset), $0.element) }
+        guard points.count >= 6, var fit = LineFit(points) else { return nil }
         for _ in 0..<3 {
             let kept = points.filter { abs(fit.intercept + fit.slope * $0.0 - $0.1) < 0.05 }
             guard kept.count >= 6, let next = LineFit(kept) else { return nil }
             fit = next
         }
-        points = points.filter { abs(fit.intercept + fit.slope * $0.0 - $0.1) < 0.035 }
-        guard Double(points.count) > 0.9 * Double(times.count) else { return nil }
-        // Az első valódi ütés legyen a nulladik.
-        return BeatGrid(bpm: 60 / fit.slope, anchors: [fit.intercept], confidence: confidence)
+        let close = points.filter { abs(fit.intercept + fit.slope * $0.0 - $0.1) < 0.035 }
+        return Double(close.count) > 0.9 * Double(points.count) ? fit : nil
     }
 
     private static func smoothed(_ times: [Double]) -> [Double] {

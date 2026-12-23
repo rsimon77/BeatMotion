@@ -3,6 +3,7 @@ import Foundation
 /// Ütemszám ↔ idő megfeleltetés. Egyetlen horgony állandó tempót jelent,
 /// több horgony egymást követő ütések tényleges idejét (változó tempó).
 public struct BeatGrid: Codable, Equatable, Sendable {
+    /// Az utolsó horgony utáni tempó; állandó tempójú zenénél az egész számé.
     public var bpm: Double
     public var anchors: [Double]
     /// 0…1; 0,5 alatt a felületnek jeleznie kell a bizonytalanságot.
@@ -17,16 +18,47 @@ public struct BeatGrid: Codable, Equatable, Sendable {
 
     public var period: Double { 60 / bpm }
 
+    /// Az első ütés előtti tempó változó zenénél az elejéből jön.
+    private var firstPeriod: Double { anchors.count > 1 ? anchors[1] - anchors[0] : period }
+
+    public func localBPM(at time: Double) -> Double {
+        let b = beat(at: time)
+        return 60 * 4 / (self.time(atBeat: b + 2) - self.time(atBeat: b - 2))
+    }
+
+    /// Váltás más zenére vagy tempóra: `from`-ig ez a rács szól, utána a másik; az ütemszámozás folytatódik.
+    /// `to` után visszatér ez a rács, ha ott már ismert ütései vannak.
+    public func spliced(with other: BeatGrid, from: Double, to: Double? = nil) -> BeatGrid {
+        var beats: [Double] = []
+        for k in 0...max(0, Int(beat(at: from).rounded(.up))) {
+            let t = time(atBeat: Double(k))
+            if t < from { beats.append(t) }
+        }
+        let keepsFuture = to.map { anchors[anchors.count - 1] > $0 } ?? false
+        let gap = 0.6 * min(other.period, beats.isEmpty ? other.period : 60 / localBPM(at: from))
+        var k = other.beat(at: max(from, (beats.last ?? -.infinity) + gap)).rounded(.up)
+        let end = keepsFuture ? to! : max(from + other.period, other.anchors[other.anchors.count - 1])
+        repeat {
+            beats.append(other.time(atBeat: k))
+            k += 1
+        } while other.time(atBeat: k) <= end
+        if keepsFuture {
+            let last = beats[beats.count - 1]
+            beats += anchors.filter { $0 > last + gap }
+        }
+        return BeatGrid(bpm: keepsFuture ? bpm : other.bpm, anchors: beats, confidence: other.confidence)
+    }
+
     public func time(atBeat beat: Double) -> Double {
         let last = Double(anchors.count - 1)
-        if beat <= 0 { return anchors[0] + beat * period }
+        if beat <= 0 { return anchors[0] + beat * firstPeriod }
         if beat >= last { return anchors[anchors.count - 1] + (beat - last) * period }
         let i = Int(beat)
         return anchors[i] + (beat - Double(i)) * (anchors[i + 1] - anchors[i])
     }
 
     public func beat(at time: Double) -> Double {
-        if time <= anchors[0] { return (time - anchors[0]) / period }
+        if time <= anchors[0] { return (time - anchors[0]) / firstPeriod }
         let last = anchors.count - 1
         if time >= anchors[last] { return Double(last) + (time - anchors[last]) / period }
         var lo = 0, hi = last

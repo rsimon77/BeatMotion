@@ -17,21 +17,25 @@ public struct Chart: Codable, Equatable, Sendable {
     /// 16 ütemes frázisokból épít pályát. Minden frázis kétszer hangzik el, hogy tanulható legyen,
     /// minden negyedik vége pedig pihenő.
     public static func generate(grid: BeatGrid, duration: Double, difficulty: Difficulty,
-                                allowed: Set<Move>, seed: UInt64) -> Chart {
-        var chart = Chart(difficulty: difficulty, seed: seed, events: [])
+                                allowed: Set<Move>, seed: UInt64,
+                                keeping kept: [ChartEvent] = [], from: Double? = nil) -> Chart {
+        var chart = Chart(difficulty: difficulty, seed: seed, events: kept)
         let moves = Move.allCases.filter(allowed.contains)
         guard !moves.isEmpty else { return chart }
         var rng = SplitMix64(seed: seed)
 
-        let first = (grid.beat(at: leadIn) / 4).rounded(.up) * 4
+        var start = from.map { grid.beat(at: $0).rounded(.up) } ?? (grid.beat(at: leadIn) / 4).rounded(.up) * 4
+        if let last = kept.last { start = max(start, last.beat + 2) }
         let last = grid.beat(at: duration - leadOut)
         let range = difficulty.movesPerMinute
-        let perPhrase = (range.lowerBound + range.upperBound) / 2 * 1.05 / grid.bpm * phraseBeats
+        let perMinute = (range.lowerBound + range.upperBound) / 2 * 1.05
         var carry = 0.0, phraseIndex = 0
         var pattern: [Move] = []
 
-        for start in stride(from: first, to: max(first, last), by: phraseBeats) {
-            let exact = perPhrase + carry
+        while start < last {
+            // A frázis tényleges hosszából, így tempóváltás után is jó a sűrűség.
+            let seconds = grid.time(atBeat: start + phraseBeats) - grid.time(atBeat: start)
+            let exact = perMinute * seconds / 60 + carry
             let count = max(1, Int(exact.rounded()))
             carry = exact - Double(count)
             let slot = [2, 1, 0.5].first { Double(count) <= phraseBeats / $0 } ?? 0.25
@@ -48,6 +52,7 @@ public struct Chart: Codable, Equatable, Sendable {
                 chart.events.append(ChartEvent(beat: beat, move: move))
             }
             phraseIndex += 1
+            start += phraseBeats
         }
         return chart
     }

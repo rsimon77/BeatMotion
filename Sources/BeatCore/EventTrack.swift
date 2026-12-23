@@ -33,6 +33,13 @@ public struct EventTrack: Sendable {
         revision += 1
     }
 
+    /// Az első `kept` esemény marad, utána az új pálya következik.
+    mutating func replace(after kept: Int, with chart: Chart, grid: BeatGrid) {
+        let fresh = EventTrack(chart: chart, grid: grid)
+        items = Array(items[..<kept]) + fresh.items[kept...]
+        retime(grid)
+    }
+
     public mutating func retime(_ grid: BeatGrid) {
         for i in items.indices { items[i].time = grid.time(atBeat: items[i].beat) }
         revision += 1
