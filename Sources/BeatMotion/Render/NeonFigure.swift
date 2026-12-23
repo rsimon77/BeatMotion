@@ -1,0 +1,100 @@
+import BeatCore
+import Foundation
+
+/// A bemutató figura testhelyzetei. Hátulról látjuk, a játékos bal keze a képen balra van.
+/// Egység a világ métere, a padló y = 0.
+struct NeonFigure {
+    var joints: [Joint: SIMD2<Float>]
+    var head: SIMD2<Float>
+    /// A mozdulat szempontjából fontos végtagok, ezek aranyszínűek.
+    var key: Set<Joint>
+
+    static let neutral = NeonFigure(joints: [
+        .neck: [0, 1.84], .root: [0, 1.12],
+        .leftShoulder: [-0.33, 1.78], .rightShoulder: [0.33, 1.78],
+        .leftElbow: [-0.50, 1.42], .rightElbow: [0.50, 1.42],
+        .leftWrist: [-0.56, 1.04], .rightWrist: [0.56, 1.04],
+        .leftHip: [-0.20, 1.10], .rightHip: [0.20, 1.10],
+        .leftKnee: [-0.24, 0.60], .rightKnee: [0.24, 0.60],
+        .leftAnkle: [-0.27, 0.09], .rightAnkle: [0.27, 0.09],
+    ], head: [0, 2.17], key: [])
+
+    private static let leftArm: Set<Joint> = [.leftElbow, .leftWrist]
+    private static let rightArm: Set<Joint> = [.rightElbow, .rightWrist]
+    private static let legs: Set<Joint> = [.leftKnee, .rightKnee, .leftAnkle, .rightAnkle]
+
+    init(joints: [Joint: SIMD2<Float>], head: SIMD2<Float>, key: Set<Joint>) {
+        self.joints = joints
+        self.head = head
+        self.key = key
+    }
+
+    init(_ move: Move) {
+        self = Self.neutral
+        func set(_ joint: Joint, _ x: Float, _ y: Float) { joints[joint] = [x, y] }
+        switch move {
+        case .leftHandUp:
+            set(.leftElbow, -0.55, 2.22); set(.leftWrist, -0.55, 2.82)
+            key = Self.leftArm
+        case .rightHandUp:
+            set(.rightElbow, 0.55, 2.22); set(.rightWrist, 0.55, 2.82)
+            key = Self.rightArm
+        case .bothHandsUp:
+            set(.leftElbow, -0.70, 2.16); set(.leftWrist, -0.90, 2.74)
+            set(.rightElbow, 0.70, 2.16); set(.rightWrist, 0.90, 2.74)
+            key = Self.leftArm.union(Self.rightArm)
+        case .wideStance:
+            set(.neck, 0, 1.72); head = [0, 2.05]; set(.root, 0, 1.0)
+            set(.leftShoulder, -0.33, 1.66); set(.rightShoulder, 0.33, 1.66)
+            set(.leftElbow, -0.66, 1.33); set(.rightElbow, 0.66, 1.33)
+            set(.leftWrist, -0.26, 1.08); set(.rightWrist, 0.26, 1.08)
+            set(.leftHip, -0.20, 0.98); set(.rightHip, 0.20, 0.98)
+            set(.leftKnee, -0.60, 0.56); set(.rightKnee, 0.60, 0.56)
+            set(.leftAnkle, -0.98, 0.09); set(.rightAnkle, 0.98, 0.09)
+            key = Self.legs
+        case .squat:
+            set(.neck, 0, 1.30); head = [0, 1.63]; set(.root, 0, 0.60)
+            set(.leftShoulder, -0.33, 1.24); set(.rightShoulder, 0.33, 1.24)
+            set(.leftElbow, -0.66, 1.06); set(.rightElbow, 0.66, 1.06)
+            set(.leftWrist, -1.02, 1.10); set(.rightWrist, 1.02, 1.10)
+            set(.leftHip, -0.22, 0.58); set(.rightHip, 0.22, 0.58)
+            set(.leftKnee, -0.76, 0.64); set(.rightKnee, 0.76, 0.64)
+            set(.leftAnkle, -0.54, 0.09); set(.rightAnkle, 0.54, 0.09)
+            key = Self.legs
+        case .leanLeft, .leanRight:
+            let side: Float = move == .leanLeft ? -1 : 1
+            set(.leftKnee, -0.36, 0.60); set(.rightKnee, 0.36, 0.60)
+            set(.leftAnkle, -0.48, 0.09); set(.rightAnkle, 0.48, 0.09)
+            // a felsőtest a csípő körül dől
+            let angle = side * 36 * .pi / 180, pivot = joints[.root]!
+            func tilt(_ p: SIMD2<Float>) -> SIMD2<Float> {
+                let d = p - pivot
+                return pivot + [d.x * cos(angle) + d.y * sin(angle), d.y * cos(angle) - d.x * sin(angle)]
+            }
+            for joint in [Joint.neck, .leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist] {
+                joints[joint] = tilt(joints[joint]!)
+            }
+            head = tilt(head)
+            // a karok lazán lógnak, így a dőlő törzs tisztán látszik
+            for (shoulder, elbow, wrist, out) in [(Joint.leftShoulder, Joint.leftElbow, Joint.leftWrist, Float(-1)),
+                                                  (.rightShoulder, .rightElbow, .rightWrist, 1)] {
+                let top = joints[shoulder]!, spread: Float = out == side ? 0.10 : 0.24
+                joints[elbow] = top + [out * spread, -0.40]
+                joints[wrist] = top + [out * spread * 1.4, -0.80]
+            }
+        case .clap:
+            set(.leftElbow, -0.76, 1.34); set(.rightElbow, 0.76, 1.34)
+            set(.leftWrist, -0.09, 1.55); set(.rightWrist, 0.09, 1.55)
+            key = Self.leftArm.union(Self.rightArm)
+        case .jump:
+            let lift: Float = 0.55
+            set(.leftElbow, -0.72, 1.72); set(.rightElbow, 0.72, 1.72)
+            set(.leftWrist, -1.04, 2.00); set(.rightWrist, 1.04, 2.00)
+            set(.leftKnee, -0.52, 0.74); set(.rightKnee, 0.52, 0.74)
+            set(.leftAnkle, -0.28, 0.36); set(.rightAnkle, 0.28, 0.36)
+            for (joint, p) in joints { joints[joint] = p + [0, lift] }
+            head.y += lift
+            key = Self.legs
+        }
+    }
+}
