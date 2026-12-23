@@ -34,6 +34,9 @@ final class GameSession {
     @ObservationIgnored let player: any MusicPlayer
     @ObservationIgnored let camera: CameraController
 
+    /// Amire a mostani pálya épül. A `song.grid` ettől eltérhet: abba a megtanult, pontos ritmus kerül.
+    @ObservationIgnored private var grid: BeatGrid
+    @ObservationIgnored private var hasLearned = false
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let listener: RhythmListener?
     @ObservationIgnored private let settings: Settings
@@ -59,6 +62,7 @@ final class GameSession {
     /// `song.grid` nem lehet nil. A `listener` csak YouTube-nál van: játék közben pontosítja a ritmust.
     init(song: Song, player: any MusicPlayer, camera: CameraController, listener: RhythmListener?, library: Library) {
         self.song = song
+        grid = song.grid ?? BeatGrid(bpm: 120, anchors: [0], confidence: 0)
         self.player = player
         self.camera = camera
         self.listener = listener
@@ -74,7 +78,6 @@ final class GameSession {
         }
     }
 
-    private var grid: BeatGrid { song.grid ?? BeatGrid(bpm: 120, anchors: [0], confidence: 0) }
     private var now: Double { CACurrentMediaTime() }
 
     private var playerFailed: Bool {
@@ -139,6 +142,8 @@ final class GameSession {
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        // Félbehagyott játéknál se vesszen el, amit a ritmusról megtudtunk.
+        if hasLearned, phase != .finished { library.store(song) }
         ticker?.cancel()
         ticker = nil
         camera.onPoses = nil
@@ -201,6 +206,7 @@ final class GameSession {
     }
 
     private func startRound() {
+        grid = song.grid ?? grid
         for i in rounds.indices {
             rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed, jumping: settings.jumpingAllowed)
             players[i].judge = rounds[i].judge
@@ -233,14 +239,29 @@ final class GameSession {
     private func refineRhythm() {
         guard !isRefining, let listener, let youtube = player as? YouTubePlayer else { return }
         isRefining = true
-        listener.refine(during: youtube, current: { [weak self, grid] in self?.grid ?? grid },
-                        apply: { [weak self] in self?.apply($0) })
+        listener.follow(youtube, known: grid, current: { [weak self, grid] in self?.grid ?? grid },
+                        apply: { [weak self] in self?.apply($0, known: $1) })
     }
 
-    private func apply(_ better: BeatGrid) {
+    private func apply(_ update: TempoFollower.Update, known: BeatGrid) {
         guard !isClosed else { return }
-        song.grid = better
-        for i in rounds.indices { rounds[i].retime(better) }
+        if song.grid != known { song.grid = known; hasLearned = true }
+        guard phase == .playing else { return }
+        switch update {
+        case .same:
+            break
+        case .refined(let better):
+            grid = better
+            for i in rounds.indices { rounds[i].retime(better) }
+        case .changed(let new, let from):
+            grid = new
+            for i in rounds.indices {
+                rounds[i].continueChart(grid: new, from: from, duration: player.duration, seed: song.seed,
+                                        jumping: settings.jumpingAllowed)
+                players[i].judge = rounds[i].judge
+                players[i].nextMove = rounds[i].track.nextMove
+            }
+        }
     }
 
     private func tick() {

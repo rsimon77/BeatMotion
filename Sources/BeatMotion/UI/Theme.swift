@@ -18,3 +18,11 @@ enum Theme {
 extension PlayerID {
     var color: Color { self == .regina ? Theme.regina : Theme.rebeka }
 }
+
+extension BeatGrid {
+    /// „128 BPM”, változó tempójú zenénél „95–130 BPM”.
+    var tempoText: String {
+        let range = tempoRange
+        return range.count == 1 ? "\(range.lowerBound) BPM" : "\(range.lowerBound)–\(range.upperBound) BPM"
+    }
+}

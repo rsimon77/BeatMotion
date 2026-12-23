@@ -21,6 +21,15 @@ public struct BeatGrid: Codable, Equatable, Sendable {
     /// Az első ütés előtti tempó változó zenénél az elejéből jön.
     private var firstPeriod: Double { anchors.count > 1 ? anchors[1] - anchors[0] : period }
 
+    /// A legkisebb és legnagyobb tartós tempó, egészre kerekítve.
+    public var tempoRange: ClosedRange<Int> {
+        let tempos = zip(anchors.dropFirst(), anchors).map { 60 / ($0 - $1) }.sorted()
+        guard tempos.count >= 8 else { return Int(bpm.rounded())...Int(bpm.rounded()) }
+        let low = tempos[tempos.count / 10], high = tempos[tempos.count * 9 / 10]
+        guard high / low > 1.03 else { let middle = Int(tempos[tempos.count / 2].rounded()); return middle...middle }
+        return Int(low.rounded())...Int(high.rounded())
+    }
+
     public func localBPM(at time: Double) -> Double {
         let b = beat(at: time)
         return 60 * 4 / (self.time(atBeat: b + 2) - self.time(atBeat: b - 2))

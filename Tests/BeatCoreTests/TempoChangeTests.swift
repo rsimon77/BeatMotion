@@ -135,3 +135,14 @@ func worstError(_ grid: BeatGrid, _ beats: [Double], where keep: (Double) -> Boo
         #expect(round.track.items.allSatisfy { $0.outcome == .skipped })
     }
 }
+
+@Suite struct TempoRangeTests {
+    @Test func steadyMusicHasOneTempo() {
+        #expect(BeatGrid(bpm: 120.2, anchors: [0], confidence: 1).tempoRange == 120...120)
+        #expect(BeatGrid(bpm: 120, anchors: (0..<50).map { Double($0) * 0.5 }, confidence: 1).tempoRange == 120...120)
+    }
+    @Test func changingMusicHasARange() {
+        let g = BeatGrid(bpm: 100, anchors: (0..<60).map { Double($0) * 0.5 } + (1..<60).map { 29.5 + Double($0) * 0.6 }, confidence: 1)
+        #expect(g.tempoRange == 100...120)
+    }
+}

@@ -2,7 +2,7 @@ import BeatCore
 import Foundation
 import Observation
 
-/// YouTube-zene ritmusának felismerése belehallgatással, majd pontosítása játék közben.
+/// YouTube-zene ritmusának felismerése belehallgatással, majd folyamatos követése játék közben.
 @MainActor @Observable
 final class RhythmListener {
     enum Phase: Equatable { case waiting, listening, noSound, unavailable, done }
@@ -62,11 +62,11 @@ final class RhythmListener {
                 continue
             }
             phase = .listening
-            let duration = tap.snapshot().duration
+            let duration = tap.duration
             progress = min(1, duration / Self.longest)
             guard duration >= nextAnalysis else { continue }
             nextAnalysis = duration + 3
-            guard let found = await Self.analyze(tap, player) else {
+            guard let (found, _, _) = await Self.analyze(tap, player) else {
                 if duration > Self.longest { break }
                 continue
             }
@@ -85,43 +85,49 @@ final class RhythmListener {
         if !Task.isCancelled { progress = 1; phase = .done }
     }
 
-    /// Játék közben 10 másodpercenként pontosítja a rácsot, így hosszú számnál sem csúszik el.
-    func refine(during player: YouTubePlayer, current: @escaping @MainActor () -> BeatGrid,
-                apply: @escaping @MainActor (BeatGrid) -> Void) {
+    /// Játék közben végig figyel: 3 másodpercenként az utolsó 40 másodpercet elemzi,
+    /// így a klipen belüli tempóváltást is észreveszi.
+    /// - Parameter apply: a változás és az eddig megtanult teljes ritmus.
+    func follow(_ player: YouTubePlayer, known: BeatGrid, current: @escaping @MainActor () -> BeatGrid,
+                apply: @escaping @MainActor (TempoFollower.Update, BeatGrid) -> Void) {
         // A még futó első felismerést leváltja; mentett zenénél itt indul a figyelés.
         if tap == nil { tap = try? SystemAudioTap() }
         guard tap != nil else { return }
         task?.cancel()
         task = Task { [weak self] in
-            var next = 20.0
+            var follower = TempoFollower(known: known)
+            var next = Self.shortest
             var offset: Double?
             while !Task.isCancelled, let tap = self?.tap {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard player.clock.isRunning, let latest = player.clock.hostOffset else {
-                    tap.reset(); next = 20; offset = nil; continue
+                    tap.reset(); next = Self.shortest; offset = nil; continue
                 }
-                // Alvás közbeni szünet vagy újrakezdés: a régi hang már nem illik a zenei időhöz.
-                if let offset, abs(latest - offset) > 0.15 { tap.reset(); next = 20 }
+                // Tekerés vagy újrakezdés: a régi hang már nem illik a zenei időhöz.
+                if let offset, abs(latest - offset) > 0.15 { tap.reset(); next = Self.shortest }
                 offset = latest
-                let duration = tap.snapshot().duration
-                guard duration >= next || duration >= 80 else { continue }
-                if let found = await Self.analyze(tap, player), found.confidence >= 0.5,
-                   !Task.isCancelled, let better = current().refined(with: found) { apply(better) }
-                next = duration + 10
-                try? await Task.sleep(for: .seconds(8))
+                let heardUntil = tap.end.map { $0 + latest } ?? 0
+                guard tap.duration >= Self.shortest, heardUntil >= next else { continue }
+                next = heardUntil + 3
+                guard let (heard, from, until) = await Self.analyze(tap, player), !Task.isCancelled,
+                      let after = player.clock.hostOffset, abs(after - latest) < 0.15 else { continue }
+                let update = follower.hear(heard, from: from, now: until, current: current())
+                apply(update, follower.known)
             }
         }
     }
 
-    private static func analyze(_ tap: SystemAudioTap, _ player: YouTubePlayer) async -> BeatGrid? {
+    private static let shortest = 9.0
+
+    /// A meghallgatott szakasz ritmusa, a szakasz eleje és vége zenei időben.
+    private static func analyze(_ tap: SystemAudioTap, _ player: YouTubePlayer) async -> (BeatGrid, Double, Double)? {
         guard let offset = player.clock.hostOffset else { return nil }
         let buffer = tap.snapshot()
         guard let start = buffer.startHost else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            guard let grid = BeatAnalyzer.analyze(samples: buffer.samples, sampleRate: buffer.sampleRate, startTime: start + offset)
-            else { return nil }
-            // Előre is használjuk, ezért itt állandó tempóval számolunk tovább az utolsó ütéstől.
-            return BeatGrid(bpm: grid.bpm, anchors: [grid.anchors.last!], confidence: grid.confidence)
+        let from = start + offset
+        let grid = await Task.detached(priority: .userInitiated) {
+            BeatAnalyzer.analyze(samples: buffer.samples, sampleRate: buffer.sampleRate, startTime: from)
         }.value
+        return grid.map { ($0, from, from + buffer.duration) }
     }
 }

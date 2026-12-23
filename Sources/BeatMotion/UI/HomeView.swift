@@ -238,7 +238,7 @@ private struct SongRow: View {
                 .font(.system(size: 40)).foregroundStyle(missing ? Theme.sun : Theme.gold)
             VStack(alignment: .leading, spacing: 4) {
                 Text(song.title).font(Theme.body(24, .bold)).lineLimit(1)
-                Text(missing ? "Hiányzik a fájl" : song.grid.map { "\(Int($0.bpm.rounded())) BPM" } ?? "Még nincs ritmusa")
+                Text(missing ? "Hiányzik a fájl" : song.grid.map(\.tempoText) ?? "Még nincs ritmusa")
                     .font(Theme.body(20)).foregroundStyle(missing ? Theme.sun : Theme.soft)
             }
             Spacer(minLength: 12)

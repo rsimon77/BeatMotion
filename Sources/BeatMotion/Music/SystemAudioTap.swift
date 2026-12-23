@@ -4,7 +4,7 @@ import CoreAudio
 import os
 
 /// A Mac által éppen lejátszott hangot figyeli (Core Audio process tap, macOS 14.2+).
-/// Semmit nem ír lemezre; a memóriában is csak az utolsó 90 másodperc marad meg.
+/// Semmit nem ír lemezre; a memóriában is csak az utolsó 40 másodperc marad meg.
 final class SystemAudioTap: @unchecked Sendable {
     enum TapError: Error { case failed(String, OSStatus) }
 
@@ -20,7 +20,7 @@ final class SystemAudioTap: @unchecked Sendable {
     }
 
     init() throws {
-        state = OSAllocatedUnfairLock(initialState: State(buffer: ListeningBuffer(sampleRate: 48000, capacity: 90)))
+        state = OSAllocatedUnfairLock(initialState: State(buffer: ListeningBuffer(sampleRate: 48000, capacity: 40)))
         do { try start() } catch { stop(); throw error }
     }
 
@@ -29,6 +29,9 @@ final class SystemAudioTap: @unchecked Sendable {
     /// Engedély nélkül a rendszer néma csomagokat ad, ezért külön számít, hallottunk-e bármit.
     var heardSound: Bool { state.withLock { $0.heardSound } }
     func reset() { state.withLock { $0.buffer.reset() } }
+    var duration: Double { state.withLock { $0.buffer.duration } }
+    /// Az utolsó hallott minta gépideje.
+    var end: Double? { state.withLock { s in s.buffer.startHost.map { $0 + s.buffer.duration } } }
     func snapshot() -> ListeningBuffer { state.withLock { $0.buffer } }
 
     private func start() throws {
@@ -42,7 +45,7 @@ final class SystemAudioTap: @unchecked Sendable {
         try read(tapID, kAudioTapPropertyFormat, into: &format)
         let rate = format.mSampleRate
         guard rate > 0 else { throw TapError.failed("format", 0) }
-        state.withLock { $0.buffer = ListeningBuffer(sampleRate: rate, capacity: 90) }
+        state.withLock { $0.buffer = ListeningBuffer(sampleRate: rate, capacity: 40) }
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "BeatMotion ritmusfigyelő",
