@@ -1,0 +1,123 @@
+import Foundation
+
+public enum Grade: String, Codable, CaseIterable, Sendable {
+    case perfect = "PERFECT", great = "GREAT", good = "GOOD", ok = "OK", miss = "MISS"
+
+    public var points: Int {
+        switch self {
+        case .perfect: 1000
+        case .great: 750
+        case .good: 500
+        case .ok: 250
+        case .miss: 0
+        }
+    }
+
+    var window: Double {
+        switch self {
+        case .perfect: 0.08
+        case .great: 0.15
+        case .good: 0.25
+        case .ok, .miss: 0.4
+        }
+    }
+}
+
+public struct Judgement: Equatable, Sendable {
+    public var event: ChartEvent
+    public var grade: Grade
+    public var points: Int
+}
+
+/// Egy játékos pontozása. A kameraképek időbélyegével dolgozik, nem a feldolgozás idejével.
+public struct Judge: Sendable {
+    public private(set) var score = 0
+    public private(set) var combo = 0
+    public private(set) var bestCombo = 0
+    public private(set) var counts: [Grade: Int] = [:]
+    /// Érzékelési kiesés miatt nem értékelt mozdulatok.
+    public private(set) var skipped = 0
+
+    private struct Span { var start: Double; var end: Double; var used = false }
+    private let events: [ChartEvent]
+    private let scale: Double
+    private var next = 0
+    private var spans: [Move: [Span]] = [:]
+    private var visibility: [(time: Double, seen: Bool)] = []
+    /// Ennél régebben felvett tartás már nem számít a mozdulatnak.
+    private let holdLimit = 1.5
+    private let dropout = 0.15
+
+    public init(events: [ChartEvent], difficulty: Difficulty) {
+        self.events = events
+        scale = difficulty.toleranceScale
+    }
+
+    public static func multiplier(for combo: Int) -> Double {
+        switch combo {
+        case 200...: 4
+        case 100...: 3
+        case 50...: 2
+        case 25...: 1.5
+        case 10...: 1.2
+        default: 1
+        }
+    }
+
+    /// - Parameter active: az éppen látható mozdulatok; `nil`, ha a játékos nem látszik.
+    public mutating func observe(time: Double, active: Set<Move>?, grid: BeatGrid) -> [Judgement] {
+        visibility.append((time, active != nil))
+        visibility.removeAll { $0.time < time - 3 }
+        for move in active ?? [] {
+            if let last = spans[move]?.last, time - last.end <= dropout {
+                spans[move]![spans[move]!.count - 1].end = time
+            } else {
+                spans[move, default: []].append(Span(start: time, end: time))
+            }
+        }
+        for move in spans.keys { spans[move]!.removeAll { $0.end < time - 3 } }
+
+        var results: [Judgement] = []
+        while next < events.count {
+            let event = events[next], due = grid.time(atBeat: event.beat), limit = Grade.ok.window * scale
+            guard time >= due else { break }
+            let best = (spans[event.move] ?? []).indices
+                .compactMap { i in delay(of: spans[event.move]![i], due: due).map { (i, $0) } }
+                .min { $0.1 < $1.1 }
+            if let (index, delay) = best, delay <= limit + 1e-9 {
+                guard time >= due + delay - 1e-9 else { break }
+                spans[event.move]![index].used = true
+                results.append(record(event, grade(for: delay)))
+            } else {
+                guard time > due + limit else { break }
+                let around = visibility.filter { abs($0.time - due) <= limit }
+                if around.filter(\.seen).count * 2 < around.count || around.isEmpty {
+                    skipped += 1
+                } else {
+                    results.append(record(event, .miss))
+                }
+            }
+            next += 1
+        }
+        return results
+    }
+
+    private func delay(of span: Span, due: Double) -> Double? {
+        guard !span.used, due - span.start <= holdLimit else { return nil }
+        if span.start > due { return span.start - due }
+        return max(0, due - span.end)
+    }
+
+    private func grade(for delay: Double) -> Grade {
+        [Grade.perfect, .great, .good, .ok].first { delay <= $0.window * scale + 1e-9 } ?? .miss
+    }
+
+    private mutating func record(_ event: ChartEvent, _ grade: Grade) -> Judgement {
+        combo = grade == .miss ? 0 : combo + 1
+        bestCombo = max(bestCombo, combo)
+        counts[grade, default: 0] += 1
+        let points = Int((Double(grade.points) * Self.multiplier(for: combo)).rounded())
+        score += points
+        return Judgement(event: event, grade: grade, points: points)
+    }
+}
