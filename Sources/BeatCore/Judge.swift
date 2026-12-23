@@ -36,7 +36,8 @@ public struct Judge: Sendable {
     public private(set) var bestCombo = 0
     public private(set) var counts: [Grade: Int] = [:]
     /// Érzékelési kiesés miatt nem értékelt mozdulatok.
-    public private(set) var skipped = 0
+    public private(set) var skippedEvents: [ChartEvent] = []
+    public var skipped: Int { skippedEvents.count }
 
     private struct Span { var start: Double; var end: Double; var used = false }
     private let events: [ChartEvent]
@@ -92,7 +93,7 @@ public struct Judge: Sendable {
                 guard time > due + limit else { break }
                 let around = visibility.filter { abs($0.time - due) <= limit }
                 if around.filter(\.seen).count * 2 < around.count || around.isEmpty {
-                    skipped += 1
+                    skippedEvents.append(event)
                 } else {
                     results.append(record(event, .miss))
                 }
