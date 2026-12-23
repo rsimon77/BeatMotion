@@ -42,9 +42,14 @@ final class PreparingModel {
             stage = .analyzing
             do {
                 let samples = try await AudioFileReader.monoSamples(of: URL(filePath: path))
-                grid = await Task.detached(priority: .userInitiated) {
-                    BeatAnalyzer.analyze(samples: samples, sampleRate: AudioFileReader.sampleRate)
+                let found = await Task.detached(priority: .userInitiated) {
+                    let grid = BeatAnalyzer.analyze(samples: samples, sampleRate: AudioFileReader.sampleRate)
+                    let sound = SoundProfile.analyze(samples: samples, sampleRate: AudioFileReader.sampleRate,
+                                                     bpm: grid?.bpm ?? 120)
+                    return (grid: grid, sound: sound)
                 }.value
+                grid = found.grid
+                song.sound = found.sound
             } catch {
                 stage = .failed("Nem sikerült beolvasni a zene hangját. Próbálj másik fájlt.")
                 return
@@ -68,6 +73,7 @@ final class PreparingModel {
                 guard await pause(.milliseconds(200)) else { return }
             }
             grid = self.listener?.grid
+            song.sound = self.listener?.sound ?? song.sound
         }
         guard !Task.isCancelled, !isHandedOver else { return }
         adoptTitle()
@@ -75,8 +81,7 @@ final class PreparingModel {
         guard let grid, grid.confidence >= 0.5 else { return fixByHand(app, grid: grid) }
         song.grid = grid
         library.store(song)
-        player.pause()
-        player.seek(to: 0)
+        AppModel.rewind(player)
         stage = .found(bpm: Int(grid.bpm.rounded()))
         guard await pause(.seconds(1.8)) else { return }
         startGame(app)
@@ -99,8 +104,7 @@ final class PreparingModel {
         isHandedOver = true
         song.grid = grid ?? song.grid
         listener?.stop()
-        player.pause()
-        player.seek(to: 0)
+        AppModel.rewind(player)
         app.fixRhythm(RhythmModel(song: song, player: player, listener: nil, library: library))
     }
 
@@ -135,6 +139,7 @@ struct PreparingView: View {
         PreparingLayout(stage: model.stage, title: model.song.title, progress: model.progress,
                         player: model.player, showsVideo: MusicVideo.hasVideo(model.player),
                         cancel: { app.goHome() }, retry: { model.retry() }, tap: { model.fixByHand(app) })
+            .background { SongBackdrop(song: model.song) }
             .task { await model.run(app: app) }
             .keepsDisplayAwake()
     }

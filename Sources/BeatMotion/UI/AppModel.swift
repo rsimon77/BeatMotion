@@ -78,8 +78,10 @@ final class AppModel {
         var song = song
         song.lastPlayed = .now
         library.store(song)
-        player.pause()
-        player.seek(to: 0)
+        Self.rewind(player)
+        // Mentett YouTube-zenénél is kell figyelő, hogy játék közben pontosodjon a ritmus.
+        var listener = listener
+        if listener == nil, player is YouTubePlayer { listener = RhythmListener() }
         show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library)))
     }
 
@@ -96,6 +98,21 @@ final class AppModel {
     private func show(_ next: Screen) {
         showSettings = false
         screen = next
+    }
+
+    /// Az elejére, állva. A még el sem indított lejátszóhoz nem nyúl: a YouTube tekerésre elindulna.
+    static func rewind(_ player: any MusicPlayer) {
+        guard player.status != .loading, player.status != .ready else { return }
+        player.pause()
+        player.seek(to: 0)
+        player.pause()
+    }
+
+    /// Új véletlen mag: új látványvilág és új koreográfia, a legjobb eredmények maradnak.
+    func newWorld(for song: Song) {
+        var song = song
+        song.seed = UInt64.random(in: 1...UInt64(UInt32.max))
+        library.store(song)
     }
 
     static func makePlayer(for song: Song) -> any MusicPlayer {

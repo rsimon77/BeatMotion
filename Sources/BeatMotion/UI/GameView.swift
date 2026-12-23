@@ -30,8 +30,8 @@ struct GameView: View {
                    showsVideo: MusicVideo.hasVideo(session.player),
                    actions: GameActions(skip: { session.skipCalibration() }, pause: { session.togglePause() },
                                         restart: { session.restart() }, exit: { app.goHome() }))
+            // A kijelzőt a `GameSession` tartja ébren.
             .task { session.start() }
-            .keepsDisplayAwake()
     }
 
     private var failure: String? {
@@ -53,6 +53,8 @@ struct GameLayout: View {
                 // Minden rátét a bal oldali területen belül marad, így a videót semmi sem takarja.
                 ZStack {
                     stage.equatable()
+                    // A tarka világok felett is olvasható maradjon a szabadon álló szöveg.
+                    if data.phase == .calibrating || data.phase == .finished { Theme.night.opacity(0.65) }
                     content
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -87,6 +87,7 @@ struct RhythmFixView: View {
                                     tap: { model.tap() }, restart: { model.restartMusic() },
                                     save: { if model.save() { app.goHome() } },
                                     play: { model.saveAndPlay(app: app) }, back: { app.goHome() }))
+            .background { SongBackdrop(song: model.song) }
             .task { await model.begin() }
             .keepsDisplayAwake()
     }

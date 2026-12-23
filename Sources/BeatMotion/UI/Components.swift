@@ -34,7 +34,7 @@ struct BigButtonStyle: ButtonStyle {
         @Environment(\.isFocused) private var isFocused
 
         var body: some View {
-            let shape = Capsule()
+            let shape = Capsule(style: .circular)
             configuration.label
                 .font(Theme.body(size, .bold))
                 .lineLimit(1)
@@ -160,6 +160,22 @@ private struct StagePlaceholder: View {
                 context.stroke(line, with: .color((i < 0 ? Theme.regina : Theme.rebeka).opacity(0.5)), lineWidth: 3)
             }
         }
+    }
+}
+
+/// Egy zene saját világa háttérként, a mintajelenettel.
+struct SongBackdrop: View {
+    let song: Song?
+    var dim = 0.6
+    var playerCount = 1
+
+    var body: some View {
+        let seed = song?.seed ?? 1
+        let sound = song?.sound ?? .neutral
+        NeonStage(id: "\(seed)-\(playerCount)-\(sound)",
+                  scene: demoScene(playerCount: playerCount, seed: seed, sound: sound), dim: dim)
+            .equatable()
+            .ignoresSafeArea()
     }
 }
 

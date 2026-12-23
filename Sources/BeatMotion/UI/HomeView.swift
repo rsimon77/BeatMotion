@@ -8,21 +8,22 @@ struct HomeView: View {
     @State private var link = ""
     @State private var isDropTargeted = false
     @State private var songToDelete: Song?
+    @State private var songToRestyle: Song?
     @State private var pasteMonitor: Any?
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
         @Bindable var model = model
         ZStack {
-            NeonStage(id: "home", scene: demoScene(playerCount: model.library.settings.players.count), dim: 0.45)
-                .equatable()
-                .ignoresSafeArea()
+            // A legutóbbi zene világa látszik a háttérben.
+            SongBackdrop(song: model.library.songs.first, dim: 0.45,
+                         playerCount: model.library.settings.players.count)
             VStack(alignment: .leading, spacing: 24) {
                 header
                 HStack(alignment: .top, spacing: 24) {
                     VStack(spacing: 24) {
                         dropZone
-                        LibraryList(model: model, songToDelete: $songToDelete)
+                        LibraryList(model: model, songToDelete: $songToDelete, songToRestyle: $songToRestyle)
                     }
                     PlayerPicker(library: model.library)
                         .frame(width: 440)
@@ -47,6 +48,14 @@ struct HomeView: View {
         } message: { song in
             Text("\(song.title): a zene és a legjobb eredmények eltűnnek a listából. A fájl megmarad.")
         }
+        .confirmationDialog("Új látványvilágot kérsz?", isPresented: .init(
+            get: { songToRestyle != nil }, set: { if !$0 { songToRestyle = nil } }), presenting: songToRestyle
+        ) { song in
+            Button("Új látványvilág") { model.newWorld(for: song) }
+            Button("Mégse", role: .cancel) {}
+        } message: { song in
+            Text("\(song.title): új színek, új pálya és új táncmozdulatok jönnek. A legjobb eredmények megmaradnak.")
+        }
         .onAppear(perform: watchPaste)
         .onDisappear {
             if let pasteMonitor { NSEvent.removeMonitor(pasteMonitor) }
@@ -67,6 +76,7 @@ struct HomeView: View {
     private var dropZone: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Dobd ide a zenét!").font(Theme.display(48)).minimumScaleFactor(0.6).lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 .neon(Theme.rebeka)
             Text("Húzz ide egy YouTube-linket vagy egy zenefájlt, vagy nyomd meg a ⌘V-t.")
                 .font(Theme.body(24)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
@@ -104,8 +114,8 @@ struct HomeView: View {
         .font(Theme.body(24))
         .padding(.horizontal, 22)
         .frame(height: 64)
-        .background(Theme.night, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 2))
+        .background(Theme.night, in: Capsule(style: .circular))
+        .overlay(Capsule(style: .circular).strokeBorder(Theme.line, lineWidth: 2))
     }
 
     private func submit() {
@@ -159,6 +169,7 @@ struct HomeView: View {
 struct LibraryList: View {
     let model: AppModel
     @Binding var songToDelete: Song?
+    @Binding var songToRestyle: Song?
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
@@ -187,8 +198,10 @@ struct LibraryList: View {
                     .buttonStyle(RowStyle())
                     .contextMenu {
                         Button("Ritmus javítása") { model.fixRhythm(of: song) }.disabled(song.isMissing)
+                        Button("Új látványvilág") { songToRestyle = song }
                         Button("Törlés", role: .destructive) { songToDelete = song }
                     }
+                    .accessibilityAction(named: "Új látványvilág") { songToRestyle = song }
                     .accessibilityAction(named: "Ritmus javítása") { model.fixRhythm(of: song) }
                     .accessibilityAction(named: "Törlés") { songToDelete = song }
             }
@@ -339,11 +352,11 @@ private struct ChoiceStyle: ButtonStyle {
                 .padding(.vertical, size * 0.5)
                 .padding(.horizontal, 8)
                 .foregroundStyle(isOn ? Theme.night : Theme.text)
-                .background(isOn ? color : Theme.night, in: Capsule())
-                .overlay(Capsule().strokeBorder(color.opacity(0.7), lineWidth: 2))
-                .overlay { if isFocused { Capsule().strokeBorder(.white, lineWidth: 4).padding(-4) } }
+                .background(isOn ? color : Theme.night, in: Capsule(style: .circular))
+                .overlay(Capsule(style: .circular).strokeBorder(color.opacity(0.7), lineWidth: 2))
+                .overlay { if isFocused { Capsule(style: .circular).strokeBorder(.white, lineWidth: 4).padding(-4) } }
                 .opacity(configuration.isPressed ? 0.7 : 1)
-                .contentShape(Capsule())
+                .contentShape(Capsule(style: .circular))
         }
     }
 }
