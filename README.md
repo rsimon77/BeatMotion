@@ -9,6 +9,12 @@ A YouTube-link időpontjától (`t=98s`) indul a tánc.
 Minden zene saját, megismételhető neon-retró világot kap, amelyet a hangzása formál: ugyanaz a szám mindig
 ugyanazt a világot adja.
 
+A téli és karácsonyi zene (a címéből derül ki) havas világot kap: jégpalota, fényvonat és jégpálya követi egymást,
+sarki fénnyel, hóeséssel és égősoros fenyőkkel. A zenére jobb gombbal kattintva bármelyik számnál be- vagy
+kikapcsolható.
+
+Mozdulatok: kézemelés, taps elöl és a fej fölött, ütés balra és jobbra, lépés, hajolás, ugrás, guggolás, terpesz.
+
 ## Fordítás és indítás
 
 Kell hozzá macOS 15 vagy újabb, Apple Silicon Mac és az Xcode (Swift 6). Külső függősége nincs.

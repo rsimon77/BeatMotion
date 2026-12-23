@@ -53,18 +53,38 @@ public struct BeatGrid: Codable, Equatable, Sendable {
         while i > 0 {
             let clear = gaps[i..<(i + run)], period = clear.reduce(0, +) / Double(run)
             guard clear.allSatisfy({ Self.isNear($0, period, 0.03) }), !Self.isNear(gaps[i - 1], period, 0.03) else { i -= 1; continue }
-            func isRelated(_ gap: Double) -> Bool { [2, 1.6, 1.5].contains { Self.isNear(gap, period * $0, 0.015) } }
+            // a kitöltött átvezetőkben a fél tempó pontatlanabb; a kétharmad közel eshet egy másik dalhoz, ott szigorúbb
+            func isRelated(_ gap: Double) -> Bool {
+                Self.isNear(gap, period * 2, 0.03) || Self.isNear(gap, period * 1.6, 0.015) || Self.isNear(gap, period * 1.5, 0.018)
+            }
             // meddig tart visszafelé a rokon tempó; rövid átmenet lehet benne
             var first = i, misses = 0, hits = 0, j = i - 1
-            while j >= 0, misses < 8, !Self.isNear(gaps[j], period, 0.06) {
+            // egyetlen, véletlenül hasonló ütésköz a váltásnál még nem az előző, azonos tempójú rész
+            while j >= 0, misses < 8, !(Self.isNear(gaps[j], period, 0.06) && (j == 0 || Self.isNear(gaps[j - 1], period, 0.06))) {
                 if isRelated(gaps[j]) { first = j; misses = 0; hits += 1 } else { misses += 1 }
                 j -= 1
             }
             if hits >= 8, hits * 2 > i - first {
                 // az átmenet is ide tartozik az előző, tisztán más tempóig
-                while first > 0, first > j + 1 { first -= 1 }
+                if misses < 8 { first = min(first, j + 1) } else {
+                    // a bizonytalan kezdés is, amíg a korábbi, egyenletes rész el nem fogy
+                    var steps = 0
+                    while first > 8, steps < 16, !Self.isNear(gaps[first - 1], Self.median(gaps[(first - 9)..<(first - 1)]), 0.012) {
+                        first -= 1
+                        steps += 1
+                    }
+                }
                 let count = max(1, Int(((anchors[i] - anchors[first]) / period - 0.6).rounded(.up)) - 1)
-                let filled = (1...count).reversed().map { anchors[i] - Double($0) * period }
+                // a hallott ütések a hosszú visszaszámolás közben is helyben tartják a rácsot
+                var filled: [Double] = [], time = anchors[i], near = i
+                for _ in 0..<count {
+                    time -= period
+                    while near > first, anchors[near - 1] >= time { near -= 1 }
+                    let off = [near, max(first, near - 1)].map { anchors[$0] - time }.min { abs($0) < abs($1) }!
+                    if abs(off) < 0.15 * period { time += 0.15 * off }
+                    filled.append(time)
+                }
+                filled.reverse()
                 result.anchors.replaceSubrange((first + 1)..<i, with: filled)
             }
             i = first - run

@@ -33,7 +33,14 @@ public struct MoveDetector: Sendable {
                 if angle > 15 { moves.insert(.leanRight) }
             }
         }
-        if isClapping(pose, torso: t) { moves.insert(.clap) }
+        let punches = (left: isPunching(pose, .leftWrist, .leftElbow, other: .rightWrist, torso: t),
+                       right: isPunching(pose, .rightWrist, .rightElbow, other: .leftWrist, torso: t))
+        // két kinyújtott kar nem ütés
+        if punches.left != punches.right { moves.insert(punches.left ? .punchLeft : .punchRight) }
+        if isClapping(pose, torso: t) {
+            moves.insert(.clap)
+            if moves.contains(.bothHandsUp) { moves.insert(.clapUp) }
+        }
         let legs = legMoves(pose, torso: t)
         let isStuck = isStuck(legs, at: pose.time)
         if !isStuck { moves.formUnion(legs) }
@@ -52,6 +59,9 @@ public struct MoveDetector: Sendable {
         if sees(.neck, .rightWrist) { moves.insert(.rightHandUp) }
         if sees(.neck, .leftWrist, .rightWrist) { moves.insert(.bothHandsUp) }
         if sees(.root, .leftWrist, .rightWrist) { moves.insert(.clap) }
+        if sees(.neck, .root, .leftWrist, .rightWrist) { moves.insert(.clapUp) }
+        if sees(.neck, .leftWrist) { moves.insert(.punchLeft) }
+        if sees(.neck, .rightWrist) { moves.insert(.punchRight) }
         if sees(.neck, .root) { moves.formUnion([.leanLeft, .leanRight, .stepLeft, .stepRight, .jump]) }
         if base.ankleHeight != nil, sees(.root, .leftAnkle, .rightAnkle) { moves.formUnion([.wideStance, .squat]) }
         return moves
@@ -99,6 +109,17 @@ public struct MoveDetector: Sendable {
         guard let move = moves.first(where: { $0 == .jump || $0 == .squat }) else { held = nil; return false }
         if held?.move != move { held = (move, time) }
         return time - held!.since > (move == .jump ? 0.9 : 5)
+    }
+
+    /// Ütés oldalra vagy előre: az ököl és a könyök is vállmagasságban van. A kamera felé ütő kar rövidnek
+    /// látszik, ezért a hossza nem számít. Boksztartásban a könyök lent marad.
+    private func isPunching(_ pose: BodyPose, _ wrist: Joint, _ elbow: Joint, other: Joint, torso t: Double) -> Bool {
+        guard let neck = pose[.neck], let fist = pose[wrist] else { return false }
+        func isAtShoulder(_ y: Double) -> Bool { y > neck.y - 0.3 * t && y <= neck.y + 0.25 * t }
+        guard isAtShoulder(fist.y) else { return false }
+        if let elbow = pose[elbow] { return elbow.y > neck.y - 0.4 * t }
+        // eltakart könyöknél a másik kéz dönt: ha az is fent van, inkább nem ütés
+        return pose[other].map { !isAtShoulder($0.y) } ?? false
     }
 
     /// Csak a kezek összeérkezése számít, az összetett kéz nem.

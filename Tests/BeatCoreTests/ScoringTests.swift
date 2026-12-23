@@ -15,6 +15,9 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         case .leanLeft: lift(upper, -0.09, 0)
         case .leanRight: lift(upper, 0.09, 0)
         case .clap: p[.leftWrist] = [-0.02, 0.45]; p[.rightWrist] = [0.02, 0.45]
+        case .punchLeft: p[.leftElbow] = [-0.2, 0.5]; p[.leftWrist] = [-0.3, 0.5]
+        case .punchRight: p[.rightElbow] = [0.2, 0.5]; p[.rightWrist] = [0.3, 0.5]
+        case .clapUp: p[.leftWrist] = [-0.02, 0.75]; p[.rightWrist] = [0.02, 0.75]
         case .jump: lift(Array(p.keys), 0, 0.06)
         case .stepLeft, .stepRight, nil: break
         }
@@ -66,7 +69,7 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
     @Test func takingThePoseEarlyAndWaitingIsNotAMistake() {
         var round = round(.kids)
         let results = dance(&round) { move, gap in
-            [.jump, .clap].contains(move) ? 0.1 : [.stepLeft, .stepRight].contains(move) ? 0.3 : gap - 0.3
+            [.jump, .clap, .clapUp].contains(move) ? 0.1 : [.stepLeft, .stepRight].contains(move) ? 0.3 : gap - 0.3
         }
         #expect(results.allSatisfy { $0.grade == .perfect }, "\(results.filter { $0.grade != .perfect }.map(\.event))")
     }
@@ -147,6 +150,14 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
             #expect(Double(e.filter { $0.move == .jump }.count) / n > 0.08, "\(seed)")
             #expect(Double(e.filter { [.stepLeft, .stepRight].contains($0.move) }.count) / n > 0.18, "\(seed)")
         }
+    }
+
+    @Test(arguments: Difficulty.allCases) func punchesAndHighClapsComeToo(d: Difficulty) {
+        for seed in 0..<30 as Range<UInt64> {
+            let e = events(d, seed)
+            #expect(e.contains { $0.move == .punchLeft } && e.contains { $0.move == .punchRight }, "\(seed)")
+        }
+        #expect((0..<30 as Range<UInt64>).contains { events(d, $0).contains { $0.move == .clapUp } })
     }
 
     @Test func stepsNeverLeadOutOfThePicture() {

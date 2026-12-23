@@ -178,8 +178,10 @@ struct SongBackdrop: View {
     var body: some View {
         let seed = song?.seed ?? 1
         let sound = song?.sound ?? .neutral
-        NeonStage(id: "\(seed)-\(playerCount)-\(sound)",
-                  scene: { .demo(time: CACurrentMediaTime(), playerCount: playerCount, seed: seed, sound: sound) },
+        let isWinter = song?.isWinter ?? false
+        NeonStage(id: "\(seed)-\(playerCount)-\(sound)-\(isWinter)",
+                  scene: { .demo(time: CACurrentMediaTime(), playerCount: playerCount, seed: seed, sound: sound,
+                                 isWinter: isWinter) },
                   dim: dim)
             .equatable()
             .ignoresSafeArea()

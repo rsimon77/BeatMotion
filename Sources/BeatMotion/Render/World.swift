@@ -4,11 +4,11 @@ import Foundation
 /// Egy zene látványvilága. Teljesen a seedből és a hangzásból következik.
 struct World: Equatable {
     // Az esetek sorrendje egyezik az árnyaló sorszámaival.
-    enum Celestial: Int, CaseIterable { case stripedSun, ringedPlanet, twinMoons, wireSphere, portalRings }
-    enum Horizon: Int, CaseIterable { case skyline, mountains, pyramids, palms, prisms, domes }
+    enum Celestial: Int, CaseIterable { case stripedSun, ringedPlanet, twinMoons, wireSphere, portalRings, snowflake }
+    enum Horizon: Int, CaseIterable { case skyline, mountains, pyramids, palms, prisms, domes, pines }
     enum RoadStyle: Int, CaseIterable { case lines, checker, chevrons, waves, diamonds }
     enum SkyExtra: Int, CaseIterable { case comets, aurora, lasers, ceiling }
-    enum Roadside: Int, CaseIterable { case pylons, arches, rings, crystals }
+    enum Roadside: Int, CaseIterable { case pylons, arches, rings, crystals, icePalace, lightTrain, iceRink }
     /// Az akadályok csíkozása.
     enum Pattern: Int, CaseIterable { case diagonal, waves, chevrons, checker, sunburst }
 
@@ -38,6 +38,14 @@ struct World: Equatable {
         ]
     }
 
+    private static let winterPalettes: [Palette] = [
+        Palette("jégpalota", [0x040A2C, 0x14386F, 0x2EE6A0, 0xF0FAFF, 0x63C8FF, 0x8FD3FF, 0x0A1A3C]),
+        Palette("fényvonat", [0x070A2A, 0x1E2C66, 0x35D69A, 0xFFF0C0, 0xF0A04B, 0xBFDCFF, 0x10163C]),
+        Palette("jégpálya", [0x041226, 0x0F4D66, 0x34F0C4, 0xFFF0B8, 0xB184FF, 0x9FE8FF, 0x0A2340]),
+    ]
+    private static let winterRoadsides: [Roadside] = [.icePalace, .lightTrain, .iceRink]
+
+    var isWinter = false
     var palette: Palette
     var celestial: Celestial
     var horizon: Horizon
@@ -51,11 +59,12 @@ struct World: Equatable {
     var sunOffset: Float
 
     /// Az út menti tárgyak távolsága méterben: egy vagy két ütés, így ütésre suhannak el.
-    var roadsideSpacing: Double { Road.metresPerBeat * (sound.energy > 0.35 ? 1 : 2) }
+    var roadsideSpacing: Double { Road.metresPerBeat * (sound.energy > 0.35 || isWinter ? 1 : 2) }
     /// A távoli útszakasz legnagyobb oldalkilengése méterben.
     var curve: Double { 0.5 + 3.2 * sound.energy }
 
-    init(seed: UInt64, sound: SoundProfile) {
+    /// - Parameter leg: hányadik világ a zenén belül; télen ebben a sorrendben jönnek a tájak.
+    init(seed: UInt64, sound: SoundProfile, isWinter: Bool = false, leg: Int = 0) {
         var rng = SplitMix64(seed: seed)
         func unit() -> Double { Double(rng.next() >> 11) * 0x1p-53 }
         func pick<T>(_ all: [T], weight: (Int) -> Double = { _ in 1 }) -> T {
@@ -74,18 +83,26 @@ struct World: Equatable {
             let d = Double(i) / count - sound.brightness
             return 0.12 + exp(-d * d / 0.1)
         }
-        celestial = pick(Celestial.allCases)
-        horizon = pick(Horizon.allCases)
+        celestial = pick(Celestial.allCases.filter { $0 != .snowflake })
+        horizon = pick(Horizon.allCases.filter { $0 != .pines })
         // ütős zene: szögletes formák, sima zene: kerekek
         let punch = sound.punch
         road = pick(RoadStyle.allCases) { [1, 0.2 + 1.6 * punch, 0.2 + 1.6 * punch, 0.2 + 1.6 * (1 - punch), 1][$0] }
         skyExtra = pick(SkyExtra.allCases)
-        roadside = pick(Roadside.allCases)
+        roadside = pick(Roadside.allCases.filter { !Self.winterRoadsides.contains($0) })
         pattern = pick(Pattern.allCases) {
             [1, 0.15 + 1.8 * (1 - punch), 0.15 + 1.8 * punch, 0.15 + 1.8 * punch, 0.15 + 1.8 * (1 - punch)][$0]
         }
         variation = Float(unit())
         sunOffset = Float(unit() - 0.5)
+        guard isWinter else { return }
+        self.isWinter = true
+        let place = leg % Self.winterRoadsides.count
+        palette = Self.winterPalettes[place]
+        roadside = Self.winterRoadsides[place]
+        celestial = place == 0 ? .snowflake : .twinMoons
+        horizon = .pines
+        skyExtra = .aurora
     }
 
     /// Az út oldalkilengése a `z` mélységben. A célvonalnál mindig nulla.

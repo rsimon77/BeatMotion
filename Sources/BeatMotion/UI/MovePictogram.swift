@@ -56,6 +56,12 @@ struct MovePictogram: View {
                 head = (74, 26); neck = (68, 37); right = [(84, 48), (88, 64)]; left = [(48, 38), (38, 52)]
             case .clap:
                 left = [(28, 50), (48, 45)]; right = [(72, 50), (52, 45)]
+            case .clapUp:
+                left = [(28, 26), (47, 5)]; right = [(72, 26), (53, 5)]
+            case .punchLeft:
+                left = [(30, 34), (8, 34)]; right = [(68, 48), (58, 38)]
+            case .punchRight:
+                right = [(70, 34), (92, 34)]; left = [(32, 48), (42, 38)]
             case .stepLeft, .stepRight:
                 // Oldalra kilépő láb és egy nagy nyíl a lépés irányába.
                 let side = move == .stepLeft ? -1.0 : 1.0

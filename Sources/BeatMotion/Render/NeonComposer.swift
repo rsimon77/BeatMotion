@@ -127,6 +127,7 @@ struct NeonComposer {
             flames(x: centres[lane], half: Highway.laneHalfWidth(players.count), combo: player.combo,
                    beat: scene.beat, tint: NeonPalette.player(player.id))
         }
+        if world.isWinter { snowfall(travelled: Road.travel(atBeat: scene.beat), time: now) }
         for (lane, player) in players.enumerated() {
             skeleton(player, x: centres[lane], delta: delta)
         }
@@ -140,13 +141,13 @@ struct NeonComposer {
         return t * t * (3 - 2 * t)
     }
 
-    private mutating func line(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ radius: Float,
+    mutating func line(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ radius: Float,
                                _ color: SIMD3<Float>, alpha: Float = 1, glow: Float = 0.5) {
         guard alpha > 0.004 else { return }
         out.append(NeonCapsule(a: SIMD4(a, radius), b: SIMD4(b, glow), color: SIMD4(color, alpha)))
     }
 
-    private mutating func polyline(_ points: [SIMD3<Float>], _ radius: Float, _ color: SIMD3<Float>,
+    mutating func polyline(_ points: [SIMD3<Float>], _ radius: Float, _ color: SIMD3<Float>,
                                    alpha: Float, glow: Float) {
         for (a, b) in zip(points, points.dropFirst()) { line(a, b, radius, color, alpha: alpha, glow: glow) }
     }
@@ -175,6 +176,11 @@ struct NeonComposer {
             let beat = Float((0.5 + 0.5 * cos(scene.beat * 2 * .pi)) * (0.3 + 0.7 * (scene.loudness ?? 0.7)))
             let color = (Int(first) + i) % 2 == 0 ? palette.glow : palette.sunBottom
 
+            if world.isWinter {
+                winterStop(Stop(index: Int(first) + i, z: z, edge: edge, fade: fade, beat: beat, time: Float(scene.songTime)),
+                           roadside: world.roadside)
+                continue
+            }
             for side: Float in [-1, 1] {
                 let x = side * (edge + 1.3 + r1 * 1.1)
                 func p(_ dx: Float, _ y: Float) -> SIMD3<Float> { [x + side * dx, y, z] }
@@ -214,6 +220,7 @@ struct NeonComposer {
                         line(p(dx + width, 0), tip, 0.04, color, alpha: fade * 0.85, glow: 0.45)
                         line(p(dx, 0), tip, 0.025, palette.sunTop, alpha: fade * 0.7, glow: 0.4)
                     }
+                case .icePalace, .lightTrain, .iceRink: break // a téli díszlet egyben készül
                 }
             }
         }
@@ -319,8 +326,17 @@ struct NeonComposer {
         case .wideStance:
             chevron([-1.45, 0.75], [-1, 0])
             chevron([1.45, 0.75], [1, 0])
-        case .clap:
-            let centre = SIMD2<Float>(0, 1.54)
+        case .punchLeft, .punchRight:
+            // becsapódás az ököl körül
+            let fist = figure.joints[move == .punchLeft ? .leftWrist : .rightWrist]!
+            let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi)), shown = fading * (1 - min(1, dissolve * 3))
+            line(at(fist), at(fist), 0.15, gold, alpha: shown, glow: glow)
+            for k in 0..<8 {
+                let a = Float(k) / 8 * 2 * .pi + .pi / 8, d = SIMD2<Float>(cos(a), sin(a))
+                line(at(fist + d * 0.28), at(fist + d * (0.42 + 0.06 * beat)), 0.032, NeonPalette.text, alpha: shown, glow: glow)
+            }
+        case .clap, .clapUp:
+            let centre = SIMD2<Float>(0, move == .clap ? 1.54 : 2.76)
             let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi))
             line(at(centre), at(centre), 0.10, NeonPalette.text, alpha: fading * (1 - min(1, dissolve * 3)), glow: glow)
             for degrees: Float in [50, 90, 130, 230, 270, 310] {

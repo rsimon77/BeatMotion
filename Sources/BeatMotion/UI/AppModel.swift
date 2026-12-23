@@ -118,6 +118,12 @@ final class AppModel {
         library.store(song)
     }
 
+    func toggleWinter(for song: Song) {
+        var song = song
+        song.winter = !song.isWinter
+        library.store(song)
+    }
+
     static func makePlayer(for song: Song) -> any MusicPlayer {
         switch song.source {
         case .youtube(let id): YouTubePlayer(videoID: id)

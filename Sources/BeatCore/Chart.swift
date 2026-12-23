@@ -77,10 +77,11 @@ public struct Chart: Codable, Equatable, Sendable {
     }
 }
 
-/// Mint egy kártyapakli: minden hat mozdulatban két lépés és egy ugrás van, a többi véletlen.
+/// Mint egy kártyapakli: minden hét mozdulatban két lépés, egy ütés és egy ugrás van, a többi véletlen.
 private struct Deck {
     private static let groups: [[Move]] = [
-        [.leftHandUp, .rightHandUp, .bothHandsUp, .clap], [.leftHandUp, .rightHandUp, .bothHandsUp, .clap],
+        [.leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp], [.leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp],
+        [.punchLeft, .punchRight],
         [.stepLeft, .stepRight], [.stepLeft, .stepRight], [.jump], [.squat, .wideStance, .leanLeft, .leanRight],
     ]
     private let groups: [[Move]]

@@ -15,7 +15,8 @@ enum BeatMotionMain {
             // Rejtett kapcsoló: egy klip végighallgatása halkan, a teljes ritmus elmentése a zenetárba.
             ClipAnalysis.run(videoID: arguments[i + 1], report: URL(filePath: arguments[i + 2]),
                              start: i + 3 < arguments.count ? Double(arguments[i + 3]) ?? 0 : 0,
-                             end: i + 4 < arguments.count ? Double(arguments[i + 4]) : nil)
+                             end: i + 4 < arguments.count ? Double(arguments[i + 4]) : nil,
+                             isPatch: arguments.contains("--patch"))
         } else {
             BeatMotionApp.main()
         }

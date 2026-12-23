@@ -41,7 +41,7 @@ public struct Obstacle: Sendable {
         case .stepRight:
             (low, high) = ([-w, 0], [-0.55, h])
             tiles = [1.02]
-        case .leftHandUp, .rightHandUp, .bothHandsUp, .leanLeft, .leanRight, .clap:
+        case .leftHandUp, .rightHandUp, .bothHandsUp, .leanLeft, .leanRight, .clap, .clapUp, .punchLeft, .punchRight:
             (low, high) = ([-w, 0], [w, h])
             hole = Self.hole(for: NeonFigure(move), leaning: move == .leanLeft || move == .leanRight)
         }

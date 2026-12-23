@@ -150,6 +150,33 @@ func standing(x: Double = 0.9, time: Double = 0, scale: Double = 1, legs: Bool =
             for j in [Joint.neck, .nose, .leftShoulder, .rightShoulder] { p[j]!.x += 0.09 }
         } == [.leanRight])
         #expect(try active(scale: scale) { $0[.leftWrist] = [-0.02, 0.45]; $0[.rightWrist] = [0.02, 0.45] } == [.clap])
+        #expect(try active(scale: scale) { $0[.leftElbow] = [-0.2, 0.5]; $0[.leftWrist] = [-0.3, 0.5] } == [.punchLeft])
+        #expect(try active(scale: scale) { $0[.rightElbow] = [0.2, 0.5]; $0[.rightWrist] = [0.3, 0.5] } == [.punchRight])
+        // a fej fölötti taps magas kéz és taps is
+        #expect(try active(scale: scale) { $0[.leftWrist] = [-0.02, 0.75]; $0[.rightWrist] = [0.02, 0.75] }
+            == [.bothHandsUp, .clap, .clapUp])
+    }
+
+    /// A kamera felé ütő kar rövidnek látszik, a könyököt pedig az ököl eltakarhatja.
+    @Test func punchTowardsTheCameraCounts() throws {
+        #expect(try active { $0[.leftElbow] = [-0.09, 0.49]; $0[.leftWrist] = [-0.09, 0.5] } == [.punchLeft])
+        #expect(try active { $0[.rightElbow] = nil; $0[.rightWrist] = [0.09, 0.5] } == [.punchRight])
+    }
+
+    @Test func guardAndSpreadArmsAreNotPunches() throws {
+        // boksztartás: ököl az állnál, könyök lent
+        #expect(try active { $0[.leftWrist] = [-0.07, 0.5]; $0[.leftElbow] = [-0.11, 0.38] } == [])
+        #expect(try active {
+            $0[.leftElbow] = [-0.2, 0.5]; $0[.leftWrist] = [-0.3, 0.5]
+            $0[.rightElbow] = [0.2, 0.5]; $0[.rightWrist] = [0.3, 0.5]
+        } == [])
+    }
+
+    @Test func punchingWhileTheOtherFistGuardsCounts() throws {
+        #expect(try active {
+            $0[.leftElbow] = [-0.2, 0.5]; $0[.leftWrist] = [-0.3, 0.5]
+            $0[.rightWrist] = [0.07, 0.5]; $0[.rightElbow] = [0.11, 0.38]
+        } == [.punchLeft])
     }
 
     @Test func handsKeptTogetherAreOneShortClap() throws {

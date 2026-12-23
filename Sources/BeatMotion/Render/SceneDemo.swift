@@ -4,10 +4,10 @@ import Foundation
 extension SceneState {
     /// Determinisztikus bemutató 120 BPM-en: a kezdőlap élő háttere és a pillanatképek alapja.
     static func demo(time: Double, playerCount: Int = 2, seed: UInt64 = 1,
-                     sound: SoundProfile = .neutral) -> SceneState {
+                     sound: SoundProfile = .neutral, isWinter: Bool = false) -> SceneState {
         let spacing = 1.5
-        let moves: [Move] = [.bothHandsUp, .stepLeft, .leftHandUp, .squat, .clap, .jump,
-                             .stepRight, .leanLeft, .rightHandUp, .wideStance, .leanRight]
+        let moves: [Move] = [.bothHandsUp, .stepLeft, .leftHandUp, .squat, .clap, .punchLeft, .jump,
+                             .stepRight, .leanLeft, .rightHandUp, .punchRight, .clapUp, .wideStance, .leanRight]
         let ids: [PlayerID] = [.regina, .rebeka]
         let players = ids.prefix(max(1, min(2, playerCount))).enumerated().map { lane, id -> Player in
             let shift = lane * 4
@@ -28,7 +28,7 @@ extension SceneState {
                           pose: demoPose(time: time, move: current.move, weight: weight, lane: lane),
                           combo: max(0, Int((time - 1) / spacing)))
         }
-        return SceneState(songTime: time, beat: time * 2, players: players, seed: seed, sound: sound)
+        return SceneState(songTime: time, beat: time * 2, players: players, seed: seed, sound: sound, isWinter: isWinter)
     }
 
     /// Szintetikus testhelyzet: ütemre rugózik, és a soron lévő mozdulatba hajlik.

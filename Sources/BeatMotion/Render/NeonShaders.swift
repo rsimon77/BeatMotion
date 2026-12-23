@@ -14,6 +14,7 @@ struct Uniforms {
     float4 style;   // égitest, horizont, útminta, égi extra
     float4 sound;   // energia, mély, csillogás, ütősség
     float4 extra;   // világ saját száma 0…1, nap eltolása, elsötétülés világváltáskor, a zene ereje 0…1
+    float4 season;  // tél 0/1
 };
 
 // MARK: - háttér
@@ -72,7 +73,7 @@ static float3 skyExtras(float3 col, float2 q, constant Uniforms& u) {
             float curtain = exp(-max(d, 0.0) * 11.0) * exp(-max(-d, 0.0) * 55.0);
             float rays = 0.6 + 0.4 * sin(q.x * 38.0 + sin(q.x * 7.0 + t * 0.5) * 3.0 + fi);
             float3 tint = i == 1 ? u.sunBottom.rgb : u.glow.rgb;
-            col += tint * curtain * rays * 0.30;
+            col += tint * curtain * rays * (0.30 + 0.22 * u.season.x);
         }
     } else if (kind == 2) {
         // lassan lengő lézernyalábok
@@ -177,6 +178,20 @@ static float3 celestial(float3 col, float2 q, constant Uniforms& u) {
             col += tint * (neonLine(dlat, 0.0022, aa) + neonLine(dlon, 0.0022, aa)) * inside * 0.55;
         }
         col += mix(bottom, top, 0.5) * neonLine(d - r, 0.0035, aa) * 0.65;
+    } else if (kind == 5) {
+        // lassan forgó hópehely
+        float turn = t * 0.05;
+        float2 n = float2(p.x * cos(turn) - p.y * sin(turn), p.x * sin(turn) + p.y * cos(turn));
+        float sector = 1.0471976;
+        float a = atan2(n.y, n.x);
+        a = abs(a - sector * round(a / sector));
+        float2 s = float2(cos(a), sin(a)) * d;
+        float r = radius * 0.95;
+        float line = segment(s, float2(0), float2(r, 0));
+        line = min(line, segment(s, float2(r * 0.72, 0), float2(r * 0.93, r * 0.17)));
+        line = min(line, segment(s, float2(r * 0.45, 0), float2(r * 0.70, r * 0.21)));
+        line = min(line, segment(s, float2(r * 0.24, 0), float2(r * 0.36, r * 0.12)));
+        col += mix(top, bottom, d / r * 0.7) * neonLine(line, 0.0055, aa) * 0.80;
     } else {
         // egymásba ágyazott kapugyűrűk
         for (int i = 0; i < 5; i++) {
@@ -199,6 +214,73 @@ static float ridge(float x, float width, float seed, float punch) {
     float i = floor(x / width), f = fract(x / width);
     f = mix(f * f * (3 - 2 * f), f, punch);
     return mix(hash1(i + seed), hash1(i + 1 + seed), f);
+}
+
+/// Hófödte fenyves színes, lassan pislákoló égőkkel.
+static float3 pines(float3 col, float2 q, float seed, float tall, constant Uniforms& u) {
+    float aa = 2.0 / u.res.y, t = u.misc.x;
+    float3 white = float3(0.62, 0.76, 0.96);
+    for (int layer = 0; layer < 3; layer++) {
+        float fl = float(layer);
+        float width = 0.13 + 0.05 * fl;
+        for (int j = -1; j <= 1; j++) {
+            float i = floor(q.x / width) + float(j);
+            float n = hash1(i * 1.7 + seed + fl * 31);
+            float cx = (i + 0.3 + 0.4 * hash1(i + seed + fl * 7)) * width;
+            float s = smoothstep(0.22 + 0.12 * fl, 1.25, abs(cx));
+            if (s < 0.02) continue;
+            float h = (0.07 + s * (0.17 + 0.09 * fl) + 0.09 * n * s) * tall;
+            float2 p = float2(q.x - cx, q.y);
+            float f = p.y / h;
+            if (f > 1.0) continue;
+            // egymás fölötti, lefelé szélesedő ágemeletek
+            float tier = floor(f * 5.0), within = fract(f * 5.0);
+            float half_ = h * 0.42 * (1.0 - tier / 5.4) * (1.0 - 0.60 * within);
+            float edge = half_ - abs(p.x);
+            float inside = smoothstep(-aa, aa, edge);
+            if (inside <= 0) continue;
+            float shade = 0.40 + 0.30 * fl;
+            float3 body = float3(0.03, 0.20, 0.17) * shade + u.silhouette.rgb * 0.45;
+            // a hó az ágak külső felén ül meg
+            float line = half_ * (0.40 + 0.20 * sin(p.x * 260.0 + n * 40.0)) * (0.35 + 0.65 * within) + 0.0025;
+            body = mix(body, white * (0.45 + 0.20 * fl), 1 - smoothstep(line - aa, line + aa, edge));
+            if (layer > 0) {
+                float2 g = float2(p.x, p.y) / 0.021;
+                g.y += g.x * 0.35;
+                float2 cell = floor(g);
+                float r = hash2(cell + float2(i * 3.0, fl));
+                if (r > 0.70) {
+                    float dotd = length(fract(g) - 0.5) * 0.021;
+                    float3 lamp = r > 0.94 ? float3(1.0, 0.25, 0.30) : r > 0.86 ? float3(0.35, 0.85, 1.0) : float3(1.0, 0.80, 0.38);
+                    float shine = 0.65 + 0.35 * sin(t * (0.7 + r) + r * 90.0);
+                    body += lamp * (exp(-dotd * dotd / 0.0000075) + 0.25 * exp(-dotd / 0.004)) * shine;
+                }
+            }
+            col = mix(col, body, inside);
+        }
+    }
+    // hóbucka a fák tövében
+    float bank = 0.012 + 0.030 * smoothstep(0.15, 1.2, abs(q.x)) * (0.6 + 0.4 * sin(q.x * 7.0 + seed));
+    col = mix(col, white * 0.55, (1 - smoothstep(bank - aa, bank + aa, q.y)) * smoothstep(0.05, 0.3, abs(q.x)));
+    return col;
+}
+
+/// Hulló hó három mélységben; a kamera előtt lebeg, ezért az egész háttérre kerül.
+static float3 snowfall(float3 col, float2 q, constant Uniforms& u) {
+    float t = u.misc.x;
+    for (int layer = 0; layer < 3; layer++) {
+        float fl = float(layer);
+        float cell = 0.075 + 0.045 * fl;
+        float2 p = q + float2(0.02 * sin(t * 0.5 + q.y * 5.0 + fl * 2.0) + t * 0.012, t * (0.05 + 0.035 * fl));
+        float2 g = floor(p / cell);
+        float r = hash2(g + fl * 17.0);
+        if (r < 0.45) continue;
+        float2 c = (g + 0.2 + 0.6 * float2(hash2(g + 3.7 + fl), hash2(g + 9.1 + fl))) * cell;
+        float size = (0.0016 + 0.0013 * fl) * (0.6 + 0.8 * r);
+        float d = length(p - c);
+        col += float3(0.75, 0.86, 1.0) * (1 - smoothstep(size * 0.4, size * 1.5, d)) * (0.35 + 0.12 * fl);
+    }
+    return col;
 }
 
 static float3 horizon(float3 col, float2 q, constant Uniforms& u) {
@@ -312,6 +394,8 @@ static float3 horizon(float3 col, float2 q, constant Uniforms& u) {
             d = min(d, segment(abs(p), float2(0, 0), float2(r.x, 0)));
             col += tint * neonLine(d, 0.0025, aa) * 0.7;
         }
+    } else if (kind == 6) {
+        col = pines(col, q, seed, tall, u);
     } else {
         // kupolaváros
         for (int i = 0; i < 10; i++) {
@@ -383,6 +467,18 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
 
     float3 col = base;
     // oldalsó terep
+    if (u.season.x > 0.5) {
+        // hómező lágy buckákkal és szikrázó kristályokkal
+        float s = z + u.cam.w;
+        float drift = 0.5 + 0.5 * sin(x * 0.9 + 1.4 * sin(s * 0.2618));
+        drift = mix(0.6, drift, fade * detail);
+        col = mix(u.skyLow.rgb, float3(0.50, 0.63, 0.86), 0.62 + 0.18 * drift) * (0.72 + 0.14 * drift);
+        float2 g = float2(x, s) * 5.0;
+        float glint = hash2(floor(float2(g.x, fmod(floor(g.y), 120.0))));
+        float2 gf = fract(g) - 0.5;
+        col += (glint > 0.94 ? 1.0 : 0.0) * exp(-dot(gf, gf) * 40.0) * float3(0.8, 0.9, 1.0) * 0.5 * detail;
+        grid = mix(grid, u.skyLow.rgb, 0.5);
+    }
     float gx = abs(fract(x / 2.6 + 0.5) - 0.5) * 2.6;
     float across = dz;
     if (punch < 0.45) {
@@ -432,6 +528,11 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
                 float dd = (f.x * half_ * 0.5 + f.y * 3.0) - 0.42;
                 mark = neonLine(dd, 0.028, pz) * (0.24 + 0.14 * pulse);
             }
+            if (u.season.x > 0.5) {
+                // tükörsima jég: az ég és a fenyves halványan visszalátszik benne
+                float2 frag = float2((ndc.x * 0.5 + 0.5) * u.res.x, (0.5 - (u.cam.x + drop) * 0.5) * u.res.y);
+                surface = surface * 0.7 + sky(float2(ndc.x * u.res.x / u.res.y, drop), frag, u) * 0.30;
+            }
             surface += tint * mark * detail;
             surface += tint * neonLine(beat, 0.07, pz) * (0.50 + 0.35 * pulse) * detail;
             surface += mix(tint, float3(1), 0.35) * neonLine(bar, 0.12, pz) * (0.45 + 0.35 * pulse) * detail;
@@ -449,7 +550,8 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
         }
     }
     // horizont fénye
-    col = mix(col, u.glow.rgb * 0.55, exp(-drop * 22.0));
+    float3 haze = mix(u.glow.rgb * 0.55, float3(0.36, 0.46, 0.66), u.season.x * 0.85);
+    col = mix(col, haze, exp(-drop * 22.0));
     return col;
 }
 
@@ -458,6 +560,7 @@ fragment float4 backFragment(BackOut in [[stage_in]], constant Uniforms& u [[buf
     float2 ndc = float2(frag.x / u.res.x * 2 - 1, 1 - frag.y / u.res.y * 2);
     float2 q = float2(ndc.x * u.res.x / u.res.y, ndc.y - u.cam.x);
     float3 col = q.y > 0 ? sky(q, frag, u) : ground(ndc, u);
+    if (u.season.x > 0.5) col = snowfall(col, q, u);
     if (abs(q.y) < 0.004) col += u.glow.rgb * 0.55 * (1 - abs(q.y) / 0.004);
     col *= 1 - 0.92 * smoothstep(0.0, 1.0, u.extra.z);
     return float4(col, 1);

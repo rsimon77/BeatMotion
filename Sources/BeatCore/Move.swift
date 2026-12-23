@@ -10,6 +10,9 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     case jump
     case stepLeft = "step_left"
     case stepRight = "step_right"
+    case punchLeft = "punch_left"
+    case punchRight = "punch_right"
+    case clapUp = "clap_up"
 
     public var title: String {
         switch self {
@@ -24,6 +27,9 @@ public enum Move: String, Codable, CaseIterable, Sendable {
         case .jump: "Ugrás"
         case .stepLeft: "Lépj balra"
         case .stepRight: "Lépj jobbra"
+        case .punchLeft: "Üss balra"
+        case .punchRight: "Üss jobbra"
+        case .clapUp: "Taps fent"
         }
     }
 

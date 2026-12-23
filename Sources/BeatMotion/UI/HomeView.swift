@@ -191,6 +191,10 @@ struct LibraryList: View {
         .panel(border: Theme.regina.opacity(0.7))
     }
 
+    private func winterTitle(_ song: Song) -> String {
+        song.isWinter ? "Téli világ kikapcsolása" : "Téli világ bekapcsolása"
+    }
+
     private var rows: some View {
         VStack(spacing: 10) {
             ForEach(model.library.songs) { song in
@@ -199,9 +203,11 @@ struct LibraryList: View {
                     .contextMenu {
                         Button("Ritmus javítása") { model.fixRhythm(of: song) }.disabled(song.isMissing)
                         Button("Új látványvilág") { songToRestyle = song }
+                        Button(winterTitle(song)) { model.toggleWinter(for: song) }
                         Button("Törlés", role: .destructive) { songToDelete = song }
                     }
                     .accessibilityAction(named: "Új látványvilág") { songToRestyle = song }
+                    .accessibilityAction(named: winterTitle(song)) { model.toggleWinter(for: song) }
                     .accessibilityAction(named: "Ritmus javítása") { model.fixRhythm(of: song) }
                     .accessibilityAction(named: "Törlés") { songToDelete = song }
             }

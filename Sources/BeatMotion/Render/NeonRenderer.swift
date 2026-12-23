@@ -5,7 +5,7 @@ import os
 private struct Uniforms {
     var res, cam, misc, lane, color0, color1: SIMD4<Float>
     var skyTop, skyLow, glow, sunTop, sunBottom, grid, silhouette: SIMD4<Float>
-    var style, sound, extra: SIMD4<Float>
+    var style, sound, extra, season: SIMD4<Float>
 }
 
 /// Egyszer fordított, közös Metal-erőforrások. `nil`, ha a gépen nem megy a Metal.
@@ -84,9 +84,9 @@ final class NeonRenderer {
         }
         let leg = scene.isTouring ? WorldTour.leg(atBeat: scene.beat, levels: scene.levelBeats) : (index: 0, veil: 0)
         let seed = scene.seed &+ UInt64(leg.index) &* 7_919
-        if seed != worldSeed || scene.sound != world.sound {
+        if seed != worldSeed || scene.sound != world.sound || scene.isWinter != world.isWinter {
             worldSeed = seed
-            world = World(seed: seed, sound: scene.sound)
+            world = World(seed: seed, sound: scene.sound, isWinter: scene.isWinter, leg: leg.index)
         }
         index = (index + 1) % buffers.count
         let buffer = buffers[index]
@@ -171,6 +171,7 @@ final class NeonRenderer {
             style: [Float(world.celestial.rawValue), Float(world.horizon.rawValue),
                     Float(world.road.rawValue), Float(world.skyExtra.rawValue)],
             sound: [Float(sound.energy), Float(sound.bass), Float(sound.brightness), Float(sound.punch)],
-            extra: [world.variation, world.sunOffset, Float(veil), Float(loudness)])
+            extra: [world.variation, world.sunOffset, Float(veil), Float(loudness)],
+            season: [world.isWinter ? 1 : 0, 0, 0, 0])
     }
 }

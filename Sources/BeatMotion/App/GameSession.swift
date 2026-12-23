@@ -208,7 +208,7 @@ final class GameSession {
                                      pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
         }
         return SceneState(songTime: time, beat: grid.beat(at: time), players: states,
-                          seed: song.seed, sound: song.sound ?? .neutral, isTouring: true, levelBeats: levelBeats,
+                          seed: song.seed, sound: song.sound ?? .neutral, isWinter: song.isWinter, isTouring: true, levelBeats: levelBeats,
                           loudness: phase == .playing ? listener?.loudness : nil)
     }
 

@@ -85,6 +85,19 @@ public struct NeonFigure: Sendable {
             set(.leftElbow, -0.76, 1.34); set(.rightElbow, 0.76, 1.34)
             set(.leftWrist, -0.09, 1.55); set(.rightWrist, 0.09, 1.55)
             key = Self.leftArm.union(Self.rightArm)
+        case .clapUp:
+            set(.leftElbow, -0.52, 2.26); set(.rightElbow, 0.52, 2.26)
+            set(.leftWrist, -0.08, 2.74); set(.rightWrist, 0.08, 2.74)
+            key = Self.leftArm.union(Self.rightArm)
+        case .punchLeft:
+            // a másik ököl az állnál véd
+            set(.leftElbow, -0.74, 1.76); set(.leftWrist, -1.16, 1.76)
+            set(.rightElbow, 0.52, 1.36); set(.rightWrist, 0.24, 1.62)
+            key = Self.leftArm
+        case .punchRight:
+            set(.rightElbow, 0.74, 1.76); set(.rightWrist, 1.16, 1.76)
+            set(.leftElbow, -0.52, 1.36); set(.leftWrist, -0.24, 1.62)
+            key = Self.rightArm
         case .stepLeft, .stepRight:
             // a test már a kilépő láb felé tart, a másik láb még hátul van
             let side: Float = move == .stepLeft ? -1 : 1

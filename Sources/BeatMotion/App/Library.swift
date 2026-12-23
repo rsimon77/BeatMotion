@@ -15,11 +15,15 @@ struct Song: Codable, Identifiable, Equatable {
     /// A ritmussal együtt mért hangzás; a látványvilágot alakítja.
     var sound: SoundProfile?
     var seed: UInt64
+    /// Havas világ; `nil`, amíg a játékos nem dönt róla, addig a cím számít.
+    var winter: Bool?
     /// Itt kezdődik a tánc (mp); a hosszú, beszédes bevezetőt a játék átugorja.
     var start: Double?
     /// Legjobb eredmény játékosonként.
     var best: [String: Int] = [:]
     var lastPlayed = Date.now
+
+    var isWinter: Bool { winter ?? Winter.matches(title: title) }
 
     var isMissing: Bool {
         if case .file(let path) = source { return !FileManager.default.fileExists(atPath: path) }

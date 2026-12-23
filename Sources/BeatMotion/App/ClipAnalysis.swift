@@ -2,10 +2,11 @@ import AppKit
 import BeatCore
 
 /// `--analyze <YouTube-azonosító> <jelentésfájl> [kezdet mp-ben] [vég mp-ben]`: valós időben, halkan végighallgatja a klipet,
-/// majd a teljes ritmusát elmenti a zenéhez. Megadott véggel nem ment: a mentett ritmust méri össze a most hallottal. A hang csak a memóriában létezik.
+/// majd a teljes ritmusát elmenti a zenéhez. Megadott véggel nem ment: a mentett ritmust méri össze a most hallottal. A vég után írt `--patch` a mentett
+/// ritmusnak ezt a szakaszát lecseréli a most hallottra (például ha ott reklám szakította meg). A hang csak a memóriában létezik.
 @MainActor
 enum ClipAnalysis {
-    static func run(videoID: String, report: URL, start: Double = 0, end: Double? = nil) {
+    static func run(videoID: String, report: URL, start: Double = 0, end: Double? = nil, isPatch: Bool = false) {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let player = YouTubePlayer(videoID: videoID)
@@ -20,7 +21,7 @@ enum ClipAnalysis {
                 lines.append(line)
                 try? lines.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)
             }
-            await listen(to: player, videoID: videoID, start: start, end: end, log: log)
+            await listen(to: player, videoID: videoID, start: start, end: end, isPatch: isPatch, log: log)
             player.close()
             log("KÉSZ")
             exit(0)
@@ -28,7 +29,7 @@ enum ClipAnalysis {
         app.run()
     }
 
-    private static func listen(to player: YouTubePlayer, videoID: String, start: Double, end: Double?, log: (String) -> Void) async {
+    private static func listen(to player: YouTubePlayer, videoID: String, start: Double, end: Double?, isPatch: Bool, log: (String) -> Void) async {
         while player.status == .loading { try? await Task.sleep(for: .milliseconds(100)) }
         guard player.status == .ready else { return log("Nem indult: \(player.status)") }
         log("\(player.title ?? "?"), \(Int(player.duration)) mp")
@@ -78,9 +79,13 @@ enum ClipAnalysis {
 
         guard let grid = grid?.steadied() else { return log("Nem találtam ritmust.") }
         let library = Library()
-        if end != nil {
+        if let end {
             guard let saved = library.song(for: .youtube(id: videoID), title: "").grid else { return log("Nincs mentett ritmus.") }
-            return compare(saved, with: grid, log: log)
+            guard isPatch else { return compare(saved, with: grid, until: end, log: log) }
+            var song = library.song(for: .youtube(id: videoID), title: "")
+            song.grid = saved.spliced(with: grid, from: grid.anchors[0], to: end - 1).steadied()
+            library.store(song)
+            return log("Pótolva: \(song.grid!.tempoText)")
         }
         var song = library.song(for: .youtube(id: videoID), title: player.title ?? "YouTube-videó")
         song.grid = grid
@@ -91,8 +96,8 @@ enum ClipAnalysis {
     }
 
     /// Mennyire esnek egybe a mentett ütések a mostani hallgatás ütéseivel.
-    private static func compare(_ saved: BeatGrid, with heard: BeatGrid, log: (String) -> Void) {
-        let first = heard.anchors.first ?? 0, last = heard.anchors.last ?? 0
+    private static func compare(_ saved: BeatGrid, with heard: BeatGrid, until end: Double, log: (String) -> Void) {
+        let first = heard.anchors.first ?? 0, last = max(heard.anchors.last ?? 0, end - 1)
         let beats = Array(stride(from: heard.beat(at: first).rounded(.up), through: heard.beat(at: last), by: 1))
         let off = beats.map { beat in
             let time = heard.time(atBeat: beat), position = saved.beat(at: time)

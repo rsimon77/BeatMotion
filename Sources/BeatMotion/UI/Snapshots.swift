@@ -46,6 +46,13 @@ enum UISnapshots {
                 try SceneSnapshot.png(of: scene, width: 960, height: 540,
                                       at: directory.appending(path: "vilag-\(1000 + Int(beat)).png"))
             }
+            // a három téli táj, egy és két játékossal
+            for (i, beat) in [40.0, 139.0, 269.0, 301.0].enumerated() {
+                var scene = SceneState.demo(time: beat / 2 + 0.2, playerCount: 2 - i % 2, seed: 7, isWinter: true)
+                scene.isTouring = true
+                slowest = max(slowest, try SceneSnapshot.png(of: scene, width: 1920, height: 1080,
+                                                             at: directory.appending(path: "tel-\(i + 1).png")))
+            }
             print(String(format: "leglassabb képkocka: %.1f ms", slowest * 1000))
         } catch {
             FileHandle.standardError.write(Data("Nem sikerült a képek mentése: \(error)\n".utf8))
@@ -92,14 +99,14 @@ enum UISnapshots {
         hidden.calibration = 0; hidden.isVisible = false
 
         let camera = CameraController()
-        func game(_ phase: GameSession.Phase, _ players: [HUDData], video: Bool = true,
+        func game(_ phase: GameSession.Phase, _ players: [HUDData], video: Bool = true, isWinter: Bool = false,
                   change: (inout GameScreenData) -> Void = { _ in }) -> AnyView {
             var data = GameScreenData(phase: phase, players: players)
             change(&data)
             let count = players.count
             let stage = NeonStage(id: "minta", scene: {
                 .demo(time: 12.3, playerCount: count, seed: 7,
-                      sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7))
+                      sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7), isWinter: isWinter)
             })
             return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil, showsVideo: video,
                                       silhouette: silhouette(players)))
@@ -122,6 +129,7 @@ enum UISnapshots {
             ("07-kalibracio", game(.calibrating, [standing, hidden])),
             ("08-visszaszamlalas", game(.countdown(3), [regina, rebeka])),
             ("09-jatek", game(.playing, [regina, rebeka])),
+            ("09b-jatek-tel", game(.playing, [regina, rebeka], isWinter: true)),
             ("10-jatek-hang", game(.playing, [regina], video: false) { $0.isWaitingForMusic = true }),
             ("11-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true }),
             ("11b-fokozat", game(.playing, [regina, rebeka]) {
