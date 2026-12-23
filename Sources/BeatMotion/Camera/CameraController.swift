@@ -21,8 +21,14 @@ final class CameraController {
                                          mediaType: .video, position: .unspecified).devices
     }
 
+    /// Az engedélykérés alatt érkező `stop()` után a kamera nem indulhat el.
+    @ObservationIgnored private var generation = 0
+
     func start(deviceID: String?) async {
-        guard await AVCaptureDevice.requestAccess(for: .video) else { status = .denied; return }
+        let requested = generation
+        let granted = await AVCaptureDevice.requestAccess(for: .video)
+        guard requested == generation else { return }
+        guard granted else { status = .denied; return }
         let devices = Self.devices()
         guard let device = devices.first(where: { $0.uniqueID == deviceID })
                 ?? devices.first(where: { $0.deviceType == .builtInWideAngleCamera }) ?? devices.first,
@@ -52,6 +58,7 @@ final class CameraController {
     }
 
     func stop() {
+        generation += 1
         status = .off
         poses = []
         let session = UncheckedBox(session)

@@ -63,13 +63,20 @@ public struct Calibration: Sendable {
         guard usable.count >= Self.requiredPoses, usable.count * 10 >= poses.count * 8 else { return nil }
         let torso = Self.median(usable.compactMap(\.torso))
         let roots = usable.compactMap { $0[.root] }
-        let spreadX = roots.map(\.x).max()! - roots.map(\.x).min()!
-        let spreadY = roots.map(\.y).max()! - roots.map(\.y).min()!
-        guard torso > 0.05, spreadX < torso * 0.8, spreadY < torso * 0.4 else { return nil }
+        guard torso > 0.05, Self.isStill(usable) else { return nil }
         self.torso = torso
         hipHeight = Self.median(roots.map(\.y))
         let ankles = usable.compactMap(\.ankleHeight)
         ankleHeight = ankles.count * 10 >= usable.count * 6 ? Self.median(ankles) : nil
+    }
+
+    /// Igaz, ha a csípő alig mozdult el a képek között.
+    static func isStill(_ poses: [BodyPose]) -> Bool {
+        let torsos = poses.compactMap(\.torso), roots = poses.compactMap { $0[.root] }
+        guard !torsos.isEmpty, let minX = roots.map(\.x).min(), let maxX = roots.map(\.x).max(),
+              let minY = roots.map(\.y).min(), let maxY = roots.map(\.y).max() else { return false }
+        let torso = median(torsos)
+        return maxX - minX < torso * 0.8 && maxY - minY < torso * 0.4
     }
 
     private static func median(_ x: [Double]) -> Double { x.sorted()[x.count / 2] }
