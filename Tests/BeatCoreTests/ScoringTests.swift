@@ -84,6 +84,10 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         for r in results where r.grade != .perfect { Issue.record("\(r.event.beat) \(r.event.move): \(r.grade)") }
         var expected = 0
         for combo in 1...results.count { expected += Int((1000 * Judge.multiplier(for: combo)).rounded()) }
+        // a vicces alakzatok szorzó nélküli külön pontja
+        let funny = results.count { $0.event.isFunny }
+        expected += funny * Judge.funnyBonus
+        #expect(funny > 0 && results.allSatisfy { $0.bonus == ($0.event.isFunny ? Judge.funnyBonus : 0) })
         #expect(round.judge.score == expected && round.judge.score == results.map(\.points).reduce(0, +))
         #expect(round.judge.combo == results.count)
     }

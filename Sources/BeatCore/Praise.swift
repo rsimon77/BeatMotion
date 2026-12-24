@@ -12,6 +12,12 @@ public enum Praise {
         return words[count % words.count]
     }
 
+    /// Az eltalált vicces alakzat vidám köszöntése.
+    public static func funny(count: Int) -> String {
+        let words = ["Vicces!", "Hahaha!", "De mókás!"]
+        return words[count % words.count]
+    }
+
     /// Külön dicséret a sorozat kerek állomásainál.
     public static func streak(_ combo: Int) -> String? {
         switch combo {

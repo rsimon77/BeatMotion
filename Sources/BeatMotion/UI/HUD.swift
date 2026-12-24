@@ -11,6 +11,8 @@ struct HUDData: Identifiable {
     var grade: Grade?
     /// Az utolsó mozdulatért kapott pont.
     var points = 0
+    /// Ebből ennyi a vicces alakzatért járó külön pont.
+    var bonus = 0
     var judgementCount = 0
     var nextMove: Move?
     var isVisible = true
@@ -29,6 +31,7 @@ struct HUDData: Identifiable {
         counts = state.judge.counts
         grade = state.lastJudgement?.grade
         points = state.lastJudgement?.points ?? 0
+        bonus = state.lastJudgement?.bonus ?? 0
         judgementCount = state.judgementCount
         nextMove = state.nextMove
         isVisible = state.isVisible
@@ -102,8 +105,8 @@ struct PlayerHUD: View {
                 .accessibilityLabel("\(data.id.rawValue), következő mozdulat: \(move.title)")
             }
             if let grade = data.grade {
-                JudgementText(grade: grade, points: data.points, combo: data.combo, count: data.judgementCount,
-                              alignment: alignment)
+                JudgementText(grade: grade, points: data.points, bonus: data.bonus, combo: data.combo,
+                              count: data.judgementCount, alignment: alignment)
             }
         }
         .frame(maxWidth: 360, maxHeight: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
@@ -120,6 +123,7 @@ struct PlayerHUD: View {
 private struct JudgementText: View {
     let grade: Grade
     let points: Int
+    let bonus: Int
     let combo: Int
     let count: Int
     let alignment: HorizontalAlignment
@@ -140,7 +144,12 @@ private struct JudgementText: View {
                 }
             }
             .neon(color, radius: isSpecial ? 26 : 18)
-            if points > 0 { Text("+\(points.pont)").font(Theme.display(34)).monospacedDigit() }
+            if points > 0 { Text("+\((points - bonus).pont)").font(Theme.display(34)).monospacedDigit() }
+            if bonus > 0 {
+                Text("\(Praise.funny(count: count)) +\(bonus.pont)")
+                    .font(Theme.display(30)).monospacedDigit().foregroundStyle(Theme.gold)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
         }
             .foregroundStyle(color)
             .shadow(color: Theme.night, radius: 0, x: 3, y: 3)

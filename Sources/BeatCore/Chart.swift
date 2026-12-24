@@ -84,6 +84,7 @@ public struct Chart: Codable, Equatable, Sendable {
                 start += phraseBeats
             }
         }
+        FunnyShapes.mark(&chart.events, from: kept.count, warmUpEnd: warmUpEnd, seed: seed, play: play)
         return chart
     }
 

@@ -26,11 +26,17 @@ public enum Grade: String, Codable, CaseIterable, Sendable {
 public struct Judgement: Equatable, Sendable {
     public var event: ChartEvent
     public var grade: Grade
+    /// A vicces alakzatért járó külön pont, egyébként 0.
+    public var bonus: Int
+    /// A mozdulatért kapott összes pont, a bónusszal együtt.
     public var points: Int
 }
 
 /// Egy játékos pontozása. A kameraképek időbélyegével dolgozik, nem a feldolgozás idejével.
 public struct Judge: Sendable {
+    /// Eltalált vicces alakzatért ennyi jár, a sorozat szorzója nélkül.
+    public static let funnyBonus = 500
+
     public private(set) var score = 0
     public private(set) var combo = 0
     public private(set) var bestCombo = 0
@@ -152,8 +158,9 @@ public struct Judge: Sendable {
         combo = grade == .miss ? 0 : combo + 1
         bestCombo = max(bestCombo, combo)
         counts[grade, default: 0] += 1
-        let points = Int((Double(grade.points) * Self.multiplier(for: combo)).rounded())
+        let bonus = event.isFunny && grade != .miss ? Self.funnyBonus : 0
+        let points = Int((Double(grade.points) * Self.multiplier(for: combo)).rounded()) + bonus
         score += points
-        return Judgement(event: event, grade: grade, points: points)
+        return Judgement(event: event, grade: grade, bonus: bonus, points: points)
     }
 }
