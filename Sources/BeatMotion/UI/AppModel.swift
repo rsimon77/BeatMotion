@@ -1,4 +1,5 @@
 import BeatCore
+import BubbleDiver
 import Foundation
 import MotionKit
 import Observation
@@ -9,6 +10,10 @@ import UniformTypeIdentifiers
 @MainActor @Observable
 final class AppModel {
     enum Screen {
+        /// Induláskor: melyik játék jöjjön.
+        case chooser
+        case diver(DiverModel)
+        /// A táncjáték kezdőlapja.
         case home
         case preparing(PreparingModel)
         case rhythm(RhythmModel)
@@ -36,6 +41,7 @@ final class AppModel {
     init(library: Library = Library(), playsIntro: Bool = false) {
         self.library = library
         isIntroPlaying = playsIntro
+        if playsIntro { screen = .chooser }
     }
 
     var isAskingNames: Bool { isHome && (showNames || library.settings.needsNames) }
@@ -111,13 +117,31 @@ final class AppModel {
     }
 
     func goHome() {
+        close()
+        show(.home)
+    }
+
+    func chooseGame() {
+        close()
+        show(.chooser)
+    }
+
+    func dive() {
+        close()
+        let settings = library.settings
+        show(.diver(DiverModel(camera: camera, cameraID: settings.cameraID,
+                               names: settings.needsNames ? [] : settings.namedPlayers.map(settings.name(of:)))))
+    }
+
+    /// Leállítja, ami a mostani képernyőn fut.
+    func close() {
         switch screen {
-        case .home: break
+        case .chooser, .home: break
+        case .diver(let model): model.close()
         case .preparing(let model): model.close()
         case .rhythm(let model): model.close()
         case .game(let session): session.close()
         }
-        show(.home)
     }
 
     private func show(_ next: Screen) {
@@ -165,6 +189,10 @@ struct RootView: View {
                 IntroView(onEnd: model.endIntro).transition(.opacity).zIndex(1)
             } else {
                 switch model.screen {
+                case .chooser:
+                    ChooserView(dance: model.goHome, dive: model.dive)
+                case .diver(let diver):
+                    DiverView(model: diver, leave: model.chooseGame).id(ObjectIdentifier(diver))
                 case .home:
                     HomeView(model: model)
                 case .preparing(let preparing):

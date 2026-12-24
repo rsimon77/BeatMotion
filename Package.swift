@@ -8,10 +8,10 @@ let package = Package(
         .target(name: "BeatCore"),
         .target(name: "MotionKit", dependencies: ["BeatCore"]),
         .target(name: "BubbleCore", dependencies: ["BeatCore"]),
-        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit"]),
-        .executableTarget(name: "BubbleDiver", dependencies: ["BeatCore", "BubbleCore", "MotionKit"]),
+        .target(name: "BubbleDiver", dependencies: ["BeatCore", "BubbleCore", "MotionKit"]),
+        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit", "BubbleDiver"]),
         .testTarget(name: "BeatCoreTests", dependencies: ["BeatCore"]),
         .testTarget(name: "BubbleCoreTests", dependencies: ["BubbleCore", "BeatCore"]),
-        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore"]),
+        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleDiver"]),
     ]
 )

@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import BeatCore
+import BubbleDiver
 import MotionKit
 import QuartzCore
 import SwiftUI
@@ -66,6 +67,7 @@ private final class IntroShow {
     func start() async {
         // az árnyalók fordítása előre, hogy a kép ne maradjon le a zenéről
         _ = NeonPipeline.shared
+        OceanStage.prepare()
         let data = await Task.detached(priority: .userInitiated) { IntroMusic.wav(IntroMusic.render()) }.value
         guard !isOver, !Task.isCancelled else { return }
         player = try? AVAudioPlayer(data: data)

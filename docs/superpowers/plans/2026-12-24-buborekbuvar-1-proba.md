@@ -23,4 +23,4 @@
 - [x] **2. BubbleCore:** `BodySpace` (kamerakép → figura világa), `Trial` (körök, találatok), `TrialReport` (értékelés). Tesztek előbb.
 - [x] **3. BubbleDiver:** kezdő, beálló, próba és eredmény képernyő; szóköz = felcserélődés; `--ui-snapshots`; számok a `~/Library/Application Support/Buborekbuvar/proba.json` fájlba.
 - [x] **4. Csomag:** a `scripts/build-app.sh` mindkét appot tudja.
-- [ ] **5. Mérés a TV előtt** a gyerekekkel.
+- [x] **5. Mérés a TV előtt** a gyerekekkel (két próba; a lékek ezért alacsonyabban nyílnak).

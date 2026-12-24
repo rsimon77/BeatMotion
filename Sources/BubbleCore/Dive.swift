@@ -4,7 +4,7 @@ public enum DiveDifficulty: String, Codable, CaseIterable, Sendable {
     case easy, normal, hard
 
     /// Egy csoport ennyi ideig marad nyitva.
-    var groupTime: Double {
+    public var groupTime: Double {
         switch self {
         case .easy: 6
         case .normal: 5

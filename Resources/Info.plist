@@ -17,7 +17,7 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSCameraUsageDescription</key>
-    <string>A BeatMotion a kamerával figyeli a táncmozdulataidat. A kamera képéről semmit nem veszünk fel, nem mentünk el és nem küldünk el sehová.</string>
+    <string>A BeatMotion a kamerával figyeli a mozdulataidat a táncjátékban és a Buborékbúvárban. A kamera képéről semmit nem veszünk fel, nem mentünk el és nem küldünk el sehová.</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>A BeatMotion belehallgat a lejátszott zenébe, hogy megtalálja a ritmusát. A hangról nem készül felvétel: semmit nem mentünk el és nem küldünk el sehová.</string>
 </dict>

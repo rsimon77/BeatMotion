@@ -76,6 +76,8 @@ struct HomeView: View {
             Text("BeatMotion").font(Theme.display(52)).neon(Theme.sun, radius: 18)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            Button(action: model.chooseGame) { Label("Játékválasztó", systemImage: "square.grid.2x2.fill") }
+                .buttonStyle(.big)
             Button { model.showSettings = true } label: { Label("Beállítások", systemImage: "gearshape.fill") }
                 .buttonStyle(.big)
         }
@@ -364,37 +366,5 @@ struct PlayerPicker: View {
         .padding(16)
         .background(player.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(player.color, lineWidth: 2))
-    }
-}
-
-struct ChoiceStyle: ButtonStyle {
-    let color: Color
-    let isOn: Bool
-    let size: CGFloat
-
-    func makeBody(configuration: Configuration) -> some View {
-        Face(configuration: configuration, color: color, isOn: isOn, size: size)
-    }
-
-    private struct Face: View {
-        let configuration: Configuration
-        let color: Color
-        let isOn: Bool
-        let size: CGFloat
-        @Environment(\.isFocused) private var isFocused
-
-        var body: some View {
-            configuration.label
-                .font(Theme.body(size, .bold))
-                .lineLimit(1)
-                .padding(.vertical, size * 0.5)
-                .padding(.horizontal, 8)
-                .foregroundStyle(isOn ? Theme.night : Theme.text)
-                .background(isOn ? color : Theme.night, in: Capsule(style: .circular))
-                .overlay(Capsule(style: .circular).strokeBorder(color.opacity(0.7), lineWidth: 2))
-                .overlay { if isFocused { Capsule(style: .circular).strokeBorder(.white, lineWidth: 4).padding(-4) } }
-                .opacity(configuration.isPressed ? 0.7 : 1)
-                .contentShape(Capsule(style: .circular))
-        }
     }
 }

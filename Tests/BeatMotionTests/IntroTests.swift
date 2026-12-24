@@ -147,6 +147,8 @@ import Testing
         #expect(!model.isHome, "a kezdőlap menüparancsai addig nem élnek")
         #expect(!model.isAskingNames, "a neveket csak az intro után kéri")
         model.endIntro()
+        #expect(!model.isHome && !model.isAskingNames, "előbb játékot választanak")
+        model.goHome()
         #expect(model.isAskingNames)
         #expect(!model.isIntroPlaying)
         #expect(model.isHome)

@@ -150,3 +150,42 @@ private struct KeepAwake: ViewModifier {
 extension View {
     package func keepsDisplayAwake() -> some View { modifier(KeepAwake()) }
 }
+
+/// Választható lehetőség: a kiválasztott a szín teljes erejével világít.
+package struct ChoiceStyle: ButtonStyle {
+    let color: Color
+    let isOn: Bool
+    let size: CGFloat
+
+    package init(color: Color, isOn: Bool, size: CGFloat) {
+        self.color = color
+        self.isOn = isOn
+        self.size = size
+    }
+
+    package func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, color: color, isOn: isOn, size: size)
+    }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let color: Color
+        let isOn: Bool
+        let size: CGFloat
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .font(Theme.body(size, .bold))
+                .lineLimit(1)
+                .padding(.vertical, size * 0.5)
+                .padding(.horizontal, 8)
+                .foregroundStyle(isOn ? Theme.night : Theme.text)
+                .background(isOn ? color : Theme.night, in: Capsule(style: .circular))
+                .overlay(Capsule(style: .circular).strokeBorder(color.opacity(0.7), lineWidth: 2))
+                .overlay { if isFocused { Capsule(style: .circular).strokeBorder(.white, lineWidth: 4).padding(-4) } }
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .contentShape(Capsule(style: .circular))
+        }
+    }
+}

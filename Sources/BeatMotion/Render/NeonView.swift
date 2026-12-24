@@ -98,34 +98,3 @@ private struct MetalHighway: NSViewRepresentable {
         }
     }
 }
-
-/// Felbontásszabályozó: tartós túlterhelésnél vagy melegedésnél visszavesz, lassan adja vissza.
-struct RenderQuality {
-    private(set) var scale: CGFloat = 1
-    static let budget = 0.014
-    private var total = 0.0, frames = 0, window = 0.0, calm = 0.0
-
-    mutating func record(frameTime: Double, delta: Double, thermal: ProcessInfo.ThermalState) {
-        total += frameTime
-        frames += 1
-        window += delta
-        guard window >= 1 else { return }
-        let average = total / Double(frames)
-        let hot = thermal == .serious || thermal == .critical
-        if hot || average > Self.budget {
-            scale = max(0.5, scale - 0.125)
-            calm = 0
-        } else if average < Self.budget * 0.6 {
-            calm += window
-            if calm >= 8 {
-                scale = min(1, scale + 0.125)
-                calm = 0
-            }
-        } else {
-            calm = 0
-        }
-        total = 0
-        frames = 0
-        window = 0
-    }
-}

@@ -1,6 +1,6 @@
 # Buborékbúvár: játékterv
 
-Állapot: jóváhagyásra vár. Kutatás: [kinect-jatek-kutatas.md](../../kinect-jatek-kutatas.md).
+Állapot: jóváhagyva (2026-12-24), a játszható első változat kész. Lásd: [Változások az építés közben](#változások-az-építés-közben). Kutatás: [kinect-jatek-kutatas.md](../../kinect-jatek-kutatas.md).
 
 A **(döntésem)** jelű pontokat én választottam, ezek szabadon módosíthatók.
 
@@ -83,7 +83,7 @@ A méret sugár, a figura világában mérve, ahol a figura kb. 2,2 m magas. Já
 
 ## Kép és hang
 
-- Neon, színes, a BeatMotion betűivel és színeivel. Három helyszín: korallzátony, hajóroncs, mélytenger. Körönként másik.
+- Az üvegkupolán túl részletgazdag, élethű, mozgó tenger látszik: korallok, tengerifű, halrajok, delfinek, bálna, teknősök, ráják, medúzák. A figurák és a lékek neonszínűek, a BeatMotion betűivel. Három helyszín: korallzátony, hajóroncs, mélytenger. Körönként másik.
 - A figura csontvázból rajzolt, vastag neonalak, világító kezekkel és lábakkal. A lassabb kamerás körvonal nem kell hozzá. A kamerakép kis ablakban látható, kikapcsolható.
 - A kéz-lék kerek, tenyérjellel, a láb-lék szélesebb, cipőjellel, így szín nélkül is felismerhető.
 - Saját, kódból készült zene és hangok, a hullámokkal gyorsulva. YouTube-zene az első változatban nincs. **(döntésem)**
@@ -97,15 +97,15 @@ A méret sugár, a figura világában mérve, ahol a figura kb. 2,2 m magas. Já
 | **B) Külön app ugyanebben a repóban, csak a szükséges közös részek kiemelésével** | a táncjáték alig változik, a kamera és a követés közös | két app, két kameraengedély |
 | C) Előbb a teljes motor szétbontása három rétegre | a legtisztább hosszú távon | napokig semmi játszható, nagyobb kockázat a kész játéknak |
 
-**Javaslat: B.** A kérés „következő projektről” szól, ezért külön app. **(döntésem)**
+**Megvalósult: B, de egy appban.** A kérés szerint induláskor lehessen választani a két játék közül. A Buborékbúvár ezért önálló modul maradt, amelyet a BeatMotion app indít a közös játékválasztóból. Így egy app és egy kameraengedély van, a két játék kódja mégsem keveredik.
 
 Részei:
 - `BeatCore`: marad, ahol van. Az új játék a pózt és a kalibrációt változatlanul használja belőle. A `PlayerTracker` rögzített létszámra készült, a beszállást nem tudja: ehhez új, külön beszálláskezelő kell a `BubbleCore`-ban, amely egy játékosnál is figyeli a második alakot. A meglévő követő viselkedése nem változik.
 - `MotionKit` (új, közös): kamerakezelő, színek és betűk, névkérő, gombstílusok. Ezek átkerülnek a BeatMotionból.
 - `BubbleCore` (új, teljesen tesztelt, képernyő nélkül): pózok, lékek, hullámok, pont, vízszint, beszállás.
-- `BubbleDiver` (új app, „Buborékbúvár”): képernyők, rajz, hang.
+- `BubbleDiver` (új modul, „Buborékbúvár”): képernyők, rajz, hang, a tenger.
 
-A rajz SwiftUI `Canvas`-szal indul, mert a mostani Metal-rajzoló a szembe jövő úthoz készült. Ha 1080p-ben nem tartja az 50 kép/mp-et, Metalra váltunk.
+A figurák és a lékek rajza SwiftUI `Canvas`, a tenger saját Metal-rajzoló. A cél 1080p-ben legalább 50 kép/mp.
 
 ## Építési sorrend
 
@@ -129,7 +129,7 @@ Minden lépés után próba a TV előtt.
 
 ## Nem cél az első változatban
 
-Egymás elleni mód, YouTube-zene, ritmusra érkező lékek, gyűjthető díjak, több minijáték, közös főmenü, külső kamera külön támogatása.
+Egymás elleni mód, YouTube-zene, ritmusra érkező lékek, gyűjthető díjak, több minijáték, külső kamera külön támogatása.
 
 ## Amit el kell kerülni
 
@@ -141,3 +141,9 @@ Egymás elleni mód, YouTube-zene, ritmusra érkező lékek, gyűjthető díjak,
 ## Az építőre bízva
 
 A pózok pontos listája, a rajzok, a zene és a hangok, a részecskék, a fájlok felosztása, a simítás módja.
+
+## Változások az építés közben
+
+- A TV előtti két próba szerint a gyerekek a 2,5 m fölötti körökhöz többnyire nem értek fel, ezért a lékek a figura világában legfeljebb 2,2 m magasan vannak.
+- A neveket a táncjátékból veszi át. Ha ott még nincsenek megadva, név nélkül indul, és nem kérdez rá.
+- Még hiányzik: a kézzel vezérelt gombok, a bemutató, a beszállás és kiszállás kör közben, a meglepetések, a másik két helyszín és a saját zene. A hangok egyelőre a rendszer hangjai.

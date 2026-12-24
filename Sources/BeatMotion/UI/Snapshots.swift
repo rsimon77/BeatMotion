@@ -171,6 +171,7 @@ enum UISnapshots {
         return intro.map { name, beat, still in
             (name, AnyView(IntroLayout(frame: IntroTimeline(time: beat * IntroTimeline.beat, reduceMotion: still))))
         } + [
+            ("00-valaszto", AnyView(ChooserView(dance: {}, dive: {}))),
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
             ("02b-fooldal-egyedul", AnyView(HomeView(model: AppModel(library: soloLibrary)))),

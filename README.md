@@ -1,15 +1,17 @@
 # BeatMotion
 
-Magyar nyelvű, táncos ritmusjáték Macre és TV-re. Bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
+Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáték és a [Buborékbúvár](#buborékbúvár).
+
+A táncjátékban bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
 (az egyik lila, a másik türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
 a kezdésnél választott fokozat marad. A beállításokban bekapcsolható az automatikus szintváltás: ekkor, ha egy
 fokozat teljesül (az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
-Az első indításkor a játék megkérdezi, hányan vagytok és hogy hívnak titeket; később a főképernyőn, a „Ki táncol?”
+A táncjáték első indításakor a játék megkérdezi, hányan vagytok és hogy hívnak titeket; később a főképernyőn, a „Ki táncol?”
 mellett a **Nevek** gombbal lehet változtatni. A pontok a színhez tartoznak, névváltáskor is megmaradnak.
 A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
-Induláskor ötmásodperces zenés intro fut. Bármelyik billentyű vagy kattintás átugorja.
+Induláskor ötmásodperces zenés intro fut. Bármelyik billentyű vagy kattintás átugorja. Utána a játékválasztó jön.
 
 Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes
 város, aranytorony, cukorország, fényalagút, kristálybarlang, neonerdő, víz alatt, kanyon, űrállomás, köztük
@@ -54,16 +56,17 @@ A kamerakép (a felismert drótvázzal) és a zene videója játék közben a fe
 a **K** és **V** billentyűvel vagy a beállításokban kapcsolható ki-be; a játék megjegyzi a választást.
 A kikapcsolt kamerakép mellett is figyeli a mozdulatokat, és a beálláskor mindig látszik.
 
-## Buborékbúvár (készül)
+## Buborékbúvár
 
-Második játék ugyanezzel a kamerás felismeréssel: víz alatti kupola lékeit kell kézzel-lábbal betömni. Most a
-próbaképernyője van kész, amely megméri, elég jól lát-e titeket a kamera. A mért számok (kép soha) a
+A második játék ugyanebben az appban: az intro után a játékválasztóban lehet eldönteni, hogy a táncjáték vagy a
+Buborékbúvár induljon. Egy üvegkupolában álltok a tenger mélyén, és a lékekre rá kell tenni a kezeteket vagy a
+lábatokat, amíg be nem forrnak. Három hullám van, 1–2 játékos, három fokozat, közös pont; veszíteni nem lehet.
+A kupolán túl élő tenger mozog halrajokkal, delfinekkel és bálnával.
+
+A **Kamerapróba** egy perc alatt megméri, elég jól lát-e titeket a kamera. A mért számok (kép soha) a
 `~/Library/Application Support/Buborekbuvar/proba.json` fájlba kerülnek.
 
-```bash
-./scripts/build-app.sh BubbleDiver && open build/Buborekbuvar.app
-```
-
+Még készül: meglepetések, bemutató, saját zene, újabb helyszínek, kézzel vezérelt gombok, beszállás játék közben.
 A terve: `docs/superpowers/specs/2026-12-24-buborekbuvar-design.md`.
 
 ## Engedélyek
