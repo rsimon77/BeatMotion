@@ -92,7 +92,8 @@ final class NeonRenderer {
         }
         index = (index + 1) % buffers.count
         let buffer = buffers[index]
-        let list = composer.compose(scene, world: world, delta: delta)
+        let veil = max(leg.veil, scene.intro)
+        let list = composer.compose(scene, world: world, delta: delta, veil: veil)
         let count = min(list.count, Self.capacity)
         // túlcsordulásnál a lista eleje (a díszlet) marad ki, a kapuk és a játékosok nem
         list.withUnsafeBytes { bytes in
@@ -101,7 +102,7 @@ final class NeonRenderer {
             buffer.contents().copyMemory(from: base + (list.count - count) * stride, byteCount: count * stride)
         }
 
-        var uniforms = Self.uniforms(scene, world: world, width: width, height: height, veil: leg.veil)
+        var uniforms = Self.uniforms(scene, world: world, width: width, height: height, veil: veil)
         let size = MemoryLayout<Uniforms>.stride
         encoder.setRenderPipelineState(pipeline.background)
         encoder.setFragmentBytes(&uniforms, length: size, index: 0)
@@ -174,6 +175,6 @@ final class NeonRenderer {
                     Float(world.road.rawValue), Float(world.skyExtra.rawValue)],
             sound: [Float(sound.energy), Float(sound.bass), Float(sound.brightness), Float(sound.punch)],
             extra: [world.variation, world.sunOffset, Float(veil), Float(loudness)],
-            season: [world.isWinter ? 1 : 0, Float(world.place.rawValue), 0, 0])
+            season: [world.isWinter ? 1 : 0, Float(world.place.rawValue), scene.section == .intense ? 1 : scene.section == .calm ? -1 : 0, 0])
     }
 }

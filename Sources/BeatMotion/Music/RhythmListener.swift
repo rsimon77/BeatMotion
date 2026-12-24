@@ -12,6 +12,9 @@ final class RhythmListener {
     private(set) var progress = 0.0
     private(set) var grid: BeatGrid?
     private(set) var sound: SoundProfile?
+    /// A zene éppen szóló része, élőben; `nil`, amíg nem figyelünk.
+    var section: MusicSection? { sections?.section }
+    @ObservationIgnored private var sections: SectionFollower?
     @ObservationIgnored private var tap: SystemAudioTap?
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -103,6 +106,8 @@ final class RhythmListener {
         if tap == nil { tap = try? SystemAudioTap() }
         guard tap != nil else { return }
         task?.cancel()
+        sections = tap.map { SectionFollower(sampleRate: $0.sampleRate) }
+        _ = tap?.drain()
         task = Task { [weak self] in
             var follower = TempoFollower(known: known)
             var next = Self.shortest
@@ -110,11 +115,12 @@ final class RhythmListener {
             while !Task.isCancelled, let tap = self?.tap {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard player.clock.isRunning, let latest = player.clock.hostOffset else {
-                    tap.reset(); next = Self.shortest; offset = nil; continue
+                    tap.reset(); _ = tap.drain(); next = Self.shortest; offset = nil; continue
                 }
                 // Tekerés vagy újrakezdés: a régi hang már nem illik a zenei időhöz.
                 if let offset, abs(latest - offset) > 0.15 { tap.reset(); next = Self.shortest }
                 offset = latest
+                for chunk in tap.drain() { self?.sections?.add(chunk.samples, at: chunk.host + latest) }
                 let heardUntil = tap.end.map { $0 + latest } ?? 0
                 guard tap.duration >= Self.shortest, heardUntil >= next else { continue }
                 next = heardUntil + 3

@@ -39,6 +39,10 @@ struct SceneState {
     var isTouring = false
     /// Ezeknél az ütéseknél lépett valaki új fokozatra; ott is új világ jön.
     var levelBeats: [Double] = []
+    /// A zene éppen szóló része; az átvezetők színe és lendülete függ tőle.
+    var section = MusicSection.groove
+    /// 0…1: a kezdő fényalagút, amíg az első helyszín ki nem nyílik.
+    var intro = 0.0
     /// A zene pillanatnyi ereje 0…1; `nil`, ha nem halljuk.
     var loudness: Double?
 }

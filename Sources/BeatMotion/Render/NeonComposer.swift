@@ -54,8 +54,9 @@ struct NeonComposer {
     /// A legutóbb összeállított kép akadályai, távolról közelre.
     private(set) var walls: [NeonWall] = []
 
+    /// - Parameter veil: 0…1, az átvezető alagútban ennyire tűnik el a díszlet.
     /// - Parameter delta: valós idő az előző képkocka óta, a kameraképes figura simításához.
-    mutating func compose(_ scene: SceneState, world: World, delta: Double) -> [NeonCapsule] {
+    mutating func compose(_ scene: SceneState, world: World, delta: Double, veil: Double = 0) -> [NeonCapsule] {
         out.removeAll(keepingCapacity: true)
         walls.removeAll(keepingCapacity: true)
         let now = scene.songTime
@@ -66,6 +67,10 @@ struct NeonComposer {
         let players = Array(scene.players.prefix(2))
         let centres = Highway.laneCentres(players.count)
         roadside(world, scene: scene, players: players.count)
+        if veil > 0 {
+            let visible = 1 - smooth(Float(veil) * 1.25)
+            for i in out.indices { out[i].color.w *= visible }
+        }
 
         var present: Set<Key> = []
         var items: [(z: Float, event: SceneState.Event, lane: Int, resolvedAt: Double?)] = []

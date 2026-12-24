@@ -70,6 +70,10 @@ struct MovePictogram: View {
                 if side < 0 { legLeft = raised } else { legRight = raised }
                 if move == .kneeLeft { right = upRight } else if move == .kneeRight { left = upLeft }
                 else { extra = [[at(10, 95), at(38, 95)]]; if side < 0 { legRight = [(56, 77), (57, 94)] } else { legLeft = [(44, 77), (43, 94)] } }
+            case .kickLeft:
+                legLeft = [(32, 68), (12, 74)]; left = [(36, 44), (24, 50)]
+            case .kickRight:
+                legRight = [(68, 68), (88, 74)]; right = [(64, 44), (76, 50)]
             case .hop:
                 head = (50, 12); neck = (50, 24); hip = (50, 48)
                 left = [(34, 32), (22, 42)]; right = [(66, 32), (78, 42)]

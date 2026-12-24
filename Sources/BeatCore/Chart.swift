@@ -12,6 +12,8 @@ public struct Chart: Codable, Equatable, Sendable {
     public var events: [ChartEvent]
 
     static let phraseBeats = 16.0
+    /// A bemelegítés hossza: két frázis.
+    public static let warmUpBeats = 32.0
     static let leadIn = 4.5, leadOut = 3.0
     /// Ilyen sorrendben telik meg egy 16 ütéses frázis: előbb az ütemek eleje, aztán a felük, végül a többi ütés.
     static let strongFirst: [Double] = {
@@ -22,46 +24,69 @@ public struct Chart: Codable, Equatable, Sendable {
     /// 16 ütéses frázisokból épít pályát, rövid táncfigurákból. A `seed` (a zene száma) választja ki a zene saját
     /// figuráit, a `play` a sorrendjüket, így újrajátszva sem ugyanaz jön. Négy frázisból a második az első
     /// tükörképe, hogy tanulható legyen. Két mozdulat között sosem kell `longestWait`-nél többet várni.
+    /// - Parameters:
+    ///   - section: a zene éppen szóló része; csúcspontnál sűrűbb és ugrálósabb, csendes résznél lazább.
+    ///   - warmUpEnd: eddig az ütésig egyenletes, könnyű bemelegítés.
     public static func generate(grid: BeatGrid, duration: Double, difficulty: Difficulty,
                                 allowed: Set<Move>, seed: UInt64, play: UInt64 = 0,
+                                section: MusicSection = .groove, warmUpEnd: Double? = nil,
                                 keeping kept: [ChartEvent] = [], from: Double? = nil) -> Chart {
         var chart = Chart(difficulty: difficulty, seed: seed, events: kept)
         let moves = Move.allCases.filter(allowed.contains)
         guard !moves.isEmpty else { return chart }
         var rng = SplitMix64(seed: seed &+ play &* 0x9E37_79B9_7F4A_7C15)
 
-        var start = from.map { (grid.beat(at: $0) / 4).rounded(.up) * 4 } ?? (grid.beat(at: leadIn) / 4).rounded(.up) * 4
-        if let last = kept.last { start = max(from.map { (grid.beat(at: $0) / 2).rounded(.up) * 2 } ?? 0, ((last.beat + 1) / 2).rounded(.up) * 2) }
+        var start = firstBeat(grid: grid, from: from)
+        // a kerekítési hiba ne toljon el két ütést
+        if let last = kept.last { start = max(from.map { ((grid.beat(at: $0) - 1e-6) / 2).rounded(.up) * 2 } ?? 0, ((last.beat + 1) / 2).rounded(.up) * 2) }
         let last = grid.beat(at: duration - leadOut)
         let range = difficulty.movesPerMinute
-        let perMinute = (range.lowerBound + range.upperBound) / 2
+        let perMinute = switch section {
+        case .calm: range.lowerBound
+        case .groove: (range.lowerBound + range.upperBound) / 2
+        case .intense: range.upperBound
+        }
         var carry = 0.0, phraseIndex = 0
-        var pattern: [Move] = []
-        var routine = Routine(moves, song: seed)
+        var pattern: [Move] = [], wasWarmUp = false
+        let gentle = moves.filter { !$0.isJump && $0 != .squat && $0 != .squatUp }
+        var routine = Routine(moves, song: seed, section: section)
+        var warmUp = Routine(warmUpWith: moves, song: seed)
 
         while start < last {
             // A frázis tényleges hosszából, így tempóváltás után is jó a sűrűség.
             let seconds = grid.time(atBeat: start + phraseBeats) - grid.time(atBeat: start)
             let exact = perMinute * seconds / 60 + carry
-            // a legkönnyebb fokozat ritmusa egyenletes
-            let positions = Self.positions(count: difficulty == .kids ? 0 : Int(exact.rounded()), beat: seconds / phraseBeats, longestWait: difficulty.longestWait)
+            let isWarmUp = warmUpEnd.map { start < $0 } ?? false
+            // a bemelegítés és a legkönnyebb fokozat ritmusa egyenletes
+            let positions = Self.positions(count: isWarmUp || difficulty == .kids ? 0 : Int(exact.rounded()), beat: seconds / phraseBeats,
+                                           longestWait: isWarmUp ? Difficulty.kids.longestWait : difficulty.longestWait)
             let count = positions.count
             carry = max(-2, min(2, exact - Double(count)))
-            pattern = phraseIndex % 4 == 1 ? pattern.map(\.mirrored) : []
-            while pattern.count < count { pattern += routine.nextFigure(using: &rng) }
+            pattern = phraseIndex % 4 == 1 && !isWarmUp && !wasWarmUp ? pattern.map(\.mirrored) : []
+            wasWarmUp = isWarmUp
+            while pattern.count < count { pattern += isWarmUp ? warmUp.nextFigure(using: &rng) : routine.nextFigure(using: &rng) }
 
             for (i, position) in positions.enumerated() {
                 guard start + position <= last else { break }
                 let beat = start + position
-                let move = fitting(pattern[i], at: beat, after: chart.events, moves: moves, using: &rng)
+                let move = fitting(pattern[i], at: beat, after: chart.events, moves: isWarmUp ? gentle : moves, using: &rng)
                 pattern[i] = move
                 chart.events.append(ChartEvent(beat: beat, move: move))
             }
             phraseIndex += 1
-            start += phraseBeats
+            // tempóváltás után a bemelegítés vége frázis közepére is eshet
+            if isWarmUp, let warmUpEnd, start + phraseBeats > warmUpEnd {
+                chart.events.removeAll { $0.beat >= warmUpEnd && $0.beat >= start }
+                start = warmUpEnd
+            } else {
+                start += phraseBeats
+            }
         }
         return chart
     }
+
+    /// Itt jön az első mozdulat: a kezdet (`from`, vagy a rövid felvezetés) utáni első ütemkezdet.
+    static func firstBeat(grid: BeatGrid, from: Double?) -> Double { (grid.beat(at: from ?? leadIn) / 4).rounded(.up) * 4 }
 
     /// Egyenletes alap, hogy ne legyen várakozás, és annyi további ütés, amennyi a sűrűséghez kell.
     private static func positions(count: Int, beat: Double, longestWait: Double) -> [Double] {
@@ -77,7 +102,9 @@ public struct Chart: Codable, Equatable, Sendable {
         // Egy lépésnyire a kezdőhelytől csak visszafelé lehet lépni, így senki sem táncol ki a képből.
         let place = events.reduce(0) { $0 + ($1.move == .stepLeft ? -1 : $1.move == .stepRight ? 1 : 0) }
         func fits(_ m: Move) -> Bool {
-            m != previous.move && !(m.isDemanding && previous.move.isDemanding && beat - previous.beat < 2)
+            // ugyanaz a láb nem ér vissza ilyen gyorsan
+            m != previous.move && !(m.liftedFoot != 0 && m.liftedFoot == previous.move.liftedFoot && beat - previous.beat < 1.5)
+                && !(m.isDemanding && previous.move.isDemanding && beat - previous.beat < 2)
                 && !(m == .stepLeft && place < 0) && !(m == .stepRight && place > 0)
         }
         if fits(move) { return move }
@@ -102,6 +129,9 @@ private struct Routine {
         [.stompLeft, .stompRight, .clapUp],
         [.stompLeft, .leftHandUp, .stompRight, .rightHandUp],
         [.stompLeft, .stompRight, .stompLeft, .jumpUp],
+        [.kickLeft, .stompRight, .kickRight, .stompLeft],
+        [.kickLeft, .clap, .kickRight, .clapUp],
+        [.stompLeft, .kickRight, .hop, .stompRight, .kickLeft, .jump],
     ]
     private static let jumps: [[Move]] = [
         [.hop, .stompLeft, .hop, .stompRight], [.jump, .stompLeft, .stompRight, .clap], [.jumpUp, .stompLeft, .stompRight],
@@ -119,22 +149,39 @@ private struct Routine {
         [.squat, .stompLeft, .jumpUp], [.squatUp, .clapUp, .star], [.kneeLeft, .clap, .kneeRight, .clap],
         [.wideStance, .armsOut, .star], [.squatUp, .stompLeft, .stompRight], [.star, .stompLeft, .stompRight, .star],
         [.widePunchLeft, .widePunchRight, .squat],
+        [.kickLeft, .leftHandUp, .kickRight, .rightHandUp], [.kneeLeft, .stompRight, .kickLeft, .clap],
     ]
     private static let steps: [[Move]] = [
         [.stepLeft, .stompLeft, .stepRight, .stompRight], [.stepLeft, .stompRight, .stepRight, .stompLeft],
         [.stepLeft, .punchLeft, .stepRight, .punchRight], [.stepLeft, .leanLeft, .stepRight, .leanRight],
         [.stepLeft, .hop, .stepRight, .hop], [.stepLeft, .bothHandsUp, .stepRight, .clapUp],
         [.stepLeft, .stepRight, .leanLeft, .leanRight],
+        [.stepLeft, .clap, .stepRight, .clap], [.stepLeft, .kickRight, .stepRight, .kickLeft],
+    ]
+    /// Bemelegítés: helyben járás, karnyitás, oldalazás; ugrás és guggolás nélkül.
+    private static let warmUps: [[Move]] = [
+        [.stompLeft, .stompRight, .stompLeft, .stompRight], [.stompLeft, .stompRight, .leftHandUp, .rightHandUp],
+        [.stepLeft, .stompLeft, .stepRight, .stompRight], [.stompLeft, .stompRight, .armsOut, .bothHandsUp],
+        [.leanLeft, .stompLeft, .leanRight, .stompRight], [.stepLeft, .clap, .stepRight, .clap],
+        [.kneeLeft, .stompRight, .kneeRight, .stompLeft],
     ]
     /// Ilyen gyakran jönnek a fajták. Két kisebb kör váltja egymást, hogy egyik fajta se maradjon ki sokáig.
-    private static let cycles = [[0, 0, 0, 1, 1, 3, 4], [0, 0, 1, 3, 1, 2, 4]]
+    private static func cycles(_ section: MusicSection) -> [[Int]] {
+        switch section {
+        case .calm: [[0, 2, 4, 3], [0, 2, 0, 4]]
+        case .groove: [[0, 0, 3, 1, 1, 3, 4], [0, 0, 1, 3, 1, 2, 4]]
+        case .intense: [[0, 1, 1, 0, 3], [1, 0, 1, 1, 4]]
+        }
+    }
+    private let cycles: [[Int]]
 
     private let figures: [[[Move]]]
     private var piles: [[[Move]]]
     private var order: [Int] = []
     private var round = 0
 
-    init(_ moves: [Move], song: UInt64) {
+    init(_ moves: [Move], song: UInt64, section: MusicSection) {
+        cycles = Self.cycles(section)
         var rng = SplitMix64(seed: song &+ 0x5EED)
         figures = [Self.stomps, Self.jumps, Self.arms, Self.combined, Self.steps].map { kind in
             let usable = kind.map { $0.filter(moves.contains) }.filter { !$0.isEmpty }
@@ -143,18 +190,27 @@ private struct Routine {
         piles = figures.map { _ in [] }
         if figures.allSatisfy(\.isEmpty) { fallback = moves }
     }
+    init(warmUpWith moves: [Move], song: UInt64) {
+        cycles = [[0]]
+        let usable = Self.warmUps.map { $0.filter(moves.contains) }.filter { !$0.isEmpty }
+        figures = [usable]
+        piles = [[]]
+        if usable.isEmpty { fallback = moves }
+    }
     /// Ha egyik figurából sem maradt semmi, az engedélyezett mozdulatok jönnek.
     private var fallback: [Move] = []
 
     mutating func nextFigure(using rng: inout SplitMix64) -> [Move] {
         guard fallback.isEmpty else { return fallback.shuffled(using: &rng) }
         while order.isEmpty {
-            order = Self.cycles[round % Self.cycles.count].filter { !figures[$0].isEmpty }.shuffled(using: &rng)
+            order = cycles[round % cycles.count].filter { !figures[$0].isEmpty }.shuffled(using: &rng)
             round += 1
         }
         let kind = order.removeLast()
         if piles[kind].isEmpty { piles[kind] = figures[kind].shuffled(using: &rng) }
         let figure = piles[kind].removeLast()
-        return Bool.random(using: &rng) ? figure : figure.map(\.mirrored)
+        let first = Bool.random(using: &rng) ? figure : figure.map(\.mirrored)
+        // a rövid figura rögtön a másik oldalra is jön, mint a táncórán: így megtanulható
+        return first.count == 3 && first != first.map(\.mirrored) ? first + first.map(\.mirrored) : first
     }
 }

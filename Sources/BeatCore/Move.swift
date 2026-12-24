@@ -27,6 +27,8 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     case widePunchRight = "wide_punch_right"
     case kneeLeft = "knee_left"
     case kneeRight = "knee_right"
+    case kickLeft = "kick_left"
+    case kickRight = "kick_right"
     case squatUp = "squat_up"
     case jumpUp = "jump_up"
 
@@ -57,6 +59,8 @@ public enum Move: String, Codable, CaseIterable, Sendable {
         case .widePunchRight: "Terpesz, üss jobbra"
         case .kneeLeft: "Bal térd, jobb kéz"
         case .kneeRight: "Jobb térd, bal kéz"
+        case .kickLeft: "Rúgás balra"
+        case .kickRight: "Rúgás jobbra"
         case .squatUp: "Guggolj, kezek fel"
         case .jumpUp: "Ugorj, kezek fel"
         }
@@ -66,7 +70,7 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     public var needsLegs: Bool {
         switch self {
         case .wideStance, .squat, .stompLeft, .stompRight, .star, .widePunchLeft, .widePunchRight,
-             .kneeLeft, .kneeRight, .squatUp: true
+             .kneeLeft, .kneeRight, .kickLeft, .kickRight, .squatUp: true
         default: false
         }
     }
@@ -80,6 +84,14 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     }
     /// Fárasztó vagy súlyponthelyezős mozdulat, utána kell egy kis idő. A tappantás gyorsan jöhet egymás után.
     public var isDemanding: Bool { needsLegs && !isStomp || isJump }
+    /// Amelyik lábat fel kell emelni hozzá: -1 bal, 1 jobb, 0 egyik sem.
+    var liftedFoot: Int {
+        switch self {
+        case .stompLeft, .kneeLeft, .kickLeft: -1
+        case .stompRight, .kneeRight, .kickRight: 1
+        default: 0
+        }
+    }
     public var isStep: Bool { self == .stepLeft || self == .stepRight }
     public var isStomp: Bool { self == .stompLeft || self == .stompRight }
     public var isJump: Bool { self == .jump || self == .hop || self == .jumpUp }
@@ -88,7 +100,8 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     public var mirrored: Move {
         let pairs: [(Move, Move)] = [(.leftHandUp, .rightHandUp), (.leanLeft, .leanRight), (.stepLeft, .stepRight),
                                      (.punchLeft, .punchRight), (.stompLeft, .stompRight), (.fistsLeft, .fistsRight),
-                                     (.widePunchLeft, .widePunchRight), (.kneeLeft, .kneeRight)]
+                                     (.widePunchLeft, .widePunchRight), (.kneeLeft, .kneeRight),
+                                     (.kickLeft, .kickRight)]
         for (left, right) in pairs {
             if self == left { return right }
             if self == right { return left }

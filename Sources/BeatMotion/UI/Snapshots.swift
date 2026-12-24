@@ -47,6 +47,17 @@ enum UISnapshots {
                 try SceneSnapshot.png(of: scene, width: 960, height: 540,
                                       at: directory.appending(path: "vilag-\(1000 + Int(beat)).png"))
             }
+            // az intro és a zenerészek átvezetői: nyílás, tetőpont, zárás
+            for (name, section) in [("intro", MusicSection.groove), ("csucs", .intense), ("nyugodt", .calm)] {
+                for (i, beat) in [30.0, 31.2, 32.4, 33.6].enumerated() where only == nil || only == "atvezetok" {
+                    var scene = SceneState.demo(time: beat / 2, playerCount: 1 + i % 2, seed: 7)
+                    scene.isTouring = true
+                    scene.section = section
+                    if name == "intro" { scene.intro = 1 - Double(i) / 3 } else { scene.levelBeats = [32] }
+                    slowest = max(slowest, try SceneSnapshot.png(of: scene, width: 1920, height: 1080,
+                                                                 at: directory.appending(path: "atvezeto-\(name)-\(i + 1).png")))
+                }
+            }
             // minden helyszín egy és két játékossal
             for place in World.Place.allCases where place != .retro && [nil, "helyek", "\(place)"].contains(only) {
                 for players in 1...2 {
@@ -146,15 +157,17 @@ enum UISnapshots {
             ("10-jatek-hang", game(.playing, [regina], video: false) { $0.isWaitingForMusic = true }),
             ("11-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true }),
             ("11b-fokozat", game(.playing, [regina, rebeka]) {
-                $0.announcement = .init(player: .regina, next: .easy, until: 1)
+                $0.announcement = .init(news: .level(.regina, next: .easy), until: 1)
             }),
+            ("11i-bemelegites", game(.playing, [regina, rebeka]) { $0.announcement = .init(news: .warmUp, until: 1) }),
+            ("11j-csucspont", game(.playing, [regina]) { $0.announcement = .init(news: .music(.intense), until: 1) }),
             ("11c-kamera-nelkul", game(.playing, [regina, rebeka]) { $0.showsCamera = false }),
             ("11d-video-nelkul", game(.playing, [regina, rebeka]) { $0.showsVideo = false }),
             ("11e-egyik-sem", game(.playing, [regina, rebeka]) { $0.showsCamera = false; $0.showsVideo = false }),
             ("11f-video-nelkul-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true; $0.showsVideo = false }),
             ("11g-egyik-sem-fokozat", game(.playing, [regina, rebeka]) {
                 $0.showsCamera = false; $0.showsVideo = false
-                $0.announcement = .init(player: .regina, next: .easy, until: 1)
+                $0.announcement = .init(news: .level(.regina, next: .easy), until: 1)
             }),
             ("11h-video-nelkul-egyedul", game(.playing, [regina]) { $0.showsVideo = false }),
             ("13b-video-nelkul-eredmeny", game(.finished, [regina, rebeka]) { $0.showsVideo = false }),

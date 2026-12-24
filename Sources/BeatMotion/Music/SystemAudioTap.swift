@@ -18,7 +18,13 @@ final class SystemAudioTap: @unchecked Sendable {
         var buffer: ListeningBuffer
         var heardSound = false
         var loudness = LoudnessMeter()
+        /// A zenerész-követőnek még át nem adott hang; legfeljebb pár másodperc.
+        var fresh: [Chunk] = []
+        var freshSeconds = 0.0
     }
+
+    struct Chunk { var host: Double; var samples: [Float] }
+    private static let freshLimit = 5.0
 
     private let capacity: Double
 
@@ -38,6 +44,14 @@ final class SystemAudioTap: @unchecked Sendable {
     var duration: Double { state.withLock { $0.buffer.duration } }
     /// Az utolsó hallott minta gépideje.
     var end: Double? { state.withLock { s in s.buffer.startHost.map { $0 + s.buffer.duration } } }
+    var sampleRate: Double { state.withLock { $0.buffer.sampleRate } }
+    /// Az előző hívás óta hallott hang.
+    func drain() -> [Chunk] {
+        state.withLock { s in
+            defer { s.fresh = []; s.freshSeconds = 0 }
+            return s.fresh
+        }
+    }
     func snapshot() -> ListeningBuffer { state.withLock { $0.buffer } }
 
     private func start() throws {
@@ -80,6 +94,9 @@ final class SystemAudioTap: @unchecked Sendable {
             state.withLock {
                 $0.loudness.add(rms: rms, seconds: Double(frames) / rate)
                 $0.buffer.append(mono, hostTime: host)
+                if $0.freshSeconds > Self.freshLimit { $0.fresh = []; $0.freshSeconds = 0 }
+                $0.fresh.append(Chunk(host: host, samples: mono))
+                $0.freshSeconds += Double(frames) / rate
                 if audible { $0.heardSound = true }
             }
         })

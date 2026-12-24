@@ -3,19 +3,24 @@
 Magyar nyelvű, táncos ritmusjáték Macre és TV-re. Bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
 (Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Ha egy fokozat teljesül
-(az utolsó 24 mozdulatból 18 sikerül), zene közben magától jön a következő.
+(az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
 A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
 Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes
 város, aranytorony, cukorország, fényalagút, kristálybarlang, neonerdő, víz alatt, kanyon, űrállomás, köztük
 véletlenül összerakott neon-retró világok. A sorrend minden játéknál más.
 
+Minden tánc egy fényalagúttal és könnyű bemelegítéssel indul (32 ütés, ugrás és guggolás nélkül), utána jön az igazi
+tánc. YouTube-zenénél a játék élőben követi, hogy nyugodt, lendületes vagy csúcsponti részhez ért-e a zene: ehhez
+igazítja a mozdulatokat, és rövid átvezetővel új helyszínre visz. Közben sem kell várni, a mozdulatok végig jönnek.
+A pálya végig egyenletes sebességgel gördül.
+
 A téli és karácsonyi zene (a címéből derül ki) havas világot kap: jégpalota, fényvonat és jégpálya követi egymást,
 sarki fénnyel, hóeséssel és égősoros fenyőkkel. A zenére jobb gombbal kattintva bármelyik számnál be- vagy
 kikapcsolható.
 
-27 mozdulat van. Lábbal: tappantás bal és jobb lábbal a padlón érkező kockákra, szökkenés, ugrás, lépés, terpesz,
-guggolás. Kézzel: kézemelés, taps elöl és a fej fölött, ütés, két ököllel oldalra, széttárt kar, hajolás. Lábbal és
+29 mozdulat van. Lábbal: tappantás bal és jobb lábbal a padlón érkező kockákra, szökkenés, ugrás, lépés, terpesz,
+guggolás, rúgás oldalra. Kézzel: kézemelés, taps elöl és a fej fölött, ütés, két ököllel oldalra, széttárt kar, hajolás. Lábbal és
 kézzel egyszerre: csillag, térdemelés, terpeszben ütés, guggolás és ugrás feltett kézzel. Minden zene saját
 táncfigurákat kap, és újrajátszva sem ugyanaz a tánc jön.
 
@@ -84,6 +89,9 @@ kopoghatod ki a szóközzel (legalább 8 koppintás).
 - Kétjátékos módban a követés arcfelismerés nélkül, helyzet alapján megy: ha egymást hosszan takarjátok,
   felcserélődhettek.
 - Ha a két játékos nehézsége vagy a lábai láthatósága eltér, a pályájuk is különbözik.
+
+- A zene részeit pár másodperc késéssel ismeri fel, és eddig csak mesterséges zenén volt kipróbálva. Helyi
+  fájlnál nem követi a részeket, ott csak a bemelegítés és a helyszínváltás működik.
 
 ## A YouTube-ról
 

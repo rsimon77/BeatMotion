@@ -105,6 +105,9 @@ import Testing
     @Test func theOtherFootStillCounts() {
         let e = [ChartEvent(beat: 3, move: .stompLeft), ChartEvent(beat: 5, move: .stompLeft)]
         #expect(play(e, until: 7) { $0 > 2.9 && $0 < 3.2 ? [.stompRight] : [] }.counts == [.ok: 1, .miss: 1])
+        // rúgás helyett tappantás: ugyanígy
+        let kicks = [ChartEvent(beat: 3, move: .kickLeft), ChartEvent(beat: 5, move: .kickLeft)]
+        #expect(play(kicks, until: 7) { $0 > 2.9 && $0 < 3.2 ? [.stompLeft] : [] }.counts == [.ok: 1, .miss: 1])
         #expect(play([ChartEvent(beat: 3, move: .punchLeft)], until: 5) { $0 > 2.9 && $0 < 3.2 ? [.punchRight] : [] }.counts == [.miss: 1])
     }
 

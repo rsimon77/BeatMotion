@@ -21,6 +21,15 @@ import Testing
         #expect(total / pairs < 0.4, "\(total / pairs)")
     }
 
+    @Test(arguments: Difficulty.allCases) func theSameFootIsNotNeededTwiceInARow(d: Difficulty) {
+        for song in 0..<30 as Range<UInt64> {
+            let e = Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: Set(Move.allCases), seed: song).events
+            for (a, b) in zip(e, e.dropFirst()) where b.beat - a.beat < 1.5 && a.move.liftedFoot != 0 {
+                #expect(a.move.liftedFoot != b.move.liftedFoot, "\(song): \(a.move), \(b.move)")
+            }
+        }
+    }
+
     @Test(arguments: Difficulty.allCases) func playingAgainIsNotTheSameDance(d: Difficulty) {
         for song in 1...10 as ClosedRange<UInt64> {
             #expect(moves(d, song: song, play: 1) != moves(d, song: song, play: 2))
@@ -163,6 +172,14 @@ import Testing
     @Test func steppingOutOnTheTileCounts() {
         #expect(run(0.1) { _, p in p[.leftAnkle]!.x -= 0.09 }.last == [.stompLeft])
         #expect(run(0.1) { _, p in p[.rightAnkle]!.x += 0.09 }.last == [.stompRight])
+    }
+
+    @Test func aSideKickIsMoreThanAStomp() {
+        #expect(run(0.1) { _, p in p[.leftAnkle] = [-0.2, 0.1] }.last!.contains(.kickLeft))
+        #expect(run(0.1) { _, p in p[.rightAnkle] = [0.2, 0.1] }.last!.contains(.kickRight))
+        #expect(!run(0.1) { _, p in p[.leftAnkle]!.y += 0.05 }.last!.contains(.kickLeft))
+        // terpeszben mindkét láb a földön van
+        #expect(run(0.1) { _, p in p[.leftAnkle] = [-0.17, 0.05]; p[.rightAnkle] = [0.17, 0.05] }.last!.isDisjoint(with: [.kickLeft, .kickRight]))
     }
 
     @Test func aRaisedKneeIsNotASquat() {

@@ -112,10 +112,16 @@ public struct Judge: Sendable {
                 results.append(record(event, grade(for: delay, scale: scale)))
             } else {
                 guard time > due + limit else { break }
-                // a másik lábbal tappantás is ér valamit
-                let other = spans[event.move.mirrored]?.firstIndex(where: { !$0.used && abs($0.start - due) <= limit })
-                if event.move.isStomp, let i = other {
-                    spans[event.move.mirrored]![i].used = true
+                // a másik lábbal tappantás és a rúgás helyetti tappantás is ér valamit
+                let nearly: Move? = switch event.move {
+                case .stompLeft, .stompRight: event.move.mirrored
+                case .kickLeft: .stompLeft
+                case .kickRight: .stompRight
+                default: nil
+                }
+                let other = nearly.flatMap { spans[$0]?.firstIndex(where: { !$0.used && abs($0.start - due) <= limit }) }
+                if let nearly, let i = other {
+                    spans[nearly]![i].used = true
                     results.append(record(event, .ok))
                     next += 1
                     continue

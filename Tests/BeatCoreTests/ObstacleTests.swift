@@ -22,7 +22,7 @@ import Testing
     @Test func mirroredMovesNeedTheOppositePose() {
         for (left, right) in [(Move.leftHandUp, Move.rightHandUp), (.leanLeft, .leanRight), (.stepLeft, .stepRight),
                               (.punchLeft, .punchRight), (.clap, .clapUp), (.stompLeft, .stompRight),
-                              (.fistsLeft, .fistsRight), (.kneeLeft, .kneeRight), (.widePunchLeft, .widePunchRight)] {
+                              (.fistsLeft, .fistsRight), (.kneeLeft, .kneeRight), (.widePunchLeft, .widePunchRight), (.kickLeft, .kickRight)] {
             #expect(Obstacle(for: left).clearance(of: NeonFigure(right)) < 0)
             #expect(Obstacle(for: right).clearance(of: NeonFigure(left)) < 0)
         }

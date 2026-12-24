@@ -13,8 +13,8 @@ struct Uniforms {
     float4 skyTop, skyLow, glow, sunTop, sunBottom, grid, silhouette;
     float4 style;   // égitest, horizont, útminta, égi extra
     float4 sound;   // energia, mély, csillogás, ütősség
-    float4 extra;   // világ saját száma 0…1, nap eltolása, elsötétülés világváltáskor, a zene ereje 0…1
-    float4 season;  // tél 0/1, helyszín sorszáma (0: véletlen retro világ)
+    float4 extra;   // világ saját száma 0…1, nap eltolása, átvezető fényalagút 0…1, a zene ereje 0…1
+    float4 season;  // tél 0/1, helyszín sorszáma (0: véletlen retro világ), zenerész: -1 nyugodt, 0 ritmus, 1 csúcspont
 };
 
 // MARK: - háttér
@@ -570,6 +570,44 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
     return col;
 }
 
+static float tunnelRadius(float2 a, float2 p, float mood) {
+    float circle = length(p);
+    float octagon = max(max(a.x, a.y), (a.x + a.y) * 0.7071);
+    return mood < -0.5 ? circle : mix(octagon, circle, 0.35);
+}
+
+/// Átvezető: a távolpontból kinyíló fényalagút. Végig egyenletesen suhan, semmi sem villan benne.
+static float3 tunnel(float2 q, constant Uniforms& u) {
+    float mood = u.season.z, t = u.misc.x;
+    float2 p = q - float2(u.lane.w * 0.05, 0.05);
+    // nyugodt résznél kör, egyébként lekerekített nyolcszög
+    float2 a = abs(p);
+    float r = tunnelRadius(a, p, mood);
+    float depth = 1.5 / max(r, 0.03);
+    float speed = mood > 0.5 ? 2.2 : mood < -0.5 ? 0.8 : 1.5;
+    float s = depth + t * speed;
+    // fénykarikák
+    float ring = abs(fract(s) - 0.5) * 2.0;
+    float width = clamp(fwidth(depth) * 2.0, 0.0, 1.0);
+    float glow = (exp(-(1.0 - ring) * 14.0) + 0.45 * exp(-(1.0 - ring) * 3.5)) * (1.0 - width) + 0.16;
+    float which = floor(s + 0.5);
+    float3 tint = mix(u.glow.rgb, u.sunBottom.rgb, 0.5 + 0.5 * sin(which * 2.1));
+    tint = mix(tint, which - 3.0 * floor(which / 3.0) < 0.5 ? u.color0.rgb : u.color1.rgb, 0.45);
+    float3 col = tint * glow;
+    // hosszanti fénycsíkok, csúcspontnál sűrűbben
+    float lanes = mood > 0.5 ? 40.0 : mood < -0.5 ? 14.0 : 26.0;
+    float angle = atan2(p.y, p.x) / 6.2831853 + 0.5;
+    float cell = floor(angle * lanes);
+    float across = abs(fract(angle * lanes) - 0.5);
+    float h = hash1(cell + 3.0);
+    float along = fract(depth * 0.13 + t * speed * (0.25 + 0.2 * h) + h * 7.0);
+    float streak = exp(-across * 11.0) * smoothstep(0.55, 1.0, along) * (1.0 - smoothstep(0.97, 1.0, along));
+    col += mix(u.sunTop.rgb, float3(1.0), 0.3) * streak * (mood > 0.5 ? 0.9 : 0.55);
+    // a távolpont fénye, onnan jön az új világ
+    col = col * smoothstep(0.02, 0.35, r) + mix(u.glow.rgb, float3(1.0), 0.35) * exp(-r * 9.0) * 0.75;
+    return col * (mood < -0.5 ? 0.72 : 1.05);
+}
+
 fragment float4 backFragment(BackOut in [[stage_in]], constant Uniforms& u [[buffer(0)]]) {
     float2 frag = in.position.xy;
     float2 ndc = float2(frag.x / u.res.x * 2 - 1, 1 - frag.y / u.res.y * 2);
@@ -577,7 +615,12 @@ fragment float4 backFragment(BackOut in [[stage_in]], constant Uniforms& u [[buf
     float3 col = q.y > 0 ? sky(q, frag, u) : ground(ndc, u);
     if (u.season.x > 0.5) col = snowfall(col, q, u);
     if (abs(q.y) < 0.004) col += u.glow.rgb * 0.55 * (1 - abs(q.y) / 0.004);
-    col *= 1 - 0.92 * smoothstep(0.0, 1.0, u.extra.z);
+    float veil = smoothstep(0.0, 1.0, u.extra.z);
+    if (veil > 0.0) {
+        // az út az átvezető alatt is látszik, hogy a mozdulatokat végig követni lehessen
+        float keep = q.y > 0 ? 0.0 : 0.30;
+        col = mix(col, col * keep + tunnel(q, u) * (q.y > 0 ? 1.0 : 0.55), veil);
+    }
     return float4(col, 1);
 }
 

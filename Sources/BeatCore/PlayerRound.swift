@@ -13,6 +13,10 @@ public struct PlayerRound: Sendable {
     private var lastPose: BodyPose?
     /// Ennek a játéknak a száma: ugyanarra a zenére minden alkalommal más koreográfia jön.
     private var play: UInt64 = 0
+    /// A zene éppen szóló része, ehhez igazodnak a következő mozdulatok.
+    public private(set) var section = MusicSection.groove
+    /// Eddig az ütésig tart a bemelegítés; `nil`, ha nincs.
+    public private(set) var warmUpEnd: Double?
 
     public init(difficulty: Difficulty) {
         self.difficulty = difficulty
@@ -51,14 +55,17 @@ public struct PlayerRound: Sendable {
     }
 
     /// Új pálya, tiszta pontszám, a kiválasztott első fokozattól. `start`: itt kezdődik a tánc,
-    /// `seed`: a zene száma, `play`: ennek a játéknak a száma.
+    /// `seed`: a zene száma, `play`: ennek a játéknak a száma, `warmUp`: könnyű bemelegítéssel indul.
     public mutating func newChart(grid: BeatGrid, duration: Double, seed: UInt64, play: UInt64 = 0, jumping: Bool,
-                                  start: Double = 0) {
+                                  start: Double = 0, warmUp: Bool = false) {
         self.play = play
+        section = .groove
+        let from = start > 0 ? start + Chart.leadIn : nil
+        warmUpEnd = warmUp ? Chart.firstBeat(grid: grid, from: from) + Chart.warmUpBeats : nil
         difficulty = firstDifficulty
         let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty,
                                    allowed: allowedMoves(jumping: jumping), seed: seed, play: play,
-                                   from: start > 0 ? start + Chart.leadIn : nil)
+                                   warmUpEnd: warmUpEnd, from: from)
         judge = Judge(events: chart.events, difficulty: difficulty)
         track = EventTrack(chart: chart, grid: grid, revision: track.revision)
         detector = calibration.map { MoveDetector(calibration: $0) }
@@ -69,7 +76,8 @@ public struct PlayerRound: Sendable {
         let old = track.items.map { ChartEvent(beat: $0.beat, move: $0.move) }
         let kept = max(judge.resolvedCount, old.firstIndex { grid.time(atBeat: $0.beat) >= from } ?? old.count)
         let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty, allowed: allowedMoves(jumping: jumping),
-                                   seed: seed, play: play &+ UInt64(kept) &+ UInt64(difficulty.level) << 32, keeping: Array(old[..<kept]), from: from)
+                                   seed: seed, play: play &+ UInt64(kept) &+ UInt64(difficulty.level) << 32,
+                                   section: section, warmUpEnd: warmUpEnd, keeping: Array(old[..<kept]), from: from)
         judge.replaceEvents(with: chart.events)
         track.replace(after: kept, with: chart, grid: grid)
     }
@@ -92,10 +100,21 @@ public struct PlayerRound: Sendable {
     /// A következő fokozat pályája a már látható akadályok után.
     public mutating func levelUp(to next: Difficulty, now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {
         difficulty = next
-        // ami már látszik, az marad
-        let from = grid.beat(at: now) + Road.previewBeats
-        judge.change(to: next, fromBeat: from)
-        continueChart(grid: grid, from: grid.time(atBeat: from), duration: duration, seed: seed, jumping: jumping)
+        judge.change(to: next, fromBeat: grid.beat(at: now) + Road.previewBeats)
+        renew(now: now, grid: grid, duration: duration, seed: seed, jumping: jumping)
+    }
+
+    /// A zene új részhez ért: a már látható akadályok után ahhoz illő mozdulatok jönnek.
+    public mutating func follow(_ section: MusicSection, now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {
+        guard section != self.section else { return }
+        self.section = section
+        renew(now: now, grid: grid, duration: duration, seed: seed, jumping: jumping)
+    }
+
+    /// Ami már látszik, az marad, utána új mozdulatok jönnek.
+    private mutating func renew(now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {
+        continueChart(grid: grid, from: grid.time(atBeat: grid.beat(at: now) + Road.previewBeats),
+                      duration: duration, seed: seed, jumping: jumping)
     }
 
     public mutating func retime(_ grid: BeatGrid) { track.retime(grid) }

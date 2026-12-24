@@ -24,6 +24,8 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         case .stompRight: lift([.rightAnkle], 0, 0.06)
         case .kneeLeft: lift([.leftAnkle], 0, 0.1); p[.rightWrist] = [0.15, 0.72]
         case .kneeRight: lift([.rightAnkle], 0, 0.1); p[.leftWrist] = [-0.15, 0.72]
+        case .kickLeft: p[.leftAnkle] = [-0.2, 0.1]
+        case .kickRight: p[.rightAnkle] = [0.2, 0.1]
         case .armsOut:
             p[.leftElbow] = [-0.2, 0.5]; p[.leftWrist] = [-0.3, 0.5]; p[.rightElbow] = [0.2, 0.5]; p[.rightWrist] = [0.3, 0.5]
         case .fistsLeft: p[.leftWrist] = [-0.3, 0.5]; p[.rightWrist] = [-0.12, 0.5]

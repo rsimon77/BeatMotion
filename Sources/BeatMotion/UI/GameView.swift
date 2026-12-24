@@ -262,7 +262,7 @@ struct GameLayout: View {
             Countdown(number: number)
         }
         if let news = data.announcement, !data.isPaused {
-            LevelBanner(news: news, showsName: data.players.count > 1).id(news.until)
+            NewsBanner(news: news.news, showsName: data.players.count > 1).id(news.until)
                 // teljes szélességű pályánál ne érjen a sarokban lévő kis lejátszó alá
                 .padding(.horizontal, video == .corner && !data.showsCamera ? GameFrames.cornerSide : 0)
                 .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 40)   // a következő mozdulat kártyája látszik
@@ -298,18 +298,31 @@ extension GameSession.Phase {
     var isCountdown: Bool { if case .countdown = self { true } else { false } }
 }
 
-/// Új fokozat: nagy felirat, a világváltással együtt.
-private struct LevelBanner: View {
-    let news: GameSession.Announcement
+/// Nagy felirat: új fokozat, bemelegítés vagy a zene új része, az átvezetővel együtt.
+private struct NewsBanner: View {
+    let news: GameSession.Announcement.News
     let showsName: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isBig = false
 
+    private var text: (small: String, color: Color, big: String) {
+        switch news {
+        case .level(let player, let next):
+            (showsName ? "\(player.rawValue), teljesítve!" : "Teljesítve!", player.color,
+             next.map { "Jön a \($0.level). fokozat!" } ?? "Mind a három fokozat kész!")
+        case .warmUp: ("Utánozd a mozdulatokat!", Theme.rebeka, "Bemelegítés")
+        case .dance: ("Bemelegítés kész!", Theme.rebeka, "Indul a tánc!")
+        case .music(.intense): ("Felpörög a zene!", Theme.regina, "Ugorj nagyokat!")
+        case .music(.calm): ("Nyugodt rész jön", Theme.rebeka, "Táncolj lazán!")
+        case .music(.groove): ("Jön a ritmus!", Theme.rebeka, "Mozogj a zenére!")
+        }
+    }
+
     var body: some View {
         VStack(spacing: 6) {
-            Text(showsName ? "\(news.player.rawValue), teljesítve!" : "Teljesítve!")
-                .font(Theme.display(40)).foregroundStyle(news.player.color).neon(news.player.color)
-            Text(news.next.map { "Jön a \($0.level). fokozat!" } ?? "Mind a három fokozat kész!")
+            Text(text.small)
+                .font(Theme.display(40)).foregroundStyle(text.color).neon(text.color)
+            Text(text.big)
                 .font(Theme.display(76)).foregroundStyle(Theme.gold).neon(Theme.sun, radius: 26)
         }
         .lineLimit(1).minimumScaleFactor(0.4)

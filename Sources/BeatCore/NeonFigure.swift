@@ -122,6 +122,12 @@ public struct NeonFigure: Sendable {
                 set(elbow, side * -0.55, 2.22); set(wrist, side * -0.55, 2.82)
                 key.formUnion([elbow, wrist])
             }
+        case .kickLeft, .kickRight:
+            // egyenes láb oldalra
+            let side: Float = move == .kickLeft ? -1 : 1
+            let knee = side < 0 ? Joint.leftKnee : .rightKnee, ankle = side < 0 ? Joint.leftAnkle : .rightAnkle
+            set(knee, side * 0.66, 0.92); set(ankle, side * 1.08, 0.70)
+            key = [knee, ankle]
         case .armsOut:
             set(.leftElbow, -0.74, 1.76); set(.leftWrist, -1.16, 1.76)
             set(.rightElbow, 0.74, 1.76); set(.rightWrist, 1.16, 1.76)

@@ -58,6 +58,7 @@ public struct MoveDetector: Sendable {
         if !isStuck { moves.formUnion(legs) }
         let steps = stomps(pose, torso: t)
         if !legs.contains(.jump) { moves.formUnion(steps) }
+        moves.formUnion(kicks(pose, torso: t))
         if moves.isEmpty || isStuck { adapt(to: pose) }
         moves.formUnion(combined(moves))
         // A lépés után a testméretek is változhatnak, ezért az alaphelyzet közben is követ.
@@ -84,7 +85,7 @@ public struct MoveDetector: Sendable {
             if sees(.root) { moves.insert(.jumpUp) }
         }
         if base.ankleHeight != nil, sees(.root, .leftAnkle, .rightAnkle) {
-            moves.formUnion([.wideStance, .squat])
+            moves.formUnion([.wideStance, .squat, .kickLeft, .kickRight])
             if sees(.neck, .leftWrist) { moves.insert(.widePunchLeft) }
             if sees(.neck, .rightWrist) { moves.insert(.widePunchRight) }
             if sees(.neck, .leftWrist, .rightWrist) { moves.formUnion([.star, .squatUp, .kneeLeft, .kneeRight]) }
@@ -127,6 +128,14 @@ public struct MoveDetector: Sendable {
         let out = (left: root.x - feet.left.x, right: feet.right.x - root.x)
         if out.left > 0.55 * t, out.right < 0.35 * t { return [.stompLeft] }
         if out.right > 0.55 * t, out.left < 0.35 * t { return [.stompRight] }
+        return []
+    }
+
+    /// Rúgás oldalra: az egyik láb messze kint és a másiknál feljebb van.
+    private func kicks(_ pose: BodyPose, torso t: Double) -> Set<Move> {
+        guard base.ankleHeight != nil, let root = pose[.root], let left = pose[.leftAnkle], let right = pose[.rightAnkle] else { return [] }
+        if root.x - left.x > 0.55 * t, left.y - right.y > 0.12 * t { return [.kickLeft] }
+        if right.x - root.x > 0.55 * t, right.y - left.y > 0.12 * t { return [.kickRight] }
         return []
     }
 

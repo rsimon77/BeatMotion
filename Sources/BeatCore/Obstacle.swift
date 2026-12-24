@@ -52,7 +52,7 @@ public struct Obstacle: Sendable {
             (low, high) = ([-w, 0], [-0.55, h])
             tiles = [1.02]
         case .leftHandUp, .rightHandUp, .bothHandsUp, .leanLeft, .leanRight, .clap, .clapUp, .punchLeft, .punchRight,
-             .armsOut, .fistsLeft, .fistsRight, .star, .widePunchLeft, .widePunchRight, .kneeLeft, .kneeRight, .squatUp, .jumpUp:
+             .armsOut, .fistsLeft, .fistsRight, .star, .widePunchLeft, .widePunchRight, .kneeLeft, .kneeRight, .kickLeft, .kickRight, .squatUp, .jumpUp:
             (low, high) = ([-w, 0], [w, h])
             hole = Self.hole(for: NeonFigure(move), leaning: move == .leanLeft || move == .leanRight)
         }
