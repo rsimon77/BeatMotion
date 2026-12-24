@@ -7,6 +7,8 @@ extension NeonComposer {
     struct Stop {
         /// A hely saját sorszáma; görgetés közben nem változik.
         var index: Int
+        /// A zene első üteme előtt a sorszám negatív lenne; a díszletek mintái 840 helyenként ismétlődnek.
+        static func index(_ raw: Int) -> Int { (raw % 840 + 840) % 840 }
         var z: Float
         /// Az út széle.
         var edge: Float

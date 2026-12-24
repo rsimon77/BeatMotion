@@ -8,5 +8,6 @@ let package = Package(
         .target(name: "BeatCore"),
         .executableTarget(name: "BeatMotion", dependencies: ["BeatCore"]),
         .testTarget(name: "BeatCoreTests", dependencies: ["BeatCore"]),
+        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore"]),
     ]
 )

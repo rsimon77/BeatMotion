@@ -177,7 +177,7 @@ struct NeonComposer {
             let color = (Int(first) + i) % 2 == 0 ? palette.glow : palette.sunBottom
 
             if world.isWinter {
-                winterStop(Stop(index: Int(first) + i, z: z, edge: edge, fade: fade, beat: beat, time: Float(scene.songTime)),
+                winterStop(Stop(index: Stop.index(Int(first) + i), z: z, edge: edge, fade: fade, beat: beat, time: Float(scene.songTime)),
                            roadside: world.roadside)
                 continue
             }
