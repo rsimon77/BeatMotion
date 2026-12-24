@@ -29,10 +29,13 @@ public struct Chart: Codable, Equatable, Sendable {
     /// - Parameters:
     ///   - section: a zene éppen szóló része; csúcspontnál sűrűbb és ugrálósabb, csendes résznél lazább.
     ///   - warmUpEnd: eddig az ütésig egyenletes, könnyű bemelegítés.
+    ///   - accents: a dobok élőben hallott mintája: a sűrítő mozdulatok a hangsúlyos helyekre kerülnek,
+    ///     mély ütésre inkább láb-, magasra inkább karmozdulat.
     public static func generate(grid: BeatGrid, duration: Double, difficulty: Difficulty,
                                 allowed: Set<Move>, seed: UInt64, play: UInt64 = 0,
                                 section: MusicSection = .groove, warmUpEnd: Double? = nil,
-                                keeping kept: [ChartEvent] = [], from: Double? = nil) -> Chart {
+                                keeping kept: [ChartEvent] = [], from: Double? = nil,
+                                accents: Accents? = nil) -> Chart {
         var chart = Chart(difficulty: difficulty, seed: seed, events: kept)
         let moves = Move.allCases.filter(allowed.contains)
         guard !moves.isEmpty else { return chart }
@@ -61,12 +64,16 @@ public struct Chart: Codable, Equatable, Sendable {
             let isWarmUp = warmUpEnd.map { start < $0 } ?? false
             // a bemelegítés és a legkönnyebb fokozat ritmusa egyenletes
             let positions = Self.positions(count: isWarmUp || difficulty == .kids ? 0 : Int(exact.rounded()), beat: seconds / phraseBeats,
-                                           longestWait: isWarmUp ? Difficulty.kids.longestWait : difficulty.longestWait)
+                                           longestWait: isWarmUp ? Difficulty.kids.longestWait : difficulty.longestWait,
+                                           start: start, accents: accents)
             let count = positions.count
             carry = max(-2, min(2, exact - Double(count)))
             pattern = phraseIndex % 4 == 1 && !isWarmUp && !wasWarmUp ? pattern.map(\.mirrored) : []
             wasWarmUp = isWarmUp
+            let isFresh = pattern.isEmpty
             while pattern.count < count { pattern += isWarmUp ? warmUp.nextFigure(using: &rng) : routine.nextFigure(using: &rng) }
+            // a tükrözött ismétlés marad, ahogy megtanulták
+            if isFresh, let accents { match(&pattern, to: accents, at: positions.map { start + $0 }, after: chart.events.last?.move) }
 
             for (i, position) in positions.enumerated() {
                 guard start + position <= last else { break }
@@ -91,11 +98,44 @@ public struct Chart: Codable, Equatable, Sendable {
     static func firstBeat(grid: BeatGrid, from: Double?) -> Double { (grid.beat(at: from ?? leadIn) / 4).rounded(.up) * 4 }
 
     /// Egyenletes alap, hogy ne legyen várakozás, és annyi további ütés, amennyi a sűrűséghez kell.
-    private static func positions(count: Int, beat: Double, longestWait: Double) -> [Double] {
+    private static func positions(count: Int, beat: Double, longestWait: Double, start: Double,
+                                  accents: Accents?) -> [Double] {
         let steady = stride(from: 0, to: phraseBeats, by: 2 * beat <= longestWait ? 2 : 1).map { $0 }
         // fél ütésre csak lassú zenénél jut idő
-        let extra = strongFirst.filter { !steady.contains($0) && ($0 == $0.rounded() || beat > 0.7) }
+        var extra = strongFirst.filter { !steady.contains($0) && ($0 == $0.rounded() || beat > 0.7) }
+        if let accents {
+            // a hangsúlyosabb előre, egyforma erősnél a szokásos sorrend
+            extra = extra.enumerated().map { (strength: accents.strength(atBeat: start + $0.element), order: $0.offset, position: $0.element) }
+                .sorted { ($0.strength, -$0.order) > ($1.strength, -$1.order) }.map(\.position)
+        }
         return (steady + extra.prefix(max(0, count - steady.count))).sorted()
+    }
+
+    /// Szomszédos mozdulatok cseréje, ahol így jobban illenek a hanghoz. A fajták aránya nem változik:
+    /// csak olyan csere jön, amely után a `fitting`-nek nem akad több cserélnivalója.
+    private static func match(_ pattern: inout [Move], to accents: Accents, at beats: [Double], after previous: Move?) {
+        func legness(_ m: Move) -> Double { (m.usesLegs ? 1 : 0) - (m.usesArms ? 1 : 0) }
+        var i = 0
+        while i + 1 < beats.count {
+            let wants = accents.legPreference(atBeat: beats[i]) - accents.legPreference(atBeat: beats[i + 1])
+            func clashes(_ a: Move, _ b: Move) -> Int {
+                let around = [i > 0 ? pattern[i - 1] : previous, a, b, i + 2 < pattern.count ? pattern[i + 2] : nil].compactMap { $0 }
+                return zip(around, around.dropFirst()).filter { clash($0, $1) }.count
+            }
+            if wants * (legness(pattern[i + 1]) - legness(pattern[i])) > 0.5, !(pattern[i].isStep && pattern[i + 1].isStep),
+               clashes(pattern[i + 1], pattern[i]) <= clashes(pattern[i], pattern[i + 1]) {
+                pattern.swapAt(i, i + 1)
+                i += 2
+            } else {
+                i += 1
+            }
+        }
+    }
+
+    /// Ez a kettő nem jöhet gyorsan egymás után.
+    private static func clash(_ a: Move, _ b: Move, gap: Double = 0) -> Bool {
+        // ugyanaz a láb nem ér vissza ilyen gyorsan
+        a == b || (b.liftedFoot != 0 && b.liftedFoot == a.liftedFoot && gap < 1.5) || (b.isDemanding && a.isDemanding && gap < 2)
     }
 
     private static func fitting(_ move: Move, at beat: Double, after events: [ChartEvent], moves: [Move],
@@ -104,9 +144,7 @@ public struct Chart: Codable, Equatable, Sendable {
         // Egy lépésnyire a kezdőhelytől csak visszafelé lehet lépni, így senki sem táncol ki a képből.
         let place = events.reduce(0) { $0 + ($1.move == .stepLeft ? -1 : $1.move == .stepRight ? 1 : 0) }
         func fits(_ m: Move) -> Bool {
-            // ugyanaz a láb nem ér vissza ilyen gyorsan
-            m != previous.move && !(m.liftedFoot != 0 && m.liftedFoot == previous.move.liftedFoot && beat - previous.beat < 1.5)
-                && !(m.isDemanding && previous.move.isDemanding && beat - previous.beat < 2)
+            !clash(previous.move, m, gap: beat - previous.beat)
                 && !(m == .stepLeft && place < 0) && !(m == .stepRight && place > 0)
         }
         if fits(move) { return move }

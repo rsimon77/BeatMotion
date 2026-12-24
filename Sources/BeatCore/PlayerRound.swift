@@ -15,6 +15,8 @@ public struct PlayerRound: Sendable {
     private var play: UInt64 = 0
     /// A zene éppen szóló része, ehhez igazodnak a következő mozdulatok.
     public private(set) var section = MusicSection.groove
+    /// A dobok hallott mintája, ehhez igazodnak a következő mozdulatok; `nil`, amíg nem ismert.
+    public private(set) var accents: Accents?
     /// Eddig az ütésig tart a bemelegítés; `nil`, ha nincs.
     public private(set) var warmUpEnd: Double?
 
@@ -60,6 +62,7 @@ public struct PlayerRound: Sendable {
                                   start: Double = 0, warmUp: Bool = false) {
         self.play = play
         section = .groove
+        accents = nil
         let from = start > 0 ? start + Chart.leadIn : nil
         warmUpEnd = warmUp ? Chart.firstBeat(grid: grid, from: from) + Chart.warmUpBeats : nil
         difficulty = firstDifficulty
@@ -77,7 +80,7 @@ public struct PlayerRound: Sendable {
         let kept = max(judge.resolvedCount, old.firstIndex { grid.time(atBeat: $0.beat) >= from } ?? old.count)
         let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty, allowed: allowedMoves(jumping: jumping),
                                    seed: seed, play: play &+ UInt64(kept) &+ UInt64(difficulty.level) << 32,
-                                   section: section, warmUpEnd: warmUpEnd, keeping: Array(old[..<kept]), from: from)
+                                   section: section, warmUpEnd: warmUpEnd, keeping: Array(old[..<kept]), from: from, accents: accents)
         judge.replaceEvents(with: chart.events)
         track.replace(after: kept, with: chart, grid: grid)
     }
@@ -108,6 +111,13 @@ public struct PlayerRound: Sendable {
     public mutating func follow(_ section: MusicSection, now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {
         guard section != self.section else { return }
         self.section = section
+        renew(now: now, grid: grid, duration: duration, seed: seed, jumping: jumping)
+    }
+
+    /// Megváltozott a dobok mintája: a még nem látható mozdulatok ahhoz igazodnak.
+    public mutating func follow(accents: Accents, now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {
+        guard accents != self.accents else { return }
+        self.accents = accents
         renew(now: now, grid: grid, duration: duration, seed: seed, jumping: jumping)
     }
 

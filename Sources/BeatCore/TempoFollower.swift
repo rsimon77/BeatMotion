@@ -13,6 +13,8 @@ public struct TempoFollower: Sendable {
     /// Minden eddig megtanult ütés a valódi helyén; ezt érdemes a zenével elmenteni.
     public private(set) var known: BeatGrid
     private var pending: BeatGrid?
+    /// A legutóbbi váltás helye: az előtte szóló rácshoz már nem hasonlítunk.
+    private var switched = -Double.infinity
     /// Ennyi idővel előbb nem írjuk át a pályát, mert a játékos már készül rá.
     static let notice = 2.5
     /// Legalább ennyi ideje tisztán hallható ritmus kell, különben beszéd vagy zaj is „tempót” adna.
@@ -29,7 +31,12 @@ public struct TempoFollower: Sendable {
             pending = nil
             return .same
         }
-        let ratio = heard.localBPM(at: now - 3) / current.localBPM(at: now - 3)
+        // Közvetlenül a váltás körül még a régi rácsot látnánk, és ugyanazt a váltást jelentenénk újra.
+        // (Jóval korábbi idő visszatekerés: ott a váltás nem számít.)
+        guard now < switched - 10 || now >= switched + 2 else { pending = nil; return .same }
+        let recent = max(now - 5, now >= switched ? switched : -.infinity)...now
+        let tempoAt = max(now - 3, now >= switched ? switched + 1 : -.infinity)
+        let ratio = heard.localBPM(at: now - 3) / current.localBPM(at: tempoAt)
         let knowsFuture = current.anchors[current.anchors.count - 1] > now + Self.notice
         // Ismert klip dob nélküli részén az elemző másfélszeres ütemközt is hallhat; ilyenkor a teljes felvétel ritmusa a jó.
         if knowsFuture, (0.64...0.69).contains(ratio) {
@@ -45,7 +52,7 @@ public struct TempoFollower: Sendable {
         default: heard
         }
 
-        let error = Self.mismatch(heard, current, in: (now - 5)...now)
+        let error = Self.mismatch(heard, current, in: recent)
         let period = 60 / heard.localBPM(at: now - 2)
         if error < 0.12 * period {
             pending = nil
@@ -62,6 +69,7 @@ public struct TempoFollower: Sendable {
         }
         pending = nil
         learn(heard, from: from, now: now)
+        switched = now + Self.notice
         return .changed(current.spliced(with: heard, from: now + Self.notice), from: now + Self.notice)
     }
 

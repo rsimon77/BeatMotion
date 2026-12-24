@@ -67,6 +67,8 @@ final class GameSession {
     /// A bemelegítés vége ütésben; `nil`, ha már túl vagyunk rajta.
     @ObservationIgnored private var warmUpEnd: Double?
     @ObservationIgnored private var road = Road()
+    /// A zene dobmintáját tanulja; a két játékos ugyanazt kapja.
+    @ObservationIgnored private var accentFollower = AccentFollower()
     /// Itt kezdődik a tánc a zenében.
     @ObservationIgnored private let danceStart: Double
     @ObservationIgnored private var tracker: PlayerTracker
@@ -271,6 +273,7 @@ final class GameSession {
         // az egész játékra szól, hogy a ritmus menet közbeni pontosítása se rántson az úton
         road = Road(grid: grid, start: danceStart)
         levelBeats = []
+        accentFollower = AccentFollower()
         announcement = nil
         // minden játék új koreográfia és új útvonal, de a két játékos ugyanazt táncolja
         play = UInt64.random(in: 0...UInt64(UInt32.max))
@@ -400,6 +403,7 @@ final class GameSession {
             warmUpEnd = nil
             announcement = Announcement(news: .dance, until: host + 3)
         }
+        followDrums(at: time, host: host)
         guard let section = listener?.section, let current = rounds.first?.section, section != current else { return }
         for i in rounds.indices {
             rounds[i].follow(section, now: time, grid: grid, duration: player.duration, seed: song.seed, jumping: settings.jumpingAllowed)
@@ -411,6 +415,18 @@ final class GameSession {
         guard warmUpEnd == nil, WorldTour.hasRoom(atBeat: next, levels: levelBeats) else { return }
         levelBeats.append(next)
         if announcement == nil { announcement = Announcement(news: .music(section), until: host + 3) }
+    }
+
+    /// Ha a dobok mintája érezhetően más lett, a még nem látható mozdulatok ahhoz igazodnak, hír nélkül.
+    private func followDrums(at time: Double, host: Double) {
+        accentFollower.add(listener?.takeHits() ?? [], grid: grid)
+        guard let accents = accentFollower.change(from: rounds.first?.accents, at: host) else { return }
+        for i in rounds.indices {
+            rounds[i].follow(accents: accents, now: time, grid: grid, duration: player.duration, seed: song.seed,
+                             jumping: settings.jumpingAllowed)
+            players[i].judge = rounds[i].judge
+            players[i].nextMove = rounds[i].track.nextMove
+        }
     }
 
     private func finish() {
