@@ -1,4 +1,5 @@
 import BeatCore
+import MotionKit
 import SwiftUI
 
 /// Egy kirajzolandó sziluett, sima értékekből.

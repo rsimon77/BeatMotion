@@ -1,4 +1,5 @@
 import AppKit
+import MotionKit
 import SwiftUI
 
 @main
@@ -61,14 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         DispatchQueue.main.async {
-            guard let window = NSApp.windows.first else { return }
-            window.collectionBehavior.insert(.fullScreenPrimary)
-            // ha TV vagy külső kijelző is van, ott nyílik meg a játék
-            let external = NSScreen.screens.first { screen in
-                let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-                return id.map { CGDisplayIsBuiltin($0) == 0 } ?? false
-            }
-            if let screen = external ?? window.screen { window.setFrame(screen.visibleFrame, display: true) }
+            GameWindow.open()
         }
     }
 

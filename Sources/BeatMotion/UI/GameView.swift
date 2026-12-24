@@ -1,4 +1,5 @@
 import BeatCore
+import MotionKit
 import SwiftUI
 
 /// A játékképernyő pillanatképe sima értékekként.

@@ -54,6 +54,18 @@ A kamerakép (a felismert drótvázzal) és a zene videója játék közben a fe
 a **K** és **V** billentyűvel vagy a beállításokban kapcsolható ki-be; a játék megjegyzi a választást.
 A kikapcsolt kamerakép mellett is figyeli a mozdulatokat, és a beálláskor mindig látszik.
 
+## Buborékbúvár (készül)
+
+Második játék ugyanezzel a kamerás felismeréssel: víz alatti kupola lékeit kell kézzel-lábbal betömni. Most a
+próbaképernyője van kész, amely megméri, elég jól lát-e titeket a kamera. A mért számok (kép soha) a
+`~/Library/Application Support/Buborekbuvar/proba.json` fájlba kerülnek.
+
+```bash
+./scripts/build-app.sh BubbleDiver && open build/Buborekbuvar.app
+```
+
+A terve: `docs/superpowers/specs/2026-12-24-buborekbuvar-design.md`.
+
 ## Engedélyek
 
 - **Kamera:** a mozdulatok felismeréséhez és a játékosok neon körvonalához a jobb alsó sarokban. A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.

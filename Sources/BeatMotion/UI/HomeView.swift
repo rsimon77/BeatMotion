@@ -1,5 +1,6 @@
 import AppKit
 import BeatCore
+import MotionKit
 import SwiftUI
 import UniformTypeIdentifiers
 

@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import MotionKit
 import SwiftUI
 
 struct SettingsView: View {

@@ -6,27 +6,29 @@ import Vision
 
 /// Kamerakép → testhelyzetek. A képek csak memóriában léteznek, feldolgozás után eldobjuk őket.
 @MainActor @Observable
-final class CameraController {
-    enum Status: Equatable { case off, running, denied, missing }
+package final class CameraController {
+    package enum Status: Equatable { case off, running, denied, missing }
 
-    private(set) var status = Status.off
+    package private(set) var status = Status.off
     /// A legutóbbi képen látott összes alak.
-    private(set) var poses: [BodyPose] = []
+    package private(set) var poses: [BodyPose] = []
     /// A legutóbbi körvonalak; csak bekapcsolt `silhouettesEnabled` mellett frissül.
-    private(set) var silhouettes: SilhouetteFrame?
+    package private(set) var silhouettes: SilhouetteFrame?
     /// Kérhető sziluett-felismerés, alapból kikapcsolva.
-    var silhouettesEnabled = false {
+    package var silhouettesEnabled = false {
         didSet {
             worker.wantsSilhouettes.withLock { $0 = silhouettesEnabled }
             if !silhouettesEnabled { silhouettes = nil }
         }
     }
-    @ObservationIgnored var onPoses: (([BodyPose], Double) -> Void)?
-    @ObservationIgnored let session = AVCaptureSession()
+    @ObservationIgnored package var onPoses: (([BodyPose], Double) -> Void)?
+    @ObservationIgnored package let session = AVCaptureSession()
     @ObservationIgnored private let worker = PoseWorker()
     @ObservationIgnored private let queue = DispatchQueue(label: "beatmotion.camera", qos: .userInteractive)
 
-    static func devices() -> [AVCaptureDevice] {
+    package init() {}
+
+    package static func devices() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
                                          mediaType: .video, position: .unspecified).devices
     }
@@ -34,7 +36,7 @@ final class CameraController {
     /// Az engedélykérés alatt érkező `stop()` után a kamera nem indulhat el.
     @ObservationIgnored private var generation = 0
 
-    func start(deviceID: String?) async {
+    package func start(deviceID: String?) async {
         let requested = generation
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard requested == generation else { return }
@@ -73,7 +75,7 @@ final class CameraController {
         queue.async { session.value.startRunning() }
     }
 
-    func stop() {
+    package func stop() {
         generation += 1
         status = .off
         poses = []

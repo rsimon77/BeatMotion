@@ -1,4 +1,5 @@
 import BeatCore
+import MotionKit
 import SwiftUI
 
 /// Egy izzó szakasz a GPU-nak; a mezők sorrendje egyezik az árnyaló `Capsule` szerkezetével.

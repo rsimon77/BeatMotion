@@ -1,5 +1,6 @@
 import BeatCore
 import Foundation
+import MotionKit
 import Observation
 import SwiftUI
 import UniformTypeIdentifiers

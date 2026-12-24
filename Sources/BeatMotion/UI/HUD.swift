@@ -1,4 +1,5 @@
 import BeatCore
+import MotionKit
 import SwiftUI
 
 /// Egy játékos kijelzőjének adatai, sima értékekként.

@@ -1,3 +1,4 @@
+import MotionKit
 import SwiftUI
 
 /// Hányan játszanak, és hogy hívják őket. Az első indításkor magától jön, később a főképernyőről nyitható.

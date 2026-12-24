@@ -1,11 +1,18 @@
 #!/bin/bash
-# Kiadási fordítás és aláírt build/BeatMotion.app összeállítása.
+# Kiadási fordítás és aláírt alkalmazás összeállítása a build mappába.
+# Használat: scripts/build-app.sh [BeatMotion|BubbleDiver]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release
+NAME="${1:-BeatMotion}"
+case "$NAME" in
+    BeatMotion) APP=build/BeatMotion.app; PLIST=Resources/Info.plist ;;
+    BubbleDiver) APP=build/Buborekbuvar.app; PLIST=Resources/BubbleDiver-Info.plist ;;
+    *) echo "Ismeretlen alkalmazás: $NAME" >&2; exit 1 ;;
+esac
+
+swift build -c release --product "$NAME"
 BIN="$(swift build -c release --show-bin-path)"
-APP=build/BeatMotion.app
 
 # Az ikon a tárban van; csak akkor készül újra, ha hiányzik vagy a rajzoló változott.
 if [[ ! -f Resources/AppIcon.icns || scripts/make-icon.swift -nt Resources/AppIcon.icns ]]; then
@@ -15,9 +22,10 @@ fi
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN/BeatMotion" "$APP/Contents/MacOS/"
-cp Resources/Info.plist "$APP/Contents/"
-cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp "$BIN/$NAME" "$APP/Contents/MacOS/"
+cp "$PLIST" "$APP/Contents/Info.plist"
+# A Buborékbúvárnak még nincs saját ikonja.
+if [[ "$NAME" == BeatMotion ]]; then cp Resources/AppIcon.icns "$APP/Contents/Resources/"; fi
 xattr -cr "$APP"
 
 # Fejlesztői tanúsítvánnyal aláírva a kamera- és hangengedély az újrafordítások után is megmarad.

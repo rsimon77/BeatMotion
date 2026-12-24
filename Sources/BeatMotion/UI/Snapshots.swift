@@ -1,5 +1,6 @@
 import AppKit
 import BeatCore
+import MotionKit
 import SwiftUI
 
 /// `--ui-snapshots <mappa>`: minden képernyő mintaadatokkal PNG-be. Kamerát és hangfigyelést nem indít.
@@ -14,7 +15,7 @@ enum UISnapshots {
             defer { try? FileManager.default.removeItem(at: scratch) }
             for (suffix, size) in [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 800))] where only == nil || only == suffix {
                 for (name, view) in screens(scratch: scratch) {
-                    try render(view, size: size, to: directory.appending(path: "\(name)-\(suffix).png"))
+                    try SnapshotImage.write(view, size: size, to: directory.appending(path: "\(name)-\(suffix).png"))
                 }
             }
         } catch {
@@ -234,30 +235,5 @@ enum UISnapshots {
         }
         return AnyView(SilhouetteDrawing(figures: scene.figures, tags: scene.tags, aspect: scene.aspect)
             .aspectRatio(4.0 / 3.0, contentMode: .fit))
-    }
-
-    private static func render(_ view: AnyView, size: CGSize, to url: URL) throws {
-        let root = view
-            .frame(width: size.width, height: size.height)
-            .background(Theme.night)
-            .foregroundStyle(Theme.text)
-            .tint(Theme.gold)
-            .environment(\.isSnapshot, true)
-            .environment(\.colorScheme, .dark)
-        let host = NSHostingView(rootView: root)
-        host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
-        guard let image = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
-            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-            bytesPerRow: 0, bitsPerPixel: 0) else { throw CocoaError(.fileWriteUnknown) }
-        image.size = size
-        host.cacheDisplay(in: host.bounds, to: image)
-        guard let png = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
-        try png.write(to: url)
     }
 }

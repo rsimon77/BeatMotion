@@ -1,4 +1,5 @@
 import MetalKit
+import MotionKit
 import SwiftUI
 
 /// A 3D pálya nézete. A `scene` minden képkockánál lefut a fő szálon, a kép megjelenésének gépidejével.

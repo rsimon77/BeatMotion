@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import BeatCore
+import MotionKit
 import QuartzCore
 import SwiftUI
 

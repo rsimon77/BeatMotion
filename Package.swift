@@ -6,8 +6,12 @@ let package = Package(
     platforms: [.macOS(.v15)],
     targets: [
         .target(name: "BeatCore"),
-        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore"]),
+        .target(name: "MotionKit", dependencies: ["BeatCore"]),
+        .target(name: "BubbleCore", dependencies: ["BeatCore"]),
+        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit"]),
+        .executableTarget(name: "BubbleDiver", dependencies: ["BeatCore", "BubbleCore", "MotionKit"]),
         .testTarget(name: "BeatCoreTests", dependencies: ["BeatCore"]),
+        .testTarget(name: "BubbleCoreTests", dependencies: ["BubbleCore", "BeatCore"]),
         .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore"]),
     ]
 )

@@ -3,11 +3,17 @@ import CoreVideo
 import Vision
 
 /// Egy képkocka embereinek körvonalai; csak memóriában él.
-struct SilhouetteFrame: Sendable {
-    var time: Double
+package struct SilhouetteFrame: Sendable {
+    package var time: Double
     /// A kép szélessége képmagasságban mérve.
-    var aspect: Double
-    var outlines: [Outline]
+    package var aspect: Double
+    package var outlines: [Outline]
+
+    package init(time: Double, aspect: Double, outlines: [Outline]) {
+        self.time = time
+        self.aspect = aspect
+        self.outlines = outlines
+    }
 }
 
 /// Személyenkénti maszkból (legfeljebb 4 ember) tükrözött, simított körvonalak.
