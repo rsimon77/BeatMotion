@@ -11,6 +11,17 @@ public struct SectionFollower: Sendable {
         public var section: MusicSection
     }
 
+    /// Egy dobütés: hirtelen erősödés a mély vagy a magas sávban.
+    public struct Hit: Equatable, Sendable {
+        /// Zenei idő.
+        public var time: Double
+        public var isLow: Bool
+        public var isHigh: Bool
+        public init(time: Double, isLow: Bool, isHigh: Bool) { self.time = time; self.isLow = isLow; self.isHigh = isHigh }
+    }
+
+    /// A még el nem vitt ütések.
+    private var hits: [Hit] = []
     public private(set) var section = MusicSection.groove
     public private(set) var changes: [Change] = []
     /// 0…1, simított, a látványhoz.
@@ -50,6 +61,8 @@ public struct SectionFollower: Sendable {
     private var sum = Frame(), count = 0, silent = true
     private var previous: Frame?
     private var sinceOnset = 0
+    /// Az utolsó ütés előtti keret.
+    private var beforeHit = Frame()
     /// Az utolsó 1,6 mp keretei körbeforgó tárban.
     private var window = [Frame](repeating: Frame(), count: windowFrames)
     private var filled = 0, next = 0
@@ -96,12 +109,20 @@ public struct SectionFollower: Sendable {
         }
     }
 
+    /// A legfrissebb ütés még egy-két keretig visszamarad, amíg a másik sávja is megszólalhat.
+    public mutating func takeHits() -> [Hit] {
+        let done = sinceOnset < 2 ? max(0, hits.count - 1) : hits.count
+        defer { hits.removeFirst(done) }
+        return Array(hits.prefix(done))
+    }
+
     /// Tekerés: a simítás elölről indul, a dalhoz tartozó viszonyítás megmarad.
     private mutating func seek(to time: Double) {
         low1 = 0; low2 = 0; high1 = 0; high2 = 0
         sum = Frame(); count = 0; silent = true
         previous = nil
         filled = 0; next = 0
+        hits.removeAll()
         candidate = nil; leftSince = nil
         lastChange = -.infinity
         changes.removeAll { $0.time >= time }
@@ -119,12 +140,27 @@ public struct SectionFollower: Sendable {
 
         // Ütés: hirtelen, legalább 4 dB-es erősödés a mély vagy a magas sávban.
         sinceOnset += 1
-        if let previous, sinceOnset >= 5 {
+        if let previous {
             let floor = max(1e-10, window[0..<filled].reduce(0) { $0 + $1.total } / Double(max(1, filled)) * 0.003)
             func jumps(_ now: Double, _ before: Double) -> Bool { now > floor && now > 2.5 * before }
-            if jumps(frame.low, previous.low) || jumps(frame.high, previous.high) {
+            /// A pergő zaja a mély sávban is megugrik egy kicsit, a lábdob kattanása a magasban: az arány is számít.
+            func bands(since before: Frame) -> (low: Bool, high: Bool) {
+                (jumps(frame.low, before.low) && frame.low > 0.1 * frame.total,
+                 jumps(frame.high, before.high) && frame.high > 0.01 * frame.total)
+            }
+            if sinceOnset >= 5, jumps(frame.low, previous.low) || jumps(frame.high, previous.high) {
                 frame.onset = true
                 sinceOnset = 0
+                beforeHit = previous
+                // nem gyűlhet a végtelenségig, ha senki sem viszi el
+                if hits.count >= 256 { hits.removeFirst(128) }
+                let found = bands(since: previous)
+                hits.append(Hit(time: time - Self.frameSeconds / 2, isLow: found.low, isHigh: found.high))
+            } else if sinceOnset <= 2, !hits.isEmpty {
+                // ugyanannak az ütésnek a másik sávja egy-két kerettel később is megszólalhat
+                let found = bands(since: beforeHit)
+                hits[hits.count - 1].isLow = hits[hits.count - 1].isLow || found.low
+                hits[hits.count - 1].isHigh = hits[hits.count - 1].isHigh || found.high
             }
         }
         previous = frame

@@ -14,6 +14,8 @@ final class RhythmListener {
     private(set) var sound: SoundProfile?
     /// A zene éppen szóló része, élőben; `nil`, amíg nem figyelünk.
     var section: MusicSection? { sections?.section }
+    /// A legutóbbi hívás óta hallott dobütések.
+    func takeHits() -> [SectionFollower.Hit] { sections?.takeHits() ?? [] }
     @ObservationIgnored private var sections: SectionFollower?
     @ObservationIgnored private var tap: SystemAudioTap?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -97,7 +99,7 @@ final class RhythmListener {
         if !Task.isCancelled { progress = 1; phase = .done }
     }
 
-    /// Játék közben végig figyel: 3 másodpercenként az utolsó 40 másodpercet elemzi,
+    /// Játék közben végig figyel: 2 másodpercenként az utolsó 40 másodpercet elemzi,
     /// így a klipen belüli tempóváltást is észreveszi.
     /// - Parameter apply: a változás és az eddig megtanult teljes ritmus.
     func follow(_ player: YouTubePlayer, known: BeatGrid, current: @escaping @MainActor () -> BeatGrid,
@@ -123,7 +125,7 @@ final class RhythmListener {
                 for chunk in tap.drain() { self?.sections?.add(chunk.samples, at: chunk.host + latest) }
                 let heardUntil = tap.end.map { $0 + latest } ?? 0
                 guard tap.duration >= Self.shortest, heardUntil >= next else { continue }
-                next = heardUntil + 3
+                next = heardUntil + 2
                 guard let (heard, until) = await Self.analyze(tap, player), !Task.isCancelled,
                       let after = player.clock.hostOffset, abs(after - latest) < 0.15 else { continue }
                 let update = follower.hear(heard.grid, clearSince: heard.clearSince, now: until, current: current())

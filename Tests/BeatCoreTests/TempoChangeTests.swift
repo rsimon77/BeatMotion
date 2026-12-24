@@ -66,7 +66,7 @@ func addSpeech(to audio: inout [Float], from start: Double, to end: Double, seed
         #expect(g.time(atBeat: -2) == -1 && g.beat(at: -1) == -2)
     }
 
-    /// Élő követés: 3 mp-enként az utolsó 40 mp-et elemzi, mint a játék.
+    /// Élő követés: 2 mp-enként az utolsó 40 mp-et elemzi, mint a játék.
     func follow(_ parts: [(bpm: Double, length: Double)], start: BeatGrid) -> (played: BeatGrid, learned: BeatGrid, changedAt: [Double], truth: [Double]) {
         let m = medley(parts)
         return follow(drumLoop(beats: m.beats, duration: m.duration), truth: m.beats, start: start)
@@ -74,7 +74,7 @@ func addSpeech(to audio: inout [Float], from start: Double, to end: Double, seed
 
     func follow(_ audio: [Float], truth: [Double], start: BeatGrid) -> (played: BeatGrid, learned: BeatGrid, changedAt: [Double], truth: [Double]) {
         var follower = TempoFollower(known: start), current = start, changedAt: [Double] = []
-        for now in stride(from: 9.0, through: Double(audio.count) / 22050, by: 3) {
+        for now in stride(from: 9.0, through: Double(audio.count) / 22050, by: 2) {
             let from = max(0, now - 40)
             guard let heard = BeatAnalyzer.hear(samples: Array(audio[Int(from * 22050)..<Int(now * 22050)]), sampleRate: 22050, startTime: from)
             else { continue }
