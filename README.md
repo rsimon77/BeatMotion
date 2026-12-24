@@ -6,14 +6,18 @@ magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-
 (az utolsó 24 mozdulatból 18 sikerül), zene közben magától jön a következő.
 A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
-Minden zene saját, megismételhető neon-retró világot kap, amelyet a hangzása formál: ugyanaz a szám mindig
-ugyanazt a világot adja.
+Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes
+város, aranytorony, cukorország, fényalagút, kristálybarlang, neonerdő, víz alatt, kanyon, űrállomás, köztük
+véletlenül összerakott neon-retró világok. A sorrend minden játéknál más.
 
 A téli és karácsonyi zene (a címéből derül ki) havas világot kap: jégpalota, fényvonat és jégpálya követi egymást,
 sarki fénnyel, hóeséssel és égősoros fenyőkkel. A zenére jobb gombbal kattintva bármelyik számnál be- vagy
 kikapcsolható.
 
-Mozdulatok: kézemelés, taps elöl és a fej fölött, ütés balra és jobbra, lépés, hajolás, ugrás, guggolás, terpesz.
+27 mozdulat van. Lábbal: tappantás bal és jobb lábbal a padlón érkező kockákra, szökkenés, ugrás, lépés, terpesz,
+guggolás. Kézzel: kézemelés, taps elöl és a fej fölött, ütés, két ököllel oldalra, széttárt kar, hajolás. Lábbal és
+kézzel egyszerre: csillag, térdemelés, terpeszben ütés, guggolás és ugrás feltett kézzel. Minden zene saját
+táncfigurákat kap, és újrajátszva sem ugyanaz a tánc jön.
 
 ## Fordítás és indítás
 
@@ -44,7 +48,7 @@ Képernyő- és rendszerhang-felvétel. Utána indítsd újra a játékot.
 - A macOS Game Mode teljes képernyőn kapcsol be.
 - A MacBook maradjon nyitva, a TV alatt vagy mellett, a kamerája nézzen a játékosokra.
 - Álljatok kb. **2–3,5 méterre**, hogy fejtől lábfejig látszódjatok. Ha a láb nem látszik, csak felsőtestes
-  mozdulatok jönnek (nincs terpesz, guggolás, ugrás).
+  mozdulatok jönnek (nincs tappantás, terpesz, guggolás, ugrás).
 - A fény szemből vagy felülről jöjjön; a hátatok mögötti ablak vagy lámpa zavarja a felismerést.
 - Kalibráláskor álljatok nyugodtan körülbelül másfél másodpercig. Kétjátékos módban egyszerre legyetek a képben;
   induláskor a bal oldali játékos az első.
