@@ -8,7 +8,7 @@ struct SceneState {
         var move: Move
         /// Zenei idő, amikor a mozdulatnak kész kell lennie.
         var time: Double
-        /// Ugyanez ütemben; az út ehhez igazodik.
+        /// Ugyanez ütemben.
         var beat: Double
         var outcome = Outcome.upcoming
     }
@@ -26,6 +26,8 @@ struct SceneState {
     /// Folyamatos ütemszám; a tört része az ütemen belüli hely. A környezet erre pulzál.
     var beat: Double
     var players: [Player]
+    /// Az út egyenletes gördülése.
+    var road = Road()
     /// A zene saját száma: ugyanaz a seed és hangzás mindig ugyanazt a világot adja.
     var seed: UInt64 = 1
     var sound = SoundProfile.neutral

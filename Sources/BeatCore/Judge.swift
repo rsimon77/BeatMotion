@@ -112,8 +112,16 @@ public struct Judge: Sendable {
                 results.append(record(event, grade(for: delay, scale: scale)))
             } else {
                 guard time > due + limit else { break }
+                // a másik lábbal tappantás is ér valamit
+                let other = spans[event.move.mirrored]?.firstIndex(where: { !$0.used && abs($0.start - due) <= limit })
+                if event.move.isStomp, let i = other {
+                    spans[event.move.mirrored]![i].used = true
+                    results.append(record(event, .ok))
+                    next += 1
+                    continue
+                }
                 let around = visibility.filter { abs($0.time - due) <= limit }
-                if around.filter { $0.seen.contains(event.move) }.count * 2 < around.count || around.isEmpty {
+                if around.isEmpty || around.count(where: { $0.seen.contains(event.move) }) * 2 < around.count {
                     skippedEvents.append(event)
                 } else {
                     results.append(record(event, .miss))

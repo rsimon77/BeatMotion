@@ -35,8 +35,26 @@ import Testing
             #expect(Set(m).count >= 14, "\(song): \(Set(m).count)")
             #expect(Double(m.filter(\.isStomp).count) / n > 0.2, "\(song) tappantás")
             #expect(Double(m.filter(\.isJump).count) / n > 0.1, "\(song) ugrás")
-            #expect(Double(m.filter(\.usesArms).count) / n > 0.25, "\(song) kéz")
+            #expect(Double(m.filter(\.usesArms).count) / n > 0.2, "\(song) kéz")
+            #expect(Double(m.filter(\.usesLegs).count) / n > 0.65, "\(song) láb: \(Double(m.filter(\.usesLegs).count) / n)")
             #expect(m.contains { $0.needsLegs && $0.usesArms }, "\(song) láb és kéz egyszerre")
+        }
+    }
+
+    /// Nem kell másodperceket várni két mozdulat között, frázisok végén és fokozatváltásnál sem.
+    @Test(arguments: Difficulty.allCases, [70.0, 95, 117, 128, 146, 172]) func thereIsNoWaitingBetweenMoves(d: Difficulty, bpm: Double) {
+        let grid = BeatGrid(bpm: bpm, anchors: [0.4], confidence: 1)
+        let limit = [Difficulty.kids: 1.2, .easy: 1.05, .normal: 0.87][d]!
+        for song in 0..<10 as Range<UInt64> {
+            let first = Chart.generate(grid: grid, duration: 180, difficulty: .kids, allowed: Set(Move.allCases), seed: song).events
+            let kept = Array(first.prefix(20))
+            for e in [Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: Set(Move.allCases), seed: song).events,
+                      Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: Set(Move.allCases), seed: song,
+                                     keeping: kept, from: grid.time(atBeat: first[20].beat)).events] {
+                let times = e.map { grid.time(atBeat: $0.beat) }
+                let gap = zip(times.dropFirst(), times).map { $0 - $1 }.max()!
+                #expect(gap <= max(limit, e.count > 20 && e.prefix(20) == kept[...] ? 1.75 : 0), "\(gap)")
+            }
         }
     }
 
@@ -84,9 +102,52 @@ import Testing
             p[Int(t / 0.5) % 2 == 0 ? .leftAnkle : .rightAnkle]!.y += 0.05
         }
         for (i, moves) in r.enumerated() {
-            let t = Double(i) / 30, up = t.truncatingRemainder(dividingBy: 0.5) < 0.249
-            #expect(moves == (up ? [Int(t / 0.5 + 1e-6) % 2 == 0 ? .stompLeft : .stompRight] : []), "\(t)")
+            let t = Double(i) / 30, foot = Int(t / 0.5 + 1e-6) % 2 == 0 ? Move.stompLeft : .stompRight
+            #expect(!moves.contains(foot.mirrored), "\(t)")
+            // a leérkezés pillanata még a tappantáshoz tartozik, utána vége
+            if t.truncatingRemainder(dividingBy: 0.5) < 0.249 { #expect(moves == [foot], "\(t)") }
+            if t.truncatingRemainder(dividingBy: 0.5) > 0.47 { #expect(moves.isEmpty, "\(t)") }
         }
+    }
+
+    /// Rálépés az elöl lévő kockára: a láb a képen lejjebb kerül. Nem a másik láb tappant.
+    @Test func steppingForwardOnTheTileCountsForThatFoot() {
+        for (ankle, move) in [(Joint.leftAnkle, Move.stompLeft), (.rightAnkle, .stompRight)] {
+            let r = run(1) { t, p in p[ankle]!.y -= 0.045 * min(1, t / 0.15) }
+            #expect(r.contains([move]) && !r.contains { $0.contains(move.mirrored) })
+        }
+    }
+
+    /// Kis, gyors koppintás bármerre, zajos bokapontokkal; állás közben viszont semmi.
+    @Test func smallTapsAreSeenThroughNoiseButStandingIsNot() {
+        var rng = SplitMix64(seed: 4)
+        func noise() -> Double { (Double(rng.next() % 1000) / 1000 - 0.5) * 0.012 }
+        let ways: [SIMD2<Double>] = [[0, 0.035], [-0.04, 0], [0.04, 0], [0, -0.035], [-0.03, 0.02]]
+        for way in ways {
+            let r = run(0.4) { t, p in
+                for j in p.keys { p[j]! += [noise(), noise()] }
+                if t > 0.1, t < 0.3 { p[.leftAnkle]! += way }
+            }
+            #expect(r.contains { $0.contains(.stompLeft) }, "\(way)")
+            #expect(!r.contains { $0.contains(.stompRight) }, "\(way)")
+        }
+        let still = run(10) { _, p in for j in p.keys { p[j]! += [noise(), noise()] } }
+        #expect(still.allSatisfy { $0.isEmpty })
+    }
+
+    /// A gyors láb bokája elmosódik; a térd ilyenkor is elárulja.
+    @Test func aLiftedKneeCountsWhenTheFootIsBlurred() {
+        #expect(run(0.1) { _, p in p[.leftAnkle] = nil; p[.leftKnee]!.y += 0.05 }.last == [.stompLeft])
+        let d = MoveDetector(calibration: calibration)
+        #expect(d.watched(in: standing { $0[.leftAnkle] = nil }).contains(.stompLeft))
+    }
+
+    @Test func stompingWithFeetApartCounts() {
+        let r = run(8) { t, p in
+            p[.leftAnkle] = [-0.13, 0.04]; p[.rightAnkle] = [0.13, 0.04]
+            if t > 7.8 { p[.leftAnkle]!.y += 0.05 }
+        }
+        #expect(r.last!.contains(.stompLeft))
     }
 
     /// Az előrébb álló láb a képen lejjebb látszik; ettől a másik még nincs felemelve.

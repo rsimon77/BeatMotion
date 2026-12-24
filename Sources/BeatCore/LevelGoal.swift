@@ -1,6 +1,6 @@
 /// Egy fokozat célja: az utolsó `window` mozdulatból `needed` sikerüljön. Jöhet hiba, és a régi hibák elfelejtődnek.
 public struct LevelGoal: Sendable {
-    public static let window = 24, needed = 18
+    public static let window = 36, needed = 27
     private var recent: [Bool] = []
 
     public init() {}

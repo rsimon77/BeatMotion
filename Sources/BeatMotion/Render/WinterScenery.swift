@@ -226,7 +226,7 @@ extension NeonComposer {
 
     /// Üvegtetős karácsonyi vagon: bordák, fényfüzérek, ablakok és koszorúk.
     private mutating func carriage(_ s: Stop) {
-        let w = s.edge + 1.5, h: Float = 5.6, step = Float(Road.metresPerBeat)
+        let w = s.edge + 1.5, h: Float = 5.6, step = Float(Road.spacing)
         let far = s.z + step
         // hosszanti elemek a következő bordáig
         for side: Float in [-1, 1] {

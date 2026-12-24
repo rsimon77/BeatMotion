@@ -70,6 +70,7 @@ public enum Move: String, Codable, CaseIterable, Sendable {
         default: false
         }
     }
+    public var usesLegs: Bool { needsLegs || isJump || isStep }
     public var usesArms: Bool {
         switch self {
         case .leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp, .punchLeft, .punchRight, .armsOut, .fistsLeft, .fistsRight,
@@ -109,9 +110,17 @@ public enum Difficulty: String, Codable, CaseIterable, Sendable {
 
     public var movesPerMinute: ClosedRange<Double> {
         switch self {
-        case .kids: 30...50
-        case .easy: 50...72
-        case .normal: 70...100
+        case .kids: 45...100
+        case .easy: 70...105
+        case .normal: 95...135
+        }
+    }
+    /// Ennél többet (mp) sosem kell várni két mozdulat között.
+    public var longestWait: Double {
+        switch self {
+        case .kids: 1.2
+        case .easy: 1.05
+        case .normal: 0.86
         }
     }
 

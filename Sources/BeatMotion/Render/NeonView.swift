@@ -1,9 +1,9 @@
 import MetalKit
 import SwiftUI
 
-/// A 3D pálya nézete. A `scene` minden képkockánál lefut a fő szálon.
+/// A 3D pálya nézete. A `scene` minden képkockánál lefut a fő szálon, a kép megjelenésének gépidejével.
 struct NeonView: View {
-    var scene: @MainActor () -> SceneState
+    var scene: @MainActor (Double) -> SceneState
 
     var body: some View {
         if let pipeline = NeonPipeline.shared {
@@ -16,7 +16,7 @@ struct NeonView: View {
 
 private struct MetalHighway: NSViewRepresentable {
     var pipeline: NeonPipeline
-    var scene: @MainActor () -> SceneState
+    var scene: @MainActor (Double) -> SceneState
 
     func makeCoordinator() -> Coordinator { Coordinator(renderer: NeonRenderer(pipeline: pipeline), scene: scene) }
 
@@ -24,38 +24,56 @@ private struct MetalHighway: NSViewRepresentable {
         let view = MTKView(frame: .zero, device: pipeline.device)
         view.colorPixelFormat = NeonPipeline.pixelFormat
         view.clearColor = MTLClearColor(red: 0.082, green: 0.039, blue: 0.2, alpha: 1)
-        view.preferredFramesPerSecond = 60
+        // a kijelző saját órája hajtja, így minden kép pontosan a megjelenése idejét mutatja
+        view.isPaused = true
+        view.enableSetNeedsDisplay = false
         view.autoResizeDrawable = false
         view.delegate = context.coordinator
+        context.coordinator.follow(view)
         return view
     }
 
     func updateNSView(_ view: MTKView, context: Context) { context.coordinator.scene = scene }
 
     static func dismantleNSView(_ view: MTKView, coordinator: Coordinator) {
-        view.isPaused = true
+        coordinator.stop()
         view.delegate = nil
     }
 
     @MainActor
     final class Coordinator: NSObject, MTKViewDelegate {
         let renderer: NeonRenderer?
-        var scene: @MainActor () -> SceneState
+        var scene: @MainActor (Double) -> SceneState
         private var quality = RenderQuality()
         private var lastFrame: CFTimeInterval?
+        private var link: CADisplayLink?
+        private weak var view: MTKView?
 
-        init(renderer: NeonRenderer?, scene: @escaping @MainActor () -> SceneState) {
+        init(renderer: NeonRenderer?, scene: @escaping @MainActor (Double) -> SceneState) {
             self.renderer = renderer
             self.scene = scene
         }
+
+        func follow(_ view: MTKView) {
+            self.view = view
+            let link = view.displayLink(target: self, selector: #selector(tick))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+
+        func stop() { link?.invalidate(); link = nil }
+
+        @objc private func tick() { view?.draw() }
 
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
         func draw(in view: MTKView) {
             guard let renderer else { return }
             let start = CACurrentMediaTime()
-            let delta = min(0.1, start - (lastFrame ?? start))
-            lastFrame = start
+            let shown = link?.targetTimestamp ?? start
+            let delta = min(0.1, max(0, shown - (lastFrame ?? shown)))
+            lastFrame = shown
 
             let pixels = view.convertToBacking(view.bounds).size
             guard pixels.width >= 1, pixels.height >= 1 else { return }
@@ -64,7 +82,7 @@ private struct MetalHighway: NSViewRepresentable {
             let size = CGSize(width: max(1, (pixels.width * cap).rounded()), height: max(1, (pixels.height * cap).rounded()))
             if view.drawableSize != size { view.drawableSize = size }
 
-            let state = scene()
+            let state = scene(shown)
             let prepared = CACurrentMediaTime()
             guard let drawable = view.currentDrawable, let pass = view.currentRenderPassDescriptor else { return }
             // a rajzolható felületre várás nem számít CPU-időnek

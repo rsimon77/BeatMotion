@@ -20,13 +20,25 @@ public struct Countdown: Sendable {
     public func number(at host: Double) -> Int { max(1, min(3, Int((-sceneTime(at: host) - 1e-9).rounded(.up)))) }
 }
 
-/// A rajzolás ideje: apró visszaugrásnál vár, hogy a kapuk ne remegjenek, nagynál (tekerés) követ.
+/// A rajzolás ideje. Futó zenénél a gép egyenletes óráján halad, és a lejátszó zajosan jelentett idejéhez
+/// csak észrevétlenül lassan igazodik, így a pálya nem döcög. Nagy eltérésnél (tekerés) ugrik.
 public struct SceneTime: Sendable {
     public private(set) var value: Double
+    private var lastHost: Double?
     public init(_ value: Double) { self.value = value }
 
-    public mutating func update(_ raw: Double?) -> Double {
-        if let raw, raw >= value || value - raw > 0.3 { value = raw }
+    /// - Parameter isFlowing: szól a zene; enélkül (visszaszámlálás, szünet) `raw` pontos.
+    public mutating func update(_ raw: Double?, host: Double, isFlowing: Bool) -> Double {
+        let step = max(0, host - (lastHost ?? host))
+        lastHost = max(host, lastHost ?? host)
+        guard let raw else { return value }
+        let error = raw - value - step
+        if isFlowing, abs(error) < 0.3 {
+            // legfeljebb 8%-kal gyorsabb vagy lassabb
+            value += step + min(0.08 * step, max(-0.08 * step, error * step))
+        } else if raw >= value || value - raw > 0.3 {
+            value = raw
+        }
         return value
     }
 }

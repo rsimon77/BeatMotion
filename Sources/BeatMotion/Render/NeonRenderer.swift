@@ -154,9 +154,9 @@ final class NeonRenderer {
         let loudness = scene.loudness ?? 0.7
         let pulse = pow(0.5 + 0.5 * cos(phase * 2 * .pi), 1 + 3 * sound.punch) * (0.3 + 0.7 * loudness)
         let swell = 0.5 + 0.5 * cos(scene.beat / 4 * 2 * .pi)
-        // négy ütemenként ismétlődik; a keresztvonalak ütésre érnek a célvonalhoz, minden negyedik erősebb
-        let bar = 4 * Road.metresPerBeat
-        let travelled = Road.travel(atBeat: scene.beat) - Double(Highway.hitZ)
+        // 24 méterenként ismétlődik; minden negyedik keresztvonal erősebb
+        let bar = 4 * Road.spacing
+        let travelled = scene.road.travel(at: scene.songTime) - Double(Highway.hitZ)
         let scroll = travelled - (travelled / bar).rounded(.down) * bar
         func v(_ c: SIMD3<Float>) -> SIMD4<Float> { SIMD4(c, 1) }
         return Uniforms(

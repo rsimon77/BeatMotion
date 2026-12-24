@@ -64,11 +64,24 @@ private func stillPoses(_ from: Double, _ to: Double, legs: Bool = true) -> [Bod
 
     @Test func sceneTimeNeverJittersBackwards() {
         var t = SceneTime(-3)
-        #expect(t.update(1) == 1)
-        #expect(t.update(0.9) == 1)
-        #expect(t.update(nil) == 1)
-        #expect(t.update(1.1) == 1.1)
-        #expect(t.update(0) == 0, "nagy ugrás: tekerés")
+        #expect(t.update(1, host: 0, isFlowing: false) == 1)
+        #expect(t.update(0.9, host: 0.1, isFlowing: false) == 1)
+        #expect(t.update(nil, host: 0.2, isFlowing: false) == 1)
+        #expect(t.update(1.1, host: 0.3, isFlowing: false) == 1.1)
+        #expect(t.update(0, host: 0.4, isFlowing: true) == 0, "nagy ugrás: tekerés")
+    }
+
+    /// A lejátszó ideje zajos és lépcsős, a kép mégis egyenletesen halad, és nem marad le.
+    @Test func thePictureFlowsEvenlyOverANoisyClock() {
+        var t = SceneTime(0), last = 0.0, slowest = 9.0, fastest = 0.0
+        for i in 0..<1200 {
+            let host = Double(i) / 60, noise = [0.03, -0.02, 0.01, -0.03][(i / 6) % 4] + (host > 5 ? 0.12 : 0)
+            let value = t.update(host + noise, host: host, isFlowing: true)
+            if i > 60 { slowest = min(slowest, (value - last) * 60); fastest = max(fastest, (value - last) * 60) }
+            last = value
+        }
+        #expect(slowest > 0.9 && fastest < 1.1)
+        #expect(abs(last - 1199.0 / 60 - 0.12) < 0.03)
     }
 
     @Test func monitorWaitsWhileTheClockStalls() {

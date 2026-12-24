@@ -10,9 +10,10 @@ public struct MoveDetector: Sendable {
     private struct Place: Sendable { var time: Double, root: Double, neck: Double, ankles: Double? }
     /// A játékos helye az utolsó 0,6 mp-ben.
     private var path: [Place] = []
-    /// A két boka magasságkülönbsége az utolsó 6,5 mp-ben; a közepe mutatja, hogyan áll a játékos.
+    private struct Pair: Sendable { var time: Double, root: Double, left: SIMD2<Double>, right: SIMD2<Double> }
+    /// A bokák és a térdek helye az utolsó 6,5 mp-ben; a közepe mutatja, hogyan áll a játékos.
     /// Így a 3 mp-ig fent tartott térd még nem válik megszokottá.
-    private var feet: [(time: Double, lift: Double)] = []
+    private var ankles: [Pair] = [], knees: [Pair] = []
 
     public init(calibration: Calibration) { base = calibration }
 
@@ -55,7 +56,8 @@ public struct MoveDetector: Sendable {
         let legs = legMoves(pose, torso: t)
         let isStuck = isStuck(legs, at: pose.time)
         if !isStuck { moves.formUnion(legs) }
-        if legs.isEmpty { moves.formUnion(stomps(pose, torso: t)) }
+        let steps = stomps(pose, torso: t)
+        if !legs.contains(.jump) { moves.formUnion(steps) }
         if moves.isEmpty || isStuck { adapt(to: pose) }
         moves.formUnion(combined(moves))
         // A lépés után a testméretek is változhatnak, ezért az alaphelyzet közben is követ.
@@ -82,10 +84,13 @@ public struct MoveDetector: Sendable {
             if sees(.root) { moves.insert(.jumpUp) }
         }
         if base.ankleHeight != nil, sees(.root, .leftAnkle, .rightAnkle) {
-            moves.formUnion([.wideStance, .squat, .stompLeft, .stompRight])
+            moves.formUnion([.wideStance, .squat])
             if sees(.neck, .leftWrist) { moves.insert(.widePunchLeft) }
             if sees(.neck, .rightWrist) { moves.insert(.widePunchRight) }
             if sees(.neck, .leftWrist, .rightWrist) { moves.formUnion([.star, .squatUp, .kneeLeft, .kneeRight]) }
+        }
+        if base.ankleHeight != nil, sees(.root), sees(.leftAnkle, .rightAnkle) || sees(.leftKnee, .rightKnee) {
+            moves.formUnion([.stompLeft, .stompRight])
         }
         return moves
     }
@@ -106,20 +111,41 @@ public struct MoveDetector: Sendable {
         return moves
     }
 
-    /// Tappantás: az egyik láb a megszokott álláshoz képest megemelkedik, vagy oldalra kilép a lapra.
+    /// Tappantás: az egyik láb megmozdul vagy fel van emelve, a másik a helyén marad. Mindegy, merre indul:
+    /// aki előrelép a kockára, annak a lába a képen lejjebb kerül.
     private mutating func stomps(_ pose: BodyPose, torso t: Double) -> Set<Move> {
-        guard base.ankleHeight != nil, let root = pose[.root],
-              let left = pose[.leftAnkle], let right = pose[.rightAnkle] else { return [] }
-        let lift = left.y - right.y
-        feet.removeAll { $0.time < pose.time - 6.5 || $0.time > pose.time }
-        feet.append((pose.time, lift))
-        let usual = feet.map(\.lift).sorted()[(feet.count - 1) / 2]
-        if lift - usual > 0.14 * t { return [.stompLeft] }
-        if usual - lift > 0.14 * t { return [.stompRight] }
-        let out = (left: root.x - left.x, right: right.x - root.x)
+        guard base.ankleHeight != nil, let root = pose[.root] else { return [] }
+        func pair(_ l: Joint, _ r: Joint) -> Pair? {
+            pose[l].flatMap { left in pose[r].map { Pair(time: pose.time, root: root.y, left: left, right: $0) } }
+        }
+        let feet = pair(.leftAnkle, .rightAnkle), legs = pair(.leftKnee, .rightKnee)
+        let byFeet = feet.flatMap { Self.busySide($0, &ankles, torso: t, reach: 0.13) }
+        // a gyorsan mozgó boka gyakran elmosódik
+        let byKnees = legs.flatMap { Self.busySide($0, &knees, torso: t, reach: 0.16) }
+        if let side = byFeet ?? byKnees { return [side] }
+        guard let feet else { return [] }
+        let out = (left: root.x - feet.left.x, right: feet.right.x - root.x)
         if out.left > 0.55 * t, out.right < 0.35 * t { return [.stompLeft] }
         if out.right > 0.55 * t, out.left < 0.35 * t { return [.stompRight] }
         return []
+    }
+
+    private static func busySide(_ now: Pair, _ past: inout [Pair], torso t: Double, reach: Double) -> Move? {
+        past.removeAll { $0.time < now.time - 6.5 || $0.time > now.time }
+        // elmozdulás az utolsó 0,2 mp-ben
+        let recent = past.filter { $0.time > now.time - 0.2 }
+        let left = recent.map { distance($0.left, now.left) }.max() ?? 0
+        let right = recent.map { distance($0.right, now.right) }.max() ?? 0
+        past.append(now)
+        if max(left, right) > reach * t, max(left, right) > 1.7 * min(left, right) { return left > right ? .stompLeft : .stompRight }
+        // a csípőhöz képest mennyivel van feljebb a megszokottnál
+        func rise(_ y: (Pair) -> Double) -> Double {
+            y(now) - now.root - past.map { y($0) - $0.root }.sorted()[(past.count - 1) / 2]
+        }
+        let up = (left: rise { $0.left.y }, right: rise { $0.right.y })
+        if up.left > reach * t, up.left - up.right > reach * t { return .stompLeft }
+        if up.right > reach * t, up.right - up.left > reach * t { return .stompRight }
+        return nil
     }
 
     private func legMoves(_ pose: BodyPose, torso t: Double) -> Set<Move> {

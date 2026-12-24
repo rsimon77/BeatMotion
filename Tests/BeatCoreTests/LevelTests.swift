@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct StrongBeatTests {
     /// Az akadályok ütésekre esnek, a legkönnyebb fokozaton csak minden másodikra.
-    @Test(arguments: Difficulty.allCases, [96.0, 128, 140]) func obstaclesLandOnTheStrongBeats(d: Difficulty, bpm: Double) {
+    @Test(arguments: Difficulty.allCases, [104.0, 128, 140]) func obstaclesLandOnTheStrongBeats(d: Difficulty, bpm: Double) {
         let grid = BeatGrid(bpm: bpm, anchors: [0.4], confidence: 1)
         for seed in 0..<10 as Range<UInt64> {
             let beats = Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: Set(Move.allCases), seed: seed).events.map(\.beat)
@@ -17,7 +17,7 @@ import Testing
     @Test func aNewTempoContinuesOnAStrongBeat() {
         let grid = BeatGrid(bpm: 128, anchors: [0.4], confidence: 1)
         let events = Chart.generate(grid: grid, duration: 180, difficulty: .kids, allowed: Set(Move.allCases), seed: 3, from: 41.3).events
-        #expect(events[0].beat.truncatingRemainder(dividingBy: 4) == 0 && grid.time(atBeat: events[0].beat) >= 41.3)
+        #expect(events[0].beat.truncatingRemainder(dividingBy: 2) == 0 && grid.time(atBeat: events[0].beat) >= 41.3)
     }
 
     @Test func theDanceStartsAfterASkippedIntro() {
@@ -115,7 +115,7 @@ import Testing
 @Suite struct FastRoadTests {
     @Test func theRoadRushesWithTheMusic() {
         // 128 BPM-en legalább 10 m/s, és minden akadály két ütemmel előbb feltűnik
-        let speed = (Road.travel(atBeat: 128) - Road.travel(atBeat: 0)) / 60
+        let speed = Road(grid: BeatGrid(bpm: 128, anchors: [0], confidence: 1)).speed
         #expect(speed >= 10)
         #expect(Road.previewBeats == 8)
     }

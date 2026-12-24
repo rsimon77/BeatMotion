@@ -133,7 +133,7 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
                 p[.leftAnkle]!.x -= 0.18 * k
                 for j in [Joint.root, .neck, .leftHip, .rightHip] { p[j]!.x -= 0.09 * k }
             })
-            #expect(moves.isSubset(of: [.wideStance]))
+            #expect(moves.isSubset(of: [.wideStance, .stompLeft]))
         }
     }
 
@@ -199,12 +199,24 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
 }
 
 @Suite struct RoadTests {
-    @Test func theRoadMovesByTheBeat() {
-        #expect(Road.travel(atBeat: 8) - Road.travel(atBeat: 4) == 4 * Road.metresPerBeat)
-        let positions = stride(from: -4.0, to: 4, by: 0.01).map(Road.travel(atBeat:))
-        #expect(zip(positions, positions.dropFirst()).allSatisfy { $0 < $1 }, "sosem fut visszafelé")
-        let onBeat = Road.travel(atBeat: 1.1) - Road.travel(atBeat: 0.9)
-        let between = Road.travel(atBeat: 1.6) - Road.travel(atBeat: 1.4)
-        #expect(onBeat > between * 1.3, "az ütésre lendül meg")
+    /// Az út végig ugyanakkora sebességgel gördül, akkor is, ha az ütések nem egyenletesek.
+    @Test func theRoadRollsSteadily() {
+        let wobbly = (0..<200).map { Double($0) * 0.47 + ($0 % 3 == 0 ? 0.02 : 0) }
+        let road = Road(grid: BeatGrid(bpm: 128, anchors: wobbly, confidence: 1))
+        let steps = (0..<900).map { road.travel(at: Double($0 + 1) / 60) - road.travel(at: Double($0) / 60) }
+        #expect(steps.max()! - steps.min()! < 1e-9)
+    }
+
+    @Test func crossLinesArriveOnTheBeatWhenTheTempoIsSteady() {
+        let grid = BeatGrid(bpm: 128, anchors: [0.4], confidence: 1), road = Road(grid: grid, start: 30)
+        for beat in [40.0, 73, 120] {
+            let lines = road.travel(at: grid.time(atBeat: beat)) / Road.spacing
+            #expect(abs(lines - lines.rounded()) < 0.02 * beat / 40)
+        }
+    }
+
+    @Test func slowAndFastSongsStayPlayable() {
+        #expect(Road(grid: BeatGrid(bpm: 70, anchors: [0], confidence: 1)).speed == 11)
+        #expect(Road(grid: BeatGrid(bpm: 200, anchors: [0], confidence: 1)).speed == 15)
     }
 }

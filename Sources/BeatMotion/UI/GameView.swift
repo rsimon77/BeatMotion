@@ -32,7 +32,7 @@ struct GameView: View {
             announcement: session.announcement,
             showsCamera: app.library.settings.showsCamera, showsVideo: app.library.settings.showsVideo)
         GameLayout(data: data,
-                   stage: NeonStage(id: "\(ObjectIdentifier(session))", scene: { session.scene() }),
+                   stage: NeonStage(id: "\(ObjectIdentifier(session))", scene: { session.scene(at: $0) }),
                    camera: session.camera, player: session.player,
                    hasVideo: MusicVideo.hasVideo(session.player), isYouTube: session.player is YouTubePlayer,
                    silhouette: AnyView(SilhouetteView(session: session)),

@@ -5,7 +5,7 @@ extension SceneState {
     /// Determinisztikus bemutató 120 BPM-en: a kezdőlap élő háttere és a pillanatképek alapja.
     static func demo(time: Double, playerCount: Int = 2, seed: UInt64 = 1,
                      sound: SoundProfile = .neutral, isWinter: Bool = false) -> SceneState {
-        let spacing = 1.5
+        let spacing = 1.0
         let moves: [Move] = [.stompLeft, .stompRight, .star, .hop, .punchLeft, .stepLeft, .fistsRight, .jump,
                              .kneeLeft, .stompRight, .stompLeft, .clapUp, .stepRight, .squatUp, .widePunchRight, .armsOut, .jumpUp]
         let ids: [PlayerID] = [.regina, .rebeka]

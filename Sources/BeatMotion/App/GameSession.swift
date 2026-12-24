@@ -59,6 +59,7 @@ final class GameSession {
     @ObservationIgnored private var levelBeats: [Double] = []
     /// Ennek a játéknak a száma; a mozdulatok és a helyszínek sorrendje függ tőle.
     @ObservationIgnored private var play: UInt64 = 0
+    @ObservationIgnored private var road = Road()
     /// Itt kezdődik a tánc a zenében.
     @ObservationIgnored private let danceStart: Double
     @ObservationIgnored private var tracker: PlayerTracker
@@ -191,8 +192,8 @@ final class GameSession {
     }
 
     /// A `NeonView` hívja képkockánként.
-    func scene() -> SceneState {
-        let host = now
+    /// - Parameter host: a gépidő, amikor a kép megjelenik.
+    func scene(at host: Double) -> SceneState {
         // A TV késését előre behozzuk, így a kép az ütéssel egyszerre látszik.
         let lead = player.clock.isRunning ? settings.screenDelay : 0
         let raw: Double? = switch phase {
@@ -200,7 +201,7 @@ final class GameSession {
         case .countdown: (countdown?.sceneTime(at: host)).map { $0 + danceStart }
         case .playing, .finished: player.clock.time(atHost: host).map { max($0, danceStart) + lead }
         }
-        let time = sceneTime.update(raw)
+        let time = sceneTime.update(raw, host: host, isFlowing: phase == .playing && player.clock.isRunning)
         let states = rounds.indices.map { i in
             let track = rounds[i].track
             if sceneEvents[i].revision != track.revision {
@@ -209,7 +210,7 @@ final class GameSession {
             return SceneState.Player(id: players[i].id, events: sceneEvents[i].events,
                                      pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
         }
-        return SceneState(songTime: time, beat: grid.beat(at: time), players: states,
+        return SceneState(songTime: time, beat: grid.beat(at: time), players: states, road: road,
                           seed: song.seed &+ play, sound: song.sound ?? .neutral, isWinter: song.isWinter, isTouring: true, levelBeats: levelBeats,
                           loudness: phase == .playing ? listener?.loudness : nil)
     }
@@ -251,6 +252,8 @@ final class GameSession {
 
     private func startRound() {
         grid = song.grid ?? grid
+        // az egész játékra szól, hogy a ritmus menet közbeni pontosítása se rántson az úton
+        road = Road(grid: grid, start: danceStart)
         levelBeats = []
         announcement = nil
         // minden játék új koreográfia és új útvonal, de a két játékos ugyanazt táncolja

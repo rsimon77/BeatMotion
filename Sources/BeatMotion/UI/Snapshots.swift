@@ -116,7 +116,7 @@ enum UISnapshots {
             var data = GameScreenData(phase: phase, players: players)
             change(&data)
             let count = players.count
-            let stage = NeonStage(id: "minta", scene: {
+            let stage = NeonStage(id: "minta", scene: { _ in
                 .demo(time: 12.3, playerCount: count, seed: 7,
                       sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7), isWinter: isWinter)
             })

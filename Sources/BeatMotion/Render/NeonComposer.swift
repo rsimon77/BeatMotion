@@ -85,7 +85,7 @@ struct NeonComposer {
                     resolved[key] = resolvedAt
                 }
                 // az akadály megállás nélkül átfut a játékoson, és a kamera mellett tűnik el
-                let z = Highway.hitZ + Float(Road.travel(atBeat: event.beat) - Road.travel(atBeat: scene.beat))
+                let z = Highway.hitZ + Float(scene.road.speed * ahead)
                 guard z > Highway.goneZ || event.outcome != .upcoming else { continue }
                 items.append((z, event, lane, resolvedAt))
             }
@@ -127,7 +127,7 @@ struct NeonComposer {
             flames(x: centres[lane], half: Highway.laneHalfWidth(players.count), combo: player.combo,
                    beat: scene.beat, tint: NeonPalette.player(player.id))
         }
-        if world.isWinter { snowfall(travelled: Road.travel(atBeat: scene.beat), time: now) }
+        if world.isWinter { snowfall(travelled: scene.road.travel(at: scene.songTime), time: now) }
         for (lane, player) in players.enumerated() {
             skeleton(player, x: centres[lane], delta: delta)
         }
@@ -156,8 +156,8 @@ struct NeonComposer {
 
     private mutating func roadside(_ world: World, scene: SceneState, players: Int) {
         let spacing = world.roadsideSpacing
-        // minden tárgy pontosan ütésre ér a célvonalhoz
-        let travelled = Road.travel(atBeat: scene.beat) + 3 - Double(Highway.hitZ)
+        // egyenletes tempónál minden tárgy ütésre ér a célvonalhoz
+        let travelled = scene.road.travel(at: scene.songTime) + 3 - Double(Highway.hitZ)
         let first = (travelled / spacing).rounded(.down)
         let offset = Float(travelled - first * spacing)
         let edge = players >= 2 ? Highway.laneCentres(2)[1] + Highway.laneHalfWidth(2) : Highway.laneHalfWidth(1)

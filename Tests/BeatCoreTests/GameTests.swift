@@ -101,6 +101,13 @@ import Testing
         #expect(j.skipped == 1)
     }
 
+    /// A bal és a jobb könnyen összekeveredik: a másik lábbal is ér valamit, de egy tappantás csak egyszer.
+    @Test func theOtherFootStillCounts() {
+        let e = [ChartEvent(beat: 3, move: .stompLeft), ChartEvent(beat: 5, move: .stompLeft)]
+        #expect(play(e, until: 7) { $0 > 2.9 && $0 < 3.2 ? [.stompRight] : [] }.counts == [.ok: 1, .miss: 1])
+        #expect(play([ChartEvent(beat: 3, move: .punchLeft)], until: 5) { $0 > 2.9 && $0 < 3.2 ? [.punchRight] : [] }.counts == [.miss: 1])
+    }
+
     @Test func missBreaksComboButKeepsBest() {
         let e = (2...5).map { ChartEvent(beat: Double($0), move: .jump) }
         let j = play(e, until: 7) { t in t < 4.5 && t - floor(t) < 0.3 ? [.jump] : [] }
