@@ -298,7 +298,8 @@ struct PlayerPicker: View {
                     .padding(.vertical, -8)
                 }
             }
-            Text("A választott fokozatról indultok. Ha teljesül, tánc közben magától jön a következő.")
+            Text(library.settings.levelsUp ? "A választott fokozatról indultok. Ha teljesül, tánc közben magától jön a következő."
+                 : "Végig a választott fokozaton táncoltok. Az automatikus szintváltás a beállításokban kapcsolható be.")
                 .font(Theme.body(20)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

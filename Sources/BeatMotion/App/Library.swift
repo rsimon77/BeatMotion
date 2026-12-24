@@ -40,6 +40,8 @@ struct Settings: Codable, Equatable {
     var players: [PlayerID] = [.regina, .rebeka]
     var difficulty: [String: Difficulty] = [:]
     var jumpingAllowed = true
+    /// Zene közben magától jöhet-e a következő fokozat; enélkül végig a kiválasztott marad.
+    var levelsUp = false
     /// Ennyivel később jelenik meg a kép a TV-n (mp).
     var screenDelay = 0.05
     var cameraID: String?
@@ -61,6 +63,7 @@ extension Settings {
         try read(.players, into: &players)
         try read(.difficulty, into: &difficulty)
         try read(.jumpingAllowed, into: &jumpingAllowed)
+        try read(.levelsUp, into: &levelsUp)
         try read(.screenDelay, into: &screenDelay)
         try read(.cameraID, into: &cameraID)
         try read(.showsCamera, into: &showsCamera)

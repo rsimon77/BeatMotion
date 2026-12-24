@@ -166,6 +166,13 @@ enum UISnapshots {
             ("07-kalibracio", game(.calibrating, [standing, hidden])),
             ("08-visszaszamlalas", game(.countdown(3), [regina, rebeka])),
             ("09-jatek", game(.playing, [regina, rebeka])),
+            ("09c-jatek-allando-fokozat", game(.playing, [regina, rebeka].map {
+                var data = $0
+                data.levelProgress = nil
+                data.bonus = 500
+                data.points += 500
+                return data
+            })),
             ("09b-jatek-tel", game(.playing, [regina, rebeka], isWinter: true)),
             ("10-jatek-hang", game(.playing, [regina], video: false) { $0.isWaitingForMusic = true }),
             ("11-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true }),

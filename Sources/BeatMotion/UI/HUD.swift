@@ -20,7 +20,8 @@ struct HUDData: Identifiable {
     var legsVisible = true
     var isRecord = false
     var difficulty = Difficulty.kids
-    var levelProgress = 0.0
+    /// `nil`, ha nincs automatikus szintváltás: ilyenkor nincs mit tölteni.
+    var levelProgress: Double?
     var hasFinishedLevels = false
 
     @MainActor init(_ state: GameSession.PlayerState) {
@@ -72,9 +73,11 @@ struct PlayerHUD: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(data.hasFinishedLevels ? "Mind a 3 fokozat kész!" : "\(data.difficulty.level). fokozat: \(data.difficulty.title.lowercased())")
                     .font(Theme.body(22, .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                Meter(value: data.hasFinishedLevels ? 1 : data.levelProgress, color: data.id.color,
-                      label: "\(data.difficulty.level). fokozat teljesítése")
-                    .frame(width: 220)
+                if let progress = data.levelProgress {
+                    Meter(value: data.hasFinishedLevels ? 1 : progress, color: data.id.color,
+                          label: "\(data.difficulty.level). fokozat teljesítése")
+                        .frame(width: 220)
+                }
                 if data.combo > 1 {
                     let multiplier = Judge.multiplier(for: data.combo)
                     Text("COMBO \(data.combo)" + (multiplier > 1

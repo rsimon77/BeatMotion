@@ -21,6 +21,12 @@ struct SettingsView: View {
                 }
             }
 
+            section("Automatikus szintváltás", "Kikapcsolva végig az a fokozat marad, amelyiket a kezdésnél választottátok.") {
+                switchButton("Automatikus szintváltás", isOn: library.settings.levelsUp) {
+                    library.settings.levelsUp.toggle()
+                }
+            }
+
             section("Kamerakép játék közben", "Kikapcsolva is figyeli a mozdulatokat.") {
                 switchButton("Kamerakép játék közben", isOn: library.settings.showsCamera) {
                     library.settings.showsCamera.toggle()

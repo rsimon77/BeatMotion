@@ -20,6 +20,7 @@ import Testing
         var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         var settings = try #require(json["settings"] as? [String: Any])
         settings["showsCamera"] = nil
+        settings["levelsUp"] = nil
         settings["showsVideo"] = nil
         json["settings"] = settings
         try JSONSerialization.data(withJSONObject: json).write(to: file)
@@ -30,6 +31,7 @@ import Testing
         #expect(!library.settings.jumpingAllowed)
         #expect(library.settings.screenDelay == 0.12)
         #expect(library.settings.showsCamera)
+        #expect(!library.settings.levelsUp, "magától nem vált fokozatot, amíg nem kérik")
         #expect(library.settings.showsVideo)
     }
 
@@ -40,6 +42,7 @@ import Testing
         writer.settings.showsCamera = false
         writer.settings.showsVideo = false
         writer.settings.cameraID = "kamera"
+        writer.settings.levelsUp = true
 
         #expect(Library(file: file).settings == writer.settings)
     }

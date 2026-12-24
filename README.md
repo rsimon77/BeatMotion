@@ -2,8 +2,9 @@
 
 Magyar nyelvű, táncos ritmusjáték Macre és TV-re. Bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
-(Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Ha egy fokozat teljesül
-(az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
+(Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
+a kezdésnél választott fokozat marad. A beállításokban bekapcsolható az automatikus szintváltás: ekkor, ha egy
+fokozat teljesül (az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
 A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
 Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes
@@ -14,6 +15,12 @@ Minden tánc egy fényalagúttal és könnyű bemelegítéssel indul (32 ütés,
 tánc. YouTube-zenénél a játék élőben követi, hogy nyugodt, lendületes vagy csúcsponti részhez ért-e a zene: ehhez
 igazítja a mozdulatokat, és rövid átvezetővel új helyszínre visz. Közben sem kell várni, a mozdulatok végig jönnek.
 A pálya végig egyenletes sebességgel gördül.
+A dobok mintáját is élőben tanulja: mély ütésre inkább láb-, pergőre inkább kézmozdulat jön, és ahol van hely
+sűríteni, ott a hangsúlyos ütésekre kerülnek a mozdulatok.
+
+A pályán alakzatok jönnek szembe, oda, ahová a testrésznek kerülnie kell: a kerek a kézé, a szögletes a lábé, a nagy
+dupla gyűrű a felsőtesté. Ugrani gát fölött, guggolni gerenda alatt, tappantani padlókockára kell. A játékos kezét és
+lábát világító kesztyű és cipő mutatja. Néha vicces alakzat (kacsa, fánk, polip…) érkezik, eltalálva 500 plusz pontot ér.
 
 A téli és karácsonyi zene (a címéből derül ki) havas világot kap: jégpalota, fényvonat és jégpálya követi egymást,
 sarki fénnyel, hóeséssel és égősoros fenyőkkel. A zenére jobb gombbal kattintva bármelyik számnál be- vagy

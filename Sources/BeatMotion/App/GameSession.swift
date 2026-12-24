@@ -13,7 +13,8 @@ final class GameSession {
         /// Az éppen táncolt fokozat; ha teljesül, a következőre vált.
         var difficulty: Difficulty
         /// 0…1, mennyi van meg a mostani fokozatból.
-        var levelProgress = 0.0
+        /// `nil`, ha az automatikus szintváltás ki van kapcsolva.
+        var levelProgress: Double?
         /// Mindhárom fokozat teljesült.
         var hasFinishedLevels = false
         var isVisible = false
@@ -282,7 +283,7 @@ final class GameSession {
                                jumping: settings.jumpingAllowed, start: danceStart, warmUp: true)
             goals[i] = LevelGoal()
             players[i].difficulty = rounds[i].difficulty
-            players[i].levelProgress = 0
+            players[i].levelProgress = settings.levelsUp ? 0 : nil
             players[i].hasFinishedLevels = false
             players[i].judge = rounds[i].judge
             players[i].lastJudgement = nil
@@ -481,7 +482,7 @@ final class GameSession {
     private func advanceLevel(_ i: Int, _ results: [Judgement], time: Double) {
         // a bemelegítés pontot ér, de a fokozat célja csak utána számít
         let results = results.filter { result in rounds[i].warmUpEnd.map { result.event.beat >= $0 } ?? true }
-        guard !results.isEmpty, !players[i].hasFinishedLevels else { return }
+        guard settings.levelsUp, !results.isEmpty, !players[i].hasFinishedLevels else { return }
         for result in results { goals[i].add(result.grade) }
         if goals[i].isReached {
             let next = rounds[i].difficulty.next
