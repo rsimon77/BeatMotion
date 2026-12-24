@@ -26,7 +26,7 @@ enum BeatMotionMain {
 
 struct BeatMotionApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel()
+    @State private var model = AppModel(playsIntro: true)
 
     var body: some Scene {
         Window("BeatMotion", id: "main") {

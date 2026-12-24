@@ -9,6 +9,8 @@ Az első indításkor a játék megkérdezi, hányan vagytok és hogy hívnak ti
 mellett a **Nevek** gombbal lehet változtatni. A pontok a színhez tartoznak, névváltáskor is megmaradnak.
 A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
+Induláskor ötmásodperces zenés intro fut. Bármelyik billentyű vagy kattintás átugorja.
+
 Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes
 város, aranytorony, cukorország, fényalagút, kristálybarlang, neonerdő, víz alatt, kanyon, űrállomás, köztük
 véletlenül összerakott neon-retró világok. A sorrend minden játéknál más.

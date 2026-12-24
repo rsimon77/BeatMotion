@@ -24,12 +24,18 @@ final class AppModel {
     @ObservationIgnored var addsPlayer = false
     var showFileImporter = false
     var homeError: String?
+    /// Az indító intro alatt a kezdőlap még fel sem épül.
+    private(set) var isIntroPlaying: Bool
 
     static let fileTypes: [UTType] = [.mp3, .wav, .mpeg4Audio, .aiff, .mpeg4Movie, .quickTimeMovie]
         + [UTType(filenameExtension: "flac")].compactMap { $0 }
     private static let extensions: Set<String> = ["mp3", "wav", "flac", "m4a", "aif", "aiff", "mp4", "mov"]
 
-    init(library: Library = Library()) { self.library = library }
+    /// - Parameter playsIntro: csak az alkalmazás valódi indulásakor; képeknél és teszteknél nem.
+    init(library: Library = Library(), playsIntro: Bool = false) {
+        self.library = library
+        isIntroPlaying = playsIntro
+    }
 
     var isAskingNames: Bool { isHome && (showNames || library.settings.needsNames) }
 
@@ -38,7 +44,11 @@ final class AppModel {
         showNames = true
     }
 
-    var isHome: Bool { if case .home = screen { true } else { false } }
+    var isHome: Bool {
+        if case .home = screen { !isIntroPlaying } else { false }
+    }
+
+    func endIntro() { isIntroPlaying = false }
 
     // MARK: Zene bedobása
 
@@ -150,17 +160,22 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Theme.night.ignoresSafeArea()
-            switch model.screen {
-            case .home:
-                HomeView(model: model)
-            case .preparing(let preparing):
-                PreparingView(app: model, model: preparing).id(ObjectIdentifier(preparing))
-            case .rhythm(let rhythm):
-                RhythmFixView(app: model, model: rhythm).id(ObjectIdentifier(rhythm))
-            case .game(let session):
-                GameView(app: model, session: session).id(ObjectIdentifier(session))
+            if model.isIntroPlaying {
+                IntroView(onEnd: model.endIntro).transition(.opacity).zIndex(1)
+            } else {
+                switch model.screen {
+                case .home:
+                    HomeView(model: model)
+                case .preparing(let preparing):
+                    PreparingView(app: model, model: preparing).id(ObjectIdentifier(preparing))
+                case .rhythm(let rhythm):
+                    RhythmFixView(app: model, model: rhythm).id(ObjectIdentifier(rhythm))
+                case .game(let session):
+                    GameView(app: model, session: session).id(ObjectIdentifier(session))
+                }
             }
         }
+        .animation(.easeOut(duration: IntroTimeline.duration - IntroTimeline.handoff), value: model.isIntroPlaying)
         .foregroundStyle(Theme.text)
         .preferredColorScheme(.dark)
         .tint(Theme.gold)
