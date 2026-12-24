@@ -8,11 +8,30 @@ struct NeonCapsule {
     var color: SIMD4<Float>
 }
 
-/// Egy tömör, csíkos akadály a GPU-nak: fejléc és a lyuk testrészei, `float4`-enként.
-struct NeonWall {
+/// Egy szembe forduló kép a GPU-nak; a mezők sorrendje egyezik az árnyaló `Sprite` szerkezetével.
+struct NeonSprite {
+    /// Hogyan színezi az árnyaló: az atlasz színezhető cellája, természetes kép, vagy díszes udvar.
+    enum Mode: Float { case tinted, natural, halo }
+
+    /// xyz és a cella fél oldala méterben.
+    var place: SIMD4<Float>
+    var color: SIMD4<Float>
+    /// cella, mód, forgatás (radián), szélesség szorzója (negatív: tükrözve).
+    var shape: SIMD4<Float>
+    /// szürkeség, felvillanás, szétesés, fényerő.
+    var effect: SIMD4<Float>
+}
+
+/// Ami az izzó szakaszok közé ékelődik: tömör akadály vagy alakzatok.
+struct NeonLayer {
+    enum Content {
+        /// Csíkos tégla `float4`-enként.
+        case wall([SIMD4<Float>])
+        case sprites([NeonSprite])
+    }
     /// Ennyi izzó szakasz kerül mögé; így marad meg a távolról közelre sorrend.
     var after: Int
-    var data: [SIMD4<Float>]
+    var content: Content
 }
 
 /// A pálya állandó méretei, a CPU és az árnyaló közös alapja.
@@ -43,22 +62,26 @@ enum NeonPalette {
 /// A jelenetből szakaszlistát épít. A részecskék és a simítás állapota itt él.
 struct NeonComposer {
     private struct Key: Hashable { var player: PlayerID; var id: Int }
-    private struct Smoothed { var points: [Joint: SIMD2<Double>]; var torso: Double; var floor: Double }
+    struct Smoothed {
+        var points: [Joint: SIMD2<Double>]; var torso: Double; var floor: Double
+        /// A kezek és lábak utolsó helyei a csóvához.
+        var trail: [Joint: [SIMD3<Float>]] = [:]
+    }
 
     private var upcoming: Set<Key> = []
     /// A lezáródás zenei ideje.
     private var resolved: [Key: Double] = [:]
-    private var live: [PlayerID: Smoothed] = [:]
+    var live: [PlayerID: Smoothed] = [:]
     private var lastSongTime = -Double.infinity
-    private var out: [NeonCapsule] = []
-    /// A legutóbb összeállított kép akadályai, távolról közelre.
-    private(set) var walls: [NeonWall] = []
+    private(set) var out: [NeonCapsule] = []
+    /// A legutóbb összeállított kép akadályai és alakzatai, távolról közelre.
+    var layers: [NeonLayer] = []
 
     /// - Parameter veil: 0…1, az átvezető alagútban ennyire tűnik el a díszlet.
     /// - Parameter delta: valós idő az előző képkocka óta, a kameraképes figura simításához.
     mutating func compose(_ scene: SceneState, world: World, delta: Double, veil: Double = 0) -> [NeonCapsule] {
         out.removeAll(keepingCapacity: true)
-        walls.removeAll(keepingCapacity: true)
+        layers.removeAll(keepingCapacity: true)
         let now = scene.songTime
         // újraindításnál minden részecske elvész
         if now < lastSongTime - 0.25 { upcoming = []; resolved = [:] }
@@ -105,26 +128,32 @@ struct NeonComposer {
             let ahead = item.event.time - now
             let age = item.resolvedAt.map { max(0, now - $0) } ?? 0
             let near = smooth((item.z - Highway.goneZ) / 2.1)
-            func draw(alpha: Float, strength: Float, grey: Float = 0, flash: Float = 0, dissolve: Float = 0) {
-                obstacle(item.event.move, world: world, x: x, z: item.z, tint: tint, alpha: alpha * near,
-                         strength: strength, time: now, grey: grey, flash: flash, dissolve: dissolve)
+            let targets = Target.targets(for: item.event.move)
+            func draw(_ look: Look) {
+                var look = look
+                obstacle(item.event.move, world: world, x: x, z: item.z, tint: tint, alpha: look.alpha * near, look: look)
+                // a pattanás és a hullás a célvonalnál látszik, nem a kamera orra előtt
+                let z = look.age > 0 ? max(item.z, Highway.hitZ - 0.5) : item.z
+                if look.age == 0 { look.alpha *= near }
+                shapes(item.event, targets: targets, x: x, z: z, tint: tint, look: look, scene: scene)
             }
             switch item.event.outcome {
             case .upcoming:
                 let entry = Float(min(1, max(0, Road.previewBeats - (item.event.beat - scene.beat))))
-                draw(alpha: entry, strength: 1 - 0.55 * smooth(Float((ahead - 0.15) / 2.2)))
+                draw(Look(alpha: entry, strength: 1 - 0.55 * smooth(Float((ahead - 0.15) / 2.2))))
             case .hit:
-                draw(alpha: 1, strength: 1, flash: Float(exp(-age * 3)))
+                draw(Look(alpha: 1, strength: 1, flash: Float(exp(-age * 3)), age: Float(age), hit: true))
                 // a szikrák a játékosnál maradnak, amikor a fal már elsuhant
-                burst(item.event, age: age, x: x, z: max(item.z, Highway.liveZ - 0.5), tint: tint, combo: player.combo)
+                burst(item.event, age: age, x: x, z: max(item.z, Highway.hitZ - 0.6), tint: tint, combo: player.combo)
             case .missed:
-                // elszürkül és kockákra esik szét
+                // elszürkül, lehull és szétfoszlik
                 if age < 0.8 {
-                    draw(alpha: 1, strength: 0.8, grey: smooth(Float(age / 0.15)), dissolve: Float(age / 0.8))
+                    draw(Look(alpha: 1, strength: 0.8, grey: smooth(Float(age / 0.15)), dissolve: Float(age / 0.8),
+                              age: Float(age)))
                     rubble(item.event, age: age, x: x)
                 }
             case .skipped:
-                if age < 0.4 { draw(alpha: Float(1 - age / 0.4), strength: 0.6) }
+                if age < 0.4 { draw(Look(alpha: Float(1 - age / 0.4), strength: 0.6)) }
             }
         }
 
@@ -134,14 +163,14 @@ struct NeonComposer {
         }
         if world.isWinter { snowfall(travelled: scene.road.travel(at: scene.songTime), time: now) }
         for (lane, player) in players.enumerated() {
-            skeleton(player, x: centres[lane], delta: delta)
+            limbs(player, x: centres[lane], delta: delta)
         }
         return out
     }
 
     // MARK: - alapelemek
 
-    private func smooth(_ x: Float) -> Float {
+    func smooth(_ x: Float) -> Float {
         let t = min(1, max(0, x))
         return t * t * (3 - 2 * t)
     }
@@ -237,130 +266,48 @@ struct NeonComposer {
         }
     }
 
-    // MARK: - akadály és bemutató figura
+    // MARK: - tömör akadály
 
-    private mutating func obstacle(_ move: Move, world: World, x: Float, z: Float, tint: SIMD3<Float>, alpha: Float,
-                                   strength: Float, time: Double, grey: Float, flash: Float, dissolve: Float) {
-        guard alpha > 0.004 else { return }
-        let night = NeonPalette.night
-        let shape = Obstacle(for: move)
+    private mutating func obstacle(_ move: Move, world: World, x: Float, z: Float, tint: SIMD3<Float>, alpha: Float, look: Look) {
+        guard alpha > 0.004, let block = Obstacle(for: move) else { return }
+        let night = NeonPalette.night, grey = look.grey, strength = look.strength, dissolve = look.dissolve
         func shade(_ c: SIMD3<Float>) -> SIMD3<Float> {
             let base = c + (NeonPalette.grey - c) * grey
             return night + (base - night) * (0.35 + 0.65 * strength)
         }
         let body = shade(tint), gold = shade(NeonPalette.gold)
         let glow = (0.15 + 0.45 * strength) * (1 - grey)
-        func at(_ p: SIMD2<Float>, _ depth: Float = 0) -> SIMD3<Float> { [x + p.x, p.y, z + depth] }
 
         // a padlókockán a talpnyom a tetején van
         let isBlock = move.isStomp || move == .hop
-        for tile in shape.tiles { footprint(x: x + tile, y: isBlock ? shape.high.y + 0.02 : 0.02, z: z, left: tile < 0, tint: body, gold: gold, alpha: alpha, glow: glow) }
+        for tile in block.tiles { footprint(x: x + tile, y: isBlock ? block.high.y + 0.02 : 0.02, z: z, left: tile < 0, tint: body, gold: gold, alpha: alpha, glow: glow) }
 
-        var data: [SIMD4<Float>] = [
-            [x, z, shape.depth, alpha],
+        layers.append(NeonLayer(after: out.count, content: .wall([
+            [x, z, block.depth, alpha],
             SIMD4(tint, strength),
-            [shape.low.x, shape.low.y, shape.high.x, shape.high.y],
-            [grey, dissolve, flash, Float(shape.hole.count)],
+            [block.low.x, block.low.y, block.high.x, block.high.y],
+            [grey, dissolve, look.flash, 0],
             [Float(world.pattern.rawValue), 0, 0, 0],
-        ]
-        for limb in shape.hole {
-            data.append(SIMD4(lowHalf: limb.a, highHalf: limb.b))
-            data.append([limb.radius, limb.isKey ? 1 : 0, 0, 0])
-        }
-        // az árnyaló mindig 12 testrésznyi helyet vár
-        data += Array(repeating: .zero, count: 29 - data.count)
-        walls.append(NeonWall(after: out.count, data: data))
+        ])))
 
-        if move == .jump || move == .jumpUp {
-            // talajjel: hova fogsz visszaérkezni
-            let ring: [SIMD3<Float>] = (0...20).map { k in
-                let t = Float(k) / 20 * 2 * .pi
-                return [x + cos(t) * 0.78, 0.02, z + sin(t) * 0.42]
-            }
-            polyline(ring, 0.045, gold, alpha: alpha, glow: glow)
-            for dx: Float in [-0.42, 0, 0.42] {
-                line(at([dx, 0.14]), at([dx, 0.52]), 0.032, gold, alpha: alpha, glow: glow)
-            }
-        }
-
-        // a lyuk maga mutatja a pózt; figura csak a tömör akadályokhoz kell, és találat után már nem
-        let figure = NeonFigure(move)
-        let j = figure.joints
-        let fading = alpha
-        let alpha = shape.hole.isEmpty ? alpha * max(0, 1 - 4 * (1 - flash) * (flash > 0 ? 1 : 0) - dissolve * 3) : 0
-        // hajlásnál az egész felsőtest aranyszínű, a többinél a fontos végtagok
-        let leaning = move == .leanLeft || move == .leanRight
-        func isKey(_ a: Joint, _ b: Joint) -> Bool { !leaning && figure.key.contains(b) }
-        func silhouette(radius: Float, colour: (Bool) -> SIMD3<Float>, headColour: SIMD3<Float>,
-                        alpha: Float, glow: Float) {
-            for (a, b) in Joint.bones where !isKey(a, b) {
-                line(at(j[a]!), at(j[b]!), radius, colour(false), alpha: alpha, glow: glow)
-            }
-            // törzs
-            for (a, b) in [(Joint.leftShoulder, Joint.leftHip), (.rightShoulder, .rightHip),
-                           (.leftShoulder, .rightShoulder), (.leftHip, .rightHip)] {
-                line(at(j[a]!), at(j[b]!), radius * 0.8, colour(leaning && a != .leftHip), alpha: alpha, glow: glow * 0.4)
-            }
-            let neck = j[.neck]!, root = j[.root]!
-            line(at((neck * 3 + root) / 4), at((neck + root * 3) / 4), radius * 1.55,
-                 colour(leaning), alpha: alpha, glow: 0)
-            line(at(figure.head), at(figure.head), radius * 2.35, headColour, alpha: alpha, glow: glow)
-            for (a, b) in Joint.bones where isKey(a, b) {
-                line(at(j[a]!), at(j[b]!), radius * 1.12, colour(true), alpha: alpha, glow: glow * 1.25)
-            }
-        }
-        // előbb a sötét kontúr, hogy a figura az égitest és a többi kapu előtt is elváljon
-        if alpha > 0 {
-        silhouette(radius: 0.170, colour: { _ in night }, headColour: night, alpha: alpha * 0.85, glow: 0)
-        silhouette(radius: 0.105, colour: { $0 ? gold : body }, headColour: leaning ? gold : body, alpha: alpha, glow: glow * 0.6)
-
-        // kéz- és lábfejek
-        for joint in [Joint.leftWrist, .rightWrist, .leftAnkle, .rightAnkle] {
-            let isGold = figure.key.contains(joint)
-            line(at(j[joint]!), at(j[joint]!), isGold ? 0.170 : 0.125, isGold ? gold : body,
-                 alpha: alpha, glow: glow * 0.6)
-        }
-        }
-
+        func at(_ p: SIMD2<Float>) -> SIMD3<Float> { [x + p.x, p.y, z] }
+        /// Irányjelző nyilak, merre kell mozdulni.
         func chevron(_ tip: SIMD2<Float>, _ dir: SIMD2<Float>) {
             let side = SIMD2<Float>(-dir.y, dir.x)
             for offset: Float in [0, 0.26] {
                 let t = tip - dir * offset
                 polyline([at(t - dir * 0.2 + side * 0.24), at(t), at(t - dir * 0.2 - side * 0.24)],
-                         0.052, gold, alpha: fading * (1 - min(1, dissolve * 3)), glow: glow)
-            }
-        }
-        /// Becsapódás az ököl körül.
-        func impact(_ wrist: Joint) {
-            let fist = figure.joints[wrist]!
-            let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi)), shown = fading * (1 - min(1, dissolve * 3))
-            line(at(fist), at(fist), 0.15, gold, alpha: shown, glow: glow)
-            for k in 0..<8 {
-                let a = Float(k) / 8 * 2 * .pi + .pi / 8, d = SIMD2<Float>(cos(a), sin(a))
-                line(at(fist + d * 0.28), at(fist + d * (0.42 + 0.06 * beat)), 0.032, NeonPalette.text, alpha: shown, glow: glow)
+                         0.052, gold, alpha: alpha * (1 - min(1, dissolve * 3)), glow: glow)
             }
         }
         switch move {
-        case .leanLeft: chevron([-1.38, 1.25], [-1, 0])
-        case .leanRight: chevron([1.38, 1.25], [1, 0])
+        case .jump: chevron([0, 1.25], [0, 1])
         case .stepLeft: chevron([-1.38, 1.05], [-1, 0])
         case .stepRight: chevron([1.38, 1.05], [1, 0])
-        case .squat: chevron([0, 2.18], [0, -1])
+        case .squat: chevron([0, 1.55], [0, -1])
         case .wideStance:
             chevron([-1.45, 0.75], [-1, 0])
             chevron([1.45, 0.75], [1, 0])
-        case .punchLeft, .widePunchLeft: impact(.leftWrist)
-        case .punchRight, .widePunchRight: impact(.rightWrist)
-        case .fistsLeft, .fistsRight: impact(.leftWrist); impact(.rightWrist)
-        case .clap, .clapUp:
-            let centre = SIMD2<Float>(0, move == .clap ? 1.54 : 2.76)
-            let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi))
-            line(at(centre), at(centre), 0.10, NeonPalette.text, alpha: fading * (1 - min(1, dissolve * 3)), glow: glow)
-            for degrees: Float in [50, 90, 130, 230, 270, 310] {
-                let t = degrees * .pi / 180, d = SIMD2<Float>(cos(t), sin(t))
-                line(at(centre + d * 0.24), at(centre + d * (0.42 + 0.06 * beat)), 0.032, NeonPalette.text,
-                     alpha: fading * (1 - min(1, dissolve * 3)), glow: glow)
-            }
         default: break
         }
     }
@@ -376,7 +323,12 @@ struct NeonComposer {
         case .good: 28
         case .ok, .miss: 16
         }
-        let figure = NeonFigure(event.move)
+        // a szikrák a célpontokról pattannak le, célpont nélkül a tömb tetejéről
+        var sources = Target.targets(for: event.move).map { ($0.center, SIMD2<Float>(repeating: $0.radius)) }
+        if sources.isEmpty, let block = Obstacle(for: event.move) {
+            let half = (block.high.x - block.low.x) / 2
+            sources = [([block.low.x + half, block.high.y], [half, 0.1])]
+        }
         let extra = min(30, combo / 2)
         var rng = SplitMix64(seed: UInt64(bitPattern: Int64(event.id)) &* 2_654_435_761 &+ 17)
         func unit() -> Float { Float(rng.next() >> 40) / Float(1 << 24) }
@@ -388,10 +340,9 @@ struct NeonComposer {
             let lift = (unit() - 0.5) * 2
             let size = 0.022 + unit() * 0.028
             guard t < life else { continue }
-            // a szikrák a póz körvonaláról pattannak le
-            let bone = Joint.bones[i % Joint.bones.count], along = unit()
-            let from = figure.joints[bone.0]!, to = figure.joints[bone.1]!
-            let p = from + (to - from) * along
+            let (centre, spread) = sources[i % sources.count]
+            let around = unit() * 2 * .pi
+            let p = centre + SIMD2(cos(around), sin(around)) * spread
             let start = SIMD3<Float>(x + p.x + cos(angle) * 0.2, p.y + sin(angle) * 0.2, z)
             let velocity = SIMD3<Float>(cos(angle) * speed, sin(angle) * speed + 1.2, lift)
             func position(_ t: Float) -> SIMD3<Float> {
@@ -471,58 +422,4 @@ struct NeonComposer {
             }
         }
     }
-
-    // MARK: - élő testhelyzet
-
-    private mutating func skeleton(_ player: SceneState.Player, x: Float, delta: Double) {
-        guard let pose = player.pose, let center = pose.center else {
-            live[player.id] = nil
-            return
-        }
-        let old = live[player.id]
-        var torso = old?.torso
-        if let neck = pose[.neck], let root = pose[.root] {
-            let d = neck - root, length = (d.x * d.x + d.y * d.y).squareRoot()
-            if length > 0.02 { torso = torso.map { $0 + (length - $0) * ease(delta, 0.6) } ?? length }
-        }
-        guard let torso else { return }
-
-        var points: [Joint: SIMD2<Double>] = [:]
-        for (joint, p) in pose.points {
-            if let previous = old?.points[joint] {
-                points[joint] = previous + (p - previous) * ease(delta, 0.06)
-            } else {
-                points[joint] = p
-            }
-        }
-        // a padló gyorsan lejjebb, lassan feljebb követ, így az ugrás és a guggolás is látszik
-        let ankles = [points[.leftAnkle], points[.rightAnkle]].compactMap { $0?.y }
-        let measured = ankles.min() ?? (points[.root] ?? center).y - 1.55 * torso
-        var floor = old?.floor ?? measured
-        floor += (measured - floor) * ease(delta, measured < floor ? 0.1 : 1.4)
-        live[player.id] = Smoothed(points: points, torso: torso, floor: floor)
-
-        let unit = 0.43 / torso
-        let middle = (points[.root] ?? points[.neck] ?? center).x
-        func at(_ p: SIMD2<Double>) -> SIMD3<Float> {
-            [x + Float((p.x - middle) * unit), Float((p.y - floor) * unit) + 0.06, Highway.liveZ]
-        }
-        let tint = NeonPalette.player(player.id)
-        let color = tint + (NeonPalette.text - tint) * 0.45
-        for (a, b) in Joint.bones {
-            guard let pa = points[a], let pb = points[b] else { continue }
-            line(at(pa), at(pb), 0.052, NeonPalette.night, alpha: 0.55, glow: 0)
-            line(at(pa), at(pb), 0.030, color, alpha: 0.8, glow: 0.7)
-        }
-        if let head = points[.nose] ?? points[.neck].map({ $0 + [0, torso * 0.4] }) {
-            let c = at(head)
-            let ring: [SIMD3<Float>] = (0...14).map { k in
-                let a = Float(k) / 14 * 2 * .pi
-                return c + [cos(a) * 0.16, sin(a) * 0.16, 0]
-            }
-            polyline(ring, 0.026, color, alpha: 0.8, glow: 0.6)
-        }
-    }
-
-    private func ease(_ delta: Double, _ tau: Double) -> Double { 1 - exp(-max(0, delta) / tau) }
 }

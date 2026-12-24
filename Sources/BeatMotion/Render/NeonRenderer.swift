@@ -15,6 +15,9 @@ struct NeonPipeline {
     let background: any MTLRenderPipelineState
     let capsules: any MTLRenderPipelineState
     let walls: any MTLRenderPipelineState
+    let sprites: any MTLRenderPipelineState
+    /// A szembe jövő alakzatok képei.
+    let atlas: any MTLTexture
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
@@ -42,10 +45,16 @@ struct NeonPipeline {
             background = try state("backVertex", "backFragment", blend: false)
             capsules = try state("capsuleVertex", "capsuleFragment", blend: true)
             walls = try state("wallVertex", "wallFragment", blend: true)
+            sprites = try state("spriteVertex", "spriteFragment", blend: true)
         } catch {
             NSLog("BeatMotion: a Metal árnyalók nem fordultak le: \(error)")
             return nil
         }
+        guard let atlas = SpriteAtlas.texture(device: device, queue: queue) else {
+            NSLog("BeatMotion: az alakzatok képe nem készült el")
+            return nil
+        }
+        self.atlas = atlas
         self.device = device
         self.queue = queue
     }
@@ -107,7 +116,7 @@ final class NeonRenderer {
         encoder.setRenderPipelineState(pipeline.background)
         encoder.setFragmentBytes(&uniforms, length: size, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        // a falak a mögöttük lévő szakaszok után, az előttük lévők előtt következnek
+        // a falak és alakzatok a mögöttük lévő szakaszok után, az előttük lévők előtt következnek
         let skipped = list.count - count
         var drawn = 0
         func drawCapsules(upTo end: Int) {
@@ -120,15 +129,23 @@ final class NeonRenderer {
                                    instanceCount: end - drawn, baseInstance: drawn)
             drawn = end
         }
-        for wall in composer.walls {
-            drawCapsules(upTo: wall.after - skipped)
-            let length = wall.data.count * MemoryLayout<SIMD4<Float>>.stride
-            encoder.setRenderPipelineState(pipeline.walls)
+        for layer in composer.layers {
+            drawCapsules(upTo: layer.after - skipped)
             encoder.setVertexBytes(&uniforms, length: size, index: 0)
-            encoder.setVertexBytes(wall.data, length: length, index: 1)
             encoder.setFragmentBytes(&uniforms, length: size, index: 0)
-            encoder.setFragmentBytes(wall.data, length: length, index: 1)
-            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            switch layer.content {
+            case .wall(let data):
+                let length = data.count * MemoryLayout<SIMD4<Float>>.stride
+                encoder.setRenderPipelineState(pipeline.walls)
+                encoder.setVertexBytes(data, length: length, index: 1)
+                encoder.setFragmentBytes(data, length: length, index: 1)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            case .sprites(let sprites):
+                encoder.setRenderPipelineState(pipeline.sprites)
+                encoder.setVertexBytes(sprites, length: sprites.count * MemoryLayout<NeonSprite>.stride, index: 1)
+                encoder.setFragmentTexture(pipeline.atlas, index: 0)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: sprites.count)
+            }
         }
         drawCapsules(upTo: count)
         encoder.endEncoding()
