@@ -37,7 +37,7 @@ import Testing
         #expect(Obstacle(for: .wideStance).tiles.count == 2)
         #expect(Obstacle(for: .wideStance).high.y < 0.7)
         // lapos kocka a padlón: rá kell lépni
-        #expect(Obstacle(for: .stompLeft).high.y < 0.25 && Obstacle(for: .stompLeft).high.x < 0)
+        #expect(Obstacle(for: .stompLeft).high.y < 0.4 && Obstacle(for: .stompLeft).high.x < 0)
         #expect(Obstacle(for: .stompRight).low.x > 0 && Obstacle(for: .hop).tiles.count == 2)
         #expect(!Obstacle(for: .leftHandUp).hole.isEmpty)
         #expect(Obstacle(for: .leftHandUp).hole.contains { $0.isKey && $0.a.x < 0 })

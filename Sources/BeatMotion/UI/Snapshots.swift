@@ -24,7 +24,8 @@ enum UISnapshots {
     }
 
     /// `--obstacle-snapshots <mappa>`: minden mozdulat akadálya távolról, közelről és átfutás közben.
-    static func obstacles(into directory: URL) {
+    /// - Parameter only: csak ezt a helyszínt (vagy `helyek`: mindet) rajzolja ki, akadályok nélkül.
+    static func obstacles(into directory: URL, only: String? = nil) {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let shots: [(String, Double, SceneState.Event.Outcome, Int)] = [
@@ -32,7 +33,7 @@ enum UISnapshots {
                 ("3-talalat", -0.35, .hit(.perfect), 30), ("4-hiba", -0.35, .missed, 0),
             ]
             var slowest = 0.0
-            for move in Move.allCases {
+            for move in Move.allCases where only == nil {
                 for (name, ahead, outcome, combo) in shots {
                     let time = try SceneSnapshot.png(of: .obstacle(move, ahead: ahead, outcome: outcome, combo: combo),
                                           width: 1920, height: 1080,
@@ -40,14 +41,25 @@ enum UISnapshots {
                     slowest = max(slowest, time)
                 }
             }
-            for beat in [120.0, 127.0, 129.0, 136.0, 264.0] {
+            for beat in [56.0, 63.0, 65.0, 72.0, 136.0] where only == nil {
                 var scene = SceneState.demo(time: beat / 2, seed: 7)
                 scene.isTouring = true
                 try SceneSnapshot.png(of: scene, width: 960, height: 540,
                                       at: directory.appending(path: "vilag-\(1000 + Int(beat)).png"))
             }
+            // minden helyszín egy és két játékossal
+            for place in World.Place.allCases where place != .retro && [nil, "helyek", "\(place)"].contains(only) {
+                for players in 1...2 {
+                    var scene = SceneState.demo(time: 40.2 + Double(players) * 7.3, playerCount: players, seed: 7)
+                    scene.place = place
+                    let time = try SceneSnapshot.png(of: scene, width: 1920, height: 1080,
+                                                     at: directory.appending(path: "hely-\(place)-\(players).png"))
+                    print(String(format: "%@ %d: %.1f ms", "\(place)", players, time * 1000))
+                    slowest = max(slowest, time)
+                }
+            }
             // a három téli táj, egy és két játékossal
-            for (i, beat) in [40.0, 139.0, 269.0, 301.0].enumerated() {
+            for (i, beat) in [40.0, 75.0, 141.0, 173.0].enumerated() where only == nil {
                 var scene = SceneState.demo(time: beat / 2 + 0.2, playerCount: 2 - i % 2, seed: 7, isWinter: true)
                 scene.isTouring = true
                 slowest = max(slowest, try SceneSnapshot.png(of: scene, width: 1920, height: 1080,

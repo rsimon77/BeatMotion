@@ -31,6 +31,8 @@ struct SceneState {
     var sound = SoundProfile.neutral
     /// Havas, karácsonyi világ.
     var isWinter = false
+    /// Csak ellenőrző képekhez: ezen a helyszínen vagyunk.
+    var place: World.Place?
     /// Hosszú zenénél új világokba visz az út.
     var isTouring = false
     /// Ezeknél az ütéseknél lépett valaki új fokozatra; ott is új világ jön.

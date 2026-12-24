@@ -167,6 +167,8 @@ import Testing
         }
         #expect(WorldTour.leg(atBeat: 38, levels: [40, 90.5]).index == 0)
         #expect(WorldTour.leg(atBeat: 60, levels: [40, 90.5]).index == 1)
-        #expect(WorldTour.leg(atBeat: 100, levels: [40, 90.5]).index == 2)
+        // a fokozatok között a rendes, 64 ütésenkénti váltás is megjön
+        #expect(WorldTour.leg(atBeat: 80, levels: [40, 90.5]).index == 2)
+        #expect(WorldTour.leg(atBeat: 100, levels: [40, 90.5]).index == 3)
     }
 }

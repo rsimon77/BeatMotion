@@ -57,6 +57,8 @@ final class GameSession {
     @ObservationIgnored private var rounds: [PlayerRound]
     @ObservationIgnored private var goals: [LevelGoal]
     @ObservationIgnored private var levelBeats: [Double] = []
+    /// Ennek a játéknak a száma; a mozdulatok és a helyszínek sorrendje függ tőle.
+    @ObservationIgnored private var play: UInt64 = 0
     /// Itt kezdődik a tánc a zenében.
     @ObservationIgnored private let danceStart: Double
     @ObservationIgnored private var tracker: PlayerTracker
@@ -208,7 +210,7 @@ final class GameSession {
                                      pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
         }
         return SceneState(songTime: time, beat: grid.beat(at: time), players: states,
-                          seed: song.seed, sound: song.sound ?? .neutral, isWinter: song.isWinter, isTouring: true, levelBeats: levelBeats,
+                          seed: song.seed &+ play, sound: song.sound ?? .neutral, isWinter: song.isWinter, isTouring: true, levelBeats: levelBeats,
                           loudness: phase == .playing ? listener?.loudness : nil)
     }
 
@@ -251,8 +253,8 @@ final class GameSession {
         grid = song.grid ?? grid
         levelBeats = []
         announcement = nil
-        // minden játék új koreográfia, de a két játékos ugyanazt táncolja
-        let play = UInt64.random(in: 0...UInt64(UInt32.max))
+        // minden játék új koreográfia és új útvonal, de a két játékos ugyanazt táncolja
+        play = UInt64.random(in: 0...UInt64(UInt32.max))
         for i in rounds.indices {
             rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed, play: play,
                                jumping: settings.jumpingAllowed, start: danceStart)

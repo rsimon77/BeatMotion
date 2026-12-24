@@ -32,13 +32,13 @@ public struct Obstacle: Sendable {
         case .jump:
             (low, high) = ([-w, 0], [w, 0.5])
         case .stompLeft:
-            (low, high) = ([-0.90, 0], [-0.06, 0.2])
+            (low, high) = ([-0.90, 0], [-0.06, 0.34])
             tiles = [-0.48]
         case .stompRight:
-            (low, high) = ([0.06, 0], [0.90, 0.2])
+            (low, high) = ([0.06, 0], [0.90, 0.34])
             tiles = [0.48]
         case .hop:
-            (low, high) = ([-0.90, 0], [0.90, 0.2])
+            (low, high) = ([-0.90, 0], [0.90, 0.34])
             tiles = [-0.48, 0.48]
         case .squat:
             (low, high) = ([-w, 2.02], [w, h])

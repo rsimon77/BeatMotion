@@ -61,7 +61,7 @@ final class NeonRenderer {
     private var index = 0
     private var composer = NeonComposer()
     private var world = World(seed: 1, sound: .neutral)
-    private var worldSeed: UInt64 = 1
+    private var worldSeed: UInt64?
     /// Az utoljára elkészült képkocka GPU-ideje (mp).
     let gpuTime = OSAllocatedUnfairLock(initialState: 0.0)
 
@@ -84,9 +84,11 @@ final class NeonRenderer {
         }
         let leg = scene.isTouring ? WorldTour.leg(atBeat: scene.beat, levels: scene.levelBeats) : (index: 0, veil: 0)
         let seed = scene.seed &+ UInt64(leg.index) &* 7_919
-        if seed != worldSeed || scene.sound != world.sound || scene.isWinter != world.isWinter {
+        if seed != worldSeed || scene.sound != world.sound || scene.isWinter != world.isWinter
+            || (scene.place.map { $0 != world.place } ?? false) {
             worldSeed = seed
-            world = World(seed: seed, sound: scene.sound, isWinter: scene.isWinter, leg: leg.index)
+            world = scene.place.map { World(place: $0, seed: seed, sound: scene.sound) }
+                ?? World(seed: scene.seed, sound: scene.sound, isWinter: scene.isWinter, leg: leg.index)
         }
         index = (index + 1) % buffers.count
         let buffer = buffers[index]
@@ -172,6 +174,6 @@ final class NeonRenderer {
                     Float(world.road.rawValue), Float(world.skyExtra.rawValue)],
             sound: [Float(sound.energy), Float(sound.bass), Float(sound.brightness), Float(sound.punch)],
             extra: [world.variation, world.sunOffset, Float(veil), Float(loudness)],
-            season: [world.isWinter ? 1 : 0, 0, 0, 0])
+            season: [world.isWinter ? 1 : 0, Float(world.place.rawValue), 0, 0])
     }
 }

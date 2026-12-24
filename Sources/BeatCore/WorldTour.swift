@@ -1,9 +1,9 @@
 import Foundation
 
-/// Hosszú zenénél nagyjából percenként új világba visz az út. A váltás ütemhatáron,
+/// Hosszú zenénél félpercenként új világba visz az út. A váltás ütemhatáron,
 /// lágy elsötétülés alatt történik.
 public enum WorldTour {
-    private static let beatsPerWorld = 128.0
+    private static let beatsPerWorld = 64.0
     private static let fade = 1.5
 
     /// `veil`: 0 = teljes fény, 1 = a váltás pillanata. `levels`: ezeknél az ütéseknél új fokozat, vele új világ jön.

@@ -10,7 +10,8 @@ enum BeatMotionMain {
             UISnapshots.run(into: URL(filePath: arguments[i + 1], directoryHint: .isDirectory),
                             only: i + 2 < arguments.count ? arguments[i + 2] : nil)
         } else if let i = arguments.firstIndex(of: "--obstacle-snapshots"), i + 1 < arguments.count {
-            UISnapshots.obstacles(into: URL(filePath: arguments[i + 1]))
+            UISnapshots.obstacles(into: URL(filePath: arguments[i + 1]),
+                                  only: i + 2 < arguments.count ? arguments[i + 2] : nil)
         } else if let i = arguments.firstIndex(of: "--analyze"), i + 2 < arguments.count {
             // Rejtett kapcsoló: egy klip végighallgatása halkan, a teljes ritmus elmentése a zenetárba.
             ClipAnalysis.run(videoID: arguments[i + 1], report: URL(filePath: arguments[i + 2]),

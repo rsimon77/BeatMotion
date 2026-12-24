@@ -14,7 +14,7 @@ struct Uniforms {
     float4 style;   // égitest, horizont, útminta, égi extra
     float4 sound;   // energia, mély, csillogás, ütősség
     float4 extra;   // világ saját száma 0…1, nap eltolása, elsötétülés világváltáskor, a zene ereje 0…1
-    float4 season;  // tél 0/1
+    float4 season;  // tél 0/1, helyszín sorszáma (0: véletlen retro világ)
 };
 
 // MARK: - háttér
@@ -419,7 +419,13 @@ static float3 horizon(float3 col, float2 q, constant Uniforms& u) {
     return col;
 }
 
+\(cityPlacesShader)
+\(naturePlacesShader)
+
 static float3 sky(float2 q, float2 frag, constant Uniforms& u) {
+    int place = int(u.season.y + 0.5);
+    if (place >= 6) return natureSky(place, q, frag, u);
+    if (place >= 1) return citySky(place, q, frag, u);
     float brightness = u.sound.z;
     float3 col = mix(u.skyLow.rgb * (0.85 + 0.4 * brightness), u.skyTop.rgb, smoothstep(0.0, 0.6, q.y));
     col += u.glow.rgb * 0.24 * exp(-q.y * 9.0);
@@ -479,6 +485,15 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
         col += (glint > 0.94 ? 1.0 : 0.0) * exp(-dot(gf, gf) * 40.0) * float3(0.8, 0.9, 1.0) * 0.5 * detail;
         grid = mix(grid, u.skyLow.rgb, 0.5);
     }
+    int place = int(u.season.y + 0.5);
+    float gridStrength = 1.0;
+    if (place > 0) {
+        // a helyszín saját talaja; a .w a neonrács ereje rajta
+        float4 terrain = place >= 6 ? natureGround(place, x, z + u.cam.w, px, pz, detail, u)
+                                    : cityGround(place, x, z + u.cam.w, px, pz, detail, u);
+        col = mix(base, terrain.rgb, fade);
+        gridStrength = terrain.w;
+    }
     float gx = abs(fract(x / 2.6 + 0.5) - 0.5) * 2.6;
     float across = dz;
     if (punch < 0.45) {
@@ -494,7 +509,7 @@ static float3 ground(float2 ndc, constant Uniforms& u) {
     float beat = min(beatFlow, 1 - beatFlow) * 6.0;
     col += mix(grid, u.glow.rgb, 0.5) * neonLine(beat, 0.07, pz) * (0.34 + 0.30 * pulse) * detail * fade;
     col += u.glow.rgb * neonLine(bar, 0.12, pz) * (0.45 + 0.35 * pulse) * detail * fade;
-    col += grid * (neonLine(gx, 0.018, px) * 0.36 + neonLine(across, 0.022, pz) * (0.28 + 0.12 * pulse) * detail) * fade;
+    col += gridStrength * grid * (neonLine(gx, 0.018, px) * 0.36 + neonLine(across, 0.022, pz) * (0.28 + 0.12 * pulse) * detail) * fade;
 
     int count = int(u.misc.z + 0.5);
     float half_ = u.lane.z;

@@ -9,6 +9,14 @@ struct World: Equatable {
     enum RoadStyle: Int, CaseIterable { case lines, checker, chevrons, waves, diamonds }
     enum SkyExtra: Int, CaseIterable { case comets, aurora, lasers, ceiling }
     enum Roadside: Int, CaseIterable { case pylons, arches, rings, crystals, icePalace, lightTrain, iceRink }
+    /// Névvel bíró helyszínek saját éggel, tájjal és út menti díszlettel. A `retro` a fenti elemekből véletlenül
+    /// összerakott világ. A sorszám az árnyalónak is szól.
+    enum Place: Int, CaseIterable {
+        case retro
+        case parisStreet, moonCity, goldenTower, candyLand, lightTunnel          // CityPlaces
+        case crystalCave, neonForest, underwater, canyon, spaceStation           // NaturePlaces
+        var isCity: Bool { (1...5).contains(rawValue) }
+    }
     /// Az akadályok csíkozása.
     enum Pattern: Int, CaseIterable { case diagonal, waves, chevrons, checker, sunburst }
 
@@ -45,7 +53,20 @@ struct World: Equatable {
     ]
     private static let winterRoadsides: [Roadside] = [.icePalace, .lightTrain, .iceRink]
 
+    static func palette(of place: Place) -> Palette { cityPalettes[place] ?? naturePalettes[place] ?? Palette.all[0] }
+
+    /// A körút sorrendje: minden helyszín egyszer, köztük kétszer egy-egy véletlen retro világ.
+    private static func places(seed: UInt64) -> [Place] {
+        var rng = SplitMix64(seed: seed &+ 0x9_1ACE)
+        var tour = Place.allCases.filter { $0 != .retro }.shuffled(using: &rng)
+        let first = Int(rng.next() % 6)
+        tour.insert(.retro, at: first)
+        tour.insert(.retro, at: first + 6)
+        return tour
+    }
+
     var isWinter = false
+    var place = Place.retro
     var palette: Palette
     var celestial: Celestial
     var horizon: Horizon
@@ -63,8 +84,14 @@ struct World: Equatable {
     /// A távoli útszakasz legnagyobb oldalkilengése méterben.
     var curve: Double { 0.5 + 3.2 * sound.energy }
 
-    /// - Parameter leg: hányadik világ a zenén belül; télen ebben a sorrendben jönnek a tájak.
+    /// - Parameter leg: hányadik világ a zenén belül; a helyszínek egymás után, télen a téli tájak jönnek.
     init(seed: UInt64, sound: SoundProfile, isWinter: Bool = false, leg: Int = 0) {
+        let tour = Self.places(seed: seed)
+        self.init(place: isWinter ? .retro : tour[leg % tour.count], seed: seed &+ UInt64(leg) &* 7_919, sound: sound,
+                  isWinter: isWinter, leg: leg)
+    }
+
+    init(place: Place, seed: UInt64, sound: SoundProfile, isWinter: Bool = false, leg: Int = 0) {
         var rng = SplitMix64(seed: seed)
         func unit() -> Double { Double(rng.next() >> 11) * 0x1p-53 }
         func pick<T>(_ all: [T], weight: (Int) -> Double = { _ in 1 }) -> T {
@@ -95,6 +122,8 @@ struct World: Equatable {
         }
         variation = Float(unit())
         sunOffset = Float(unit() - 0.5)
+        self.place = place
+        if place != .retro { palette = Self.palette(of: place) }
         guard isWinter else { return }
         self.isWinter = true
         let place = leg % Self.winterRoadsides.count

@@ -181,6 +181,12 @@ struct NeonComposer {
                            roadside: world.roadside)
                 continue
             }
+            if world.place != .retro {
+                let stop = Stop(index: Stop.index(Int(first) + i), z: z, edge: edge, fade: fade, beat: beat, time: Float(scene.songTime))
+                if world.place.isCity { cityStop(stop, place: world.place, palette: palette) }
+                else { natureStop(stop, place: world.place, palette: palette) }
+                continue
+            }
             for side: Float in [-1, 1] {
                 let x = side * (edge + 1.3 + r1 * 1.1)
                 func p(_ dx: Float, _ y: Float) -> SIMD3<Float> { [x + side * dx, y, z] }
