@@ -21,7 +21,8 @@ import Testing
 
     @Test func mirroredMovesNeedTheOppositePose() {
         for (left, right) in [(Move.leftHandUp, Move.rightHandUp), (.leanLeft, .leanRight), (.stepLeft, .stepRight),
-                              (.punchLeft, .punchRight), (.clap, .clapUp)] {
+                              (.punchLeft, .punchRight), (.clap, .clapUp), (.stompLeft, .stompRight),
+                              (.fistsLeft, .fistsRight), (.kneeLeft, .kneeRight), (.widePunchLeft, .widePunchRight)] {
             #expect(Obstacle(for: left).clearance(of: NeonFigure(right)) < 0)
             #expect(Obstacle(for: right).clearance(of: NeonFigure(left)) < 0)
         }
@@ -35,6 +36,9 @@ import Testing
         #expect(Obstacle(for: .stepLeft).tiles.allSatisfy { $0 < 0 })
         #expect(Obstacle(for: .wideStance).tiles.count == 2)
         #expect(Obstacle(for: .wideStance).high.y < 0.7)
+        // lapos kocka a padlón: rá kell lépni
+        #expect(Obstacle(for: .stompLeft).high.y < 0.25 && Obstacle(for: .stompLeft).high.x < 0)
+        #expect(Obstacle(for: .stompRight).low.x > 0 && Obstacle(for: .hop).tiles.count == 2)
         #expect(!Obstacle(for: .leftHandUp).hole.isEmpty)
         #expect(Obstacle(for: .leftHandUp).hole.contains { $0.isKey && $0.a.x < 0 })
         #expect(!Obstacle(for: .leftHandUp).hole.contains { $0.isKey && $0.a.x > 0 })

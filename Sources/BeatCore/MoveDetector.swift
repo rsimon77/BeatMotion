@@ -10,6 +10,9 @@ public struct MoveDetector: Sendable {
     private struct Place: Sendable { var time: Double, root: Double, neck: Double, ankles: Double? }
     /// A játékos helye az utolsó 0,6 mp-ben.
     private var path: [Place] = []
+    /// A két boka magasságkülönbsége az utolsó 6,5 mp-ben; a közepe mutatja, hogyan áll a játékos.
+    /// Így a 3 mp-ig fent tartott térd még nem válik megszokottá.
+    private var feet: [(time: Double, lift: Double)] = []
 
     public init(calibration: Calibration) { base = calibration }
 
@@ -37,6 +40,14 @@ public struct MoveDetector: Sendable {
                        right: isPunching(pose, .rightWrist, .rightElbow, other: .leftWrist, torso: t))
         // két kinyújtott kar nem ütés
         if punches.left != punches.right { moves.insert(punches.left ? .punchLeft : .punchRight) }
+        if let neck = pose[.neck], let left = pose[.leftWrist], let right = pose[.rightWrist] {
+            if punches.left, punches.right, right.x - left.x > 1.2 * t { moves.insert(.armsOut) }
+            // mindkét ököl a test egyik oldalán, mellmagasságban vagy följebb
+            if min(left.y, right.y) > neck.y - 0.6 * t {
+                if max(left.x, right.x) < neck.x - 0.25 * t { moves.insert(.fistsLeft) }
+                if min(left.x, right.x) > neck.x + 0.25 * t { moves.insert(.fistsRight) }
+            }
+        }
         if isClapping(pose, torso: t) {
             moves.insert(.clap)
             if moves.contains(.bothHandsUp) { moves.insert(.clapUp) }
@@ -44,7 +55,9 @@ public struct MoveDetector: Sendable {
         let legs = legMoves(pose, torso: t)
         let isStuck = isStuck(legs, at: pose.time)
         if !isStuck { moves.formUnion(legs) }
+        if legs.isEmpty { moves.formUnion(stomps(pose, torso: t)) }
         if moves.isEmpty || isStuck { adapt(to: pose) }
+        moves.formUnion(combined(moves))
         // A lépés után a testméretek is változhatnak, ezért az alaphelyzet közben is követ.
         moves.formUnion(stepMoves(pose, torso: t))
         lastTime = pose.time
@@ -63,8 +76,50 @@ public struct MoveDetector: Sendable {
         if sees(.neck, .leftWrist) { moves.insert(.punchLeft) }
         if sees(.neck, .rightWrist) { moves.insert(.punchRight) }
         if sees(.neck, .root) { moves.formUnion([.leanLeft, .leanRight, .stepLeft, .stepRight, .jump]) }
-        if base.ankleHeight != nil, sees(.root, .leftAnkle, .rightAnkle) { moves.formUnion([.wideStance, .squat]) }
+        if sees(.neck, .root) { moves.insert(.hop) }
+        if sees(.neck, .leftWrist, .rightWrist) {
+            moves.formUnion([.armsOut, .fistsLeft, .fistsRight])
+            if sees(.root) { moves.insert(.jumpUp) }
+        }
+        if base.ankleHeight != nil, sees(.root, .leftAnkle, .rightAnkle) {
+            moves.formUnion([.wideStance, .squat, .stompLeft, .stompRight])
+            if sees(.neck, .leftWrist) { moves.insert(.widePunchLeft) }
+            if sees(.neck, .rightWrist) { moves.insert(.widePunchRight) }
+            if sees(.neck, .leftWrist, .rightWrist) { moves.formUnion([.star, .squatUp, .kneeLeft, .kneeRight]) }
+        }
         return moves
+    }
+
+    /// Láb és kéz egyszerre. A térdemelésnél bármelyik magas kéz jó.
+    private func combined(_ m: Set<Move>) -> Set<Move> {
+        var moves: Set<Move> = []
+        let handUp = !m.isDisjoint(with: [.leftHandUp, .rightHandUp, .bothHandsUp])
+        if m.contains(.wideStance) {
+            if m.contains(.bothHandsUp) { moves.insert(.star) }
+            if m.contains(.punchLeft) { moves.insert(.widePunchLeft) }
+            if m.contains(.punchRight) { moves.insert(.widePunchRight) }
+        }
+        if m.contains(.squat), m.contains(.bothHandsUp) { moves.insert(.squatUp) }
+        if m.contains(.jump), m.contains(.bothHandsUp) { moves.insert(.jumpUp) }
+        if m.contains(.stompLeft), handUp { moves.insert(.kneeLeft) }
+        if m.contains(.stompRight), handUp { moves.insert(.kneeRight) }
+        return moves
+    }
+
+    /// Tappantás: az egyik láb a megszokott álláshoz képest megemelkedik, vagy oldalra kilép a lapra.
+    private mutating func stomps(_ pose: BodyPose, torso t: Double) -> Set<Move> {
+        guard base.ankleHeight != nil, let root = pose[.root],
+              let left = pose[.leftAnkle], let right = pose[.rightAnkle] else { return [] }
+        let lift = left.y - right.y
+        feet.removeAll { $0.time < pose.time - 6.5 || $0.time > pose.time }
+        feet.append((pose.time, lift))
+        let usual = feet.map(\.lift).sorted()[(feet.count - 1) / 2]
+        if lift - usual > 0.14 * t { return [.stompLeft] }
+        if usual - lift > 0.14 * t { return [.stompRight] }
+        let out = (left: root.x - left.x, right: right.x - root.x)
+        if out.left > 0.55 * t, out.right < 0.35 * t { return [.stompLeft] }
+        if out.right > 0.55 * t, out.left < 0.35 * t { return [.stompRight] }
+        return []
     }
 
     private func legMoves(_ pose: BodyPose, torso t: Double) -> Set<Move> {
@@ -74,11 +129,12 @@ public struct MoveDetector: Sendable {
               let left = pose[.leftAnkle], let right = pose[.rightAnkle] else {
             // Boka nélkül (elmosódott vagy a képen kívül van) az egész felsőtestnek kell emelkednie.
             guard let neck = pose[.neck] else { return [] }
-            return min(rise, neck.y - base.hipHeight - t) > 0.16 * t ? [.jump] : []
+            return min(rise, neck.y - base.hipHeight - t) > 0.16 * t ? [.jump, .hop] : []
         }
         if abs(left.x - right.x) > 1.05 * t { return [.wideStance] }
-        if root.y - ankle < 0.76 * (base.hipHeight - baseAnkle) { return [.squat] }
-        if ankle > baseAnkle + 0.13 * t, rise > 0.13 * t { return [.jump] }
+        // az alacsonyabb láb számít, a felemelt térd nem guggolás
+        if root.y - min(left.y, right.y) < 0.76 * (base.hipHeight - baseAnkle) { return [.squat] }
+        if ankle > baseAnkle + 0.13 * t, rise > 0.13 * t { return [.jump, .hop] }
         return []
     }
 

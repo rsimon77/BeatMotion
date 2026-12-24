@@ -3,16 +3,14 @@ import Testing
 @testable import BeatCore
 
 @Suite struct StrongBeatTests {
-    /// Az akadályok négyes ütemrácsra esnek: ritkán az ütem elejére, sűrűbben a felére, csak a legsűrűbb pályán máshová.
+    /// Az akadályok ütésekre esnek, a legkönnyebb fokozaton csak minden másodikra.
     @Test(arguments: Difficulty.allCases, [96.0, 128, 140]) func obstaclesLandOnTheStrongBeats(d: Difficulty, bpm: Double) {
         let grid = BeatGrid(bpm: bpm, anchors: [0.4], confidence: 1)
         for seed in 0..<10 as Range<UInt64> {
             let beats = Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: Set(Move.allCases), seed: seed).events.map(\.beat)
             #expect(beats.allSatisfy { $0 == $0.rounded() }, "mindig egész ütésre")
-            let strong = beats.filter { $0.truncatingRemainder(dividingBy: 4) == 0 }.count
             let half = beats.filter { $0.truncatingRemainder(dividingBy: 2) == 0 }.count
-            if d == .kids, bpm >= 120 { #expect(strong == beats.count) }
-            if d != .normal { #expect(half == beats.count) }
+            if d == .kids { #expect(half == beats.count) }
         }
     }
 

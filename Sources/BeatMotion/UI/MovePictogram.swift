@@ -62,6 +62,41 @@ struct MovePictogram: View {
                 left = [(30, 34), (8, 34)]; right = [(68, 48), (58, 38)]
             case .punchRight:
                 right = [(70, 34), (92, 34)]; left = [(32, 48), (42, 38)]
+            case .stompLeft, .stompRight, .kneeLeft, .kneeRight:
+                // felemelt láb, alatta a kocka
+                let side = move == .stompLeft || move == .kneeLeft ? -1.0 : 1.0
+                func at(_ x: Double, _ y: Double) -> (Double, Double) { (50 + side * x, y) }
+                let raised = [at(24, 60), at(22, 78)]
+                if side < 0 { legLeft = raised } else { legRight = raised }
+                if move == .kneeLeft { right = upRight } else if move == .kneeRight { left = upLeft }
+                else { extra = [[at(10, 95), at(38, 95)]]; if side < 0 { legRight = [(56, 77), (57, 94)] } else { legLeft = [(44, 77), (43, 94)] } }
+            case .hop:
+                head = (50, 12); neck = (50, 24); hip = (50, 48)
+                left = [(34, 32), (22, 42)]; right = [(66, 32), (78, 42)]
+                legLeft = [(41, 62), (38, 77)]; legRight = [(59, 62), (62, 77)]
+                extra = [[(18, 95), (43, 95)], [(57, 95), (82, 95)]]
+            case .armsOut:
+                left = [(30, 34), (8, 34)]; right = [(70, 34), (92, 34)]
+            case .fistsLeft:
+                left = [(28, 38), (10, 26)]; right = [(46, 46), (24, 42)]
+            case .fistsRight:
+                right = [(72, 38), (90, 26)]; left = [(54, 46), (76, 42)]
+            case .star:
+                left = upLeft; right = upRight
+                legLeft = [(32, 76), (18, 94)]; legRight = [(68, 76), (82, 94)]
+            case .widePunchLeft, .widePunchRight:
+                legLeft = [(32, 76), (18, 94)]; legRight = [(68, 76), (82, 94)]
+                if move == .widePunchLeft { left = [(30, 34), (8, 34)]; right = [(68, 48), (58, 38)] }
+                else { right = [(70, 34), (92, 34)]; left = [(32, 48), (42, 38)] }
+            case .squatUp:
+                head = (50, 34); neck = (50, 47); hip = (50, 70)
+                left = [(30, 36), (26, 14)]; right = [(70, 36), (74, 14)]
+                legLeft = [(27, 70), (34, 94)]; legRight = [(73, 70), (66, 94)]
+            case .jumpUp:
+                head = (50, 22); neck = (50, 32); hip = (50, 54)
+                left = [(33, 22), (28, 4)]; right = [(67, 22), (72, 4)]
+                legLeft = [(34, 64), (40, 78)]; legRight = [(66, 64), (60, 78)]
+                extra = [[(32, 95), (68, 95)]]
             case .stepLeft, .stepRight:
                 // Oldalra kilépő láb és egy nagy nyíl a lépés irányába.
                 let side = move == .stepLeft ? -1.0 : 1.0

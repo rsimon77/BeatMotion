@@ -251,8 +251,10 @@ final class GameSession {
         grid = song.grid ?? grid
         levelBeats = []
         announcement = nil
+        // minden játék új koreográfia, de a két játékos ugyanazt táncolja
+        let play = UInt64.random(in: 0...UInt64(UInt32.max))
         for i in rounds.indices {
-            rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed,
+            rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed, play: play,
                                jumping: settings.jumpingAllowed, start: danceStart)
             goals[i] = LevelGoal()
             players[i].difficulty = rounds[i].difficulty

@@ -142,7 +142,7 @@ func standing(x: Double = 0.9, time: Double = 0, scale: Double = 1, legs: Bool =
         #expect(try active(scale: scale) { p in
             for j in p.keys where ![.leftAnkle, .rightAnkle].contains(j) { p[j]!.y -= 0.1 }
         } == [.squat])
-        #expect(try active(scale: scale) { p in for j in p.keys { p[j]!.y += 0.06 } } == [.jump])
+        #expect(try active(scale: scale) { p in for j in p.keys { p[j]!.y += 0.06 } } == [.jump, .hop])
         #expect(try active(scale: scale) { p in
             for j in [Joint.neck, .nose, .leftShoulder, .rightShoulder] { p[j]!.x -= 0.09 }
         } == [.leanLeft])
@@ -169,7 +169,7 @@ func standing(x: Double = 0.9, time: Double = 0, scale: Double = 1, legs: Bool =
         #expect(try active {
             $0[.leftElbow] = [-0.2, 0.5]; $0[.leftWrist] = [-0.3, 0.5]
             $0[.rightElbow] = [0.2, 0.5]; $0[.rightWrist] = [0.3, 0.5]
-        } == [])
+        } == [.armsOut])
     }
 
     @Test func punchingWhileTheOtherFistGuardsCounts() throws {

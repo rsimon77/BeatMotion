@@ -18,7 +18,28 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         case .punchLeft: p[.leftElbow] = [-0.2, 0.5]; p[.leftWrist] = [-0.3, 0.5]
         case .punchRight: p[.rightElbow] = [0.2, 0.5]; p[.rightWrist] = [0.3, 0.5]
         case .clapUp: p[.leftWrist] = [-0.02, 0.75]; p[.rightWrist] = [0.02, 0.75]
-        case .jump: lift(Array(p.keys), 0, 0.06)
+        case .jump, .hop: lift(Array(p.keys), 0, 0.06)
+        case .jumpUp: p[.leftWrist] = [-0.15, 0.72]; p[.rightWrist] = [0.15, 0.72]; lift(Array(p.keys), 0, 0.06)
+        case .stompLeft: lift([.leftAnkle], 0, 0.06)
+        case .stompRight: lift([.rightAnkle], 0, 0.06)
+        case .kneeLeft: lift([.leftAnkle], 0, 0.1); p[.rightWrist] = [0.15, 0.72]
+        case .kneeRight: lift([.rightAnkle], 0, 0.1); p[.leftWrist] = [-0.15, 0.72]
+        case .armsOut:
+            p[.leftElbow] = [-0.2, 0.5]; p[.leftWrist] = [-0.3, 0.5]; p[.rightElbow] = [0.2, 0.5]; p[.rightWrist] = [0.3, 0.5]
+        case .fistsLeft: p[.leftWrist] = [-0.3, 0.5]; p[.rightWrist] = [-0.12, 0.5]
+        case .fistsRight: p[.rightWrist] = [0.3, 0.5]; p[.leftWrist] = [0.12, 0.5]
+        case .star:
+            p[.leftAnkle] = [-0.17, 0.05]; p[.rightAnkle] = [0.17, 0.05]
+            p[.leftWrist] = [-0.15, 0.72]; p[.rightWrist] = [0.15, 0.72]
+        case .widePunchLeft:
+            p[.leftAnkle] = [-0.17, 0.05]; p[.rightAnkle] = [0.17, 0.05]
+            p[.leftElbow] = [-0.2, 0.5]; p[.leftWrist] = [-0.3, 0.5]
+        case .widePunchRight:
+            p[.leftAnkle] = [-0.17, 0.05]; p[.rightAnkle] = [0.17, 0.05]
+            p[.rightElbow] = [0.2, 0.5]; p[.rightWrist] = [0.3, 0.5]
+        case .squatUp:
+            p[.leftWrist] = [-0.15, 0.72]; p[.rightWrist] = [0.15, 0.72]
+            lift(p.keys.filter { $0 != .leftAnkle && $0 != .rightAnkle }, 0, -0.1)
         case .stepLeft, .stepRight, nil: break
         }
     }
@@ -69,7 +90,7 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
     @Test func takingThePoseEarlyAndWaitingIsNotAMistake() {
         var round = round(.kids)
         let results = dance(&round) { move, gap in
-            [.jump, .clap, .clapUp].contains(move) ? 0.1 : [.stepLeft, .stepRight].contains(move) ? 0.3 : gap - 0.3
+            move.isJump || move.isStomp || [.clap, .clapUp].contains(move) ? 0.1 : [.stepLeft, .stepRight].contains(move) ? 0.3 : gap - 0.3
         }
         #expect(results.allSatisfy { $0.grade == .perfect }, "\(results.filter { $0.grade != .perfect }.map(\.event))")
     }
@@ -126,7 +147,7 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         var last: Set<Move> = []
         for i in 30..<150 { last = d.update(pose(i, lift: 0.07)) }
         #expect(last == [])
-        #expect(d.update(pose(150, lift: 0.14)) == [.jump])
+        #expect(d.update(pose(150, lift: 0.14)) == [.jump, .hop])
     }
 
     /// Az elmosódott boka gyakran eltűnik ugrás közben.
@@ -134,7 +155,7 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         var d = MoveDetector(calibration: calibration)
         for i in 0..<30 { _ = d.update(standing(time: Double(i) / 30)) }
         let jump = standing(time: 1, legs: false) { p in for j in p.keys { p[j]!.y += 0.06 } }
-        #expect(d.update(jump) == [.jump])
+        #expect(d.update(jump) == [.jump, .hop])
     }
 }
 
@@ -144,20 +165,11 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: allowed, seed: seed).events
     }
 
-    @Test(arguments: Difficulty.allCases) func stepsAndJumpsComeRegularly(d: Difficulty) {
+    @Test(arguments: Difficulty.allCases) func stepsComeToo(d: Difficulty) {
         for seed in 0..<30 as Range<UInt64> {
             let e = events(d, seed), n = Double(e.count)
-            #expect(Double(e.filter { $0.move == .jump }.count) / n > 0.08, "\(seed)")
-            #expect(Double(e.filter { [.stepLeft, .stepRight].contains($0.move) }.count) / n > 0.18, "\(seed)")
+            #expect(Double(e.filter(\.move.isStep).count) / n > 0.03, "\(seed)")
         }
-    }
-
-    @Test(arguments: Difficulty.allCases) func punchesAndHighClapsComeToo(d: Difficulty) {
-        for seed in 0..<30 as Range<UInt64> {
-            let e = events(d, seed)
-            #expect(e.contains { $0.move == .punchLeft } && e.contains { $0.move == .punchRight }, "\(seed)")
-        }
-        #expect((0..<30 as Range<UInt64>).contains { events(d, $0).contains { $0.move == .clapUp } })
     }
 
     @Test func stepsNeverLeadOutOfThePicture() {

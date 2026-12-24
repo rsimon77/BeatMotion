@@ -19,15 +19,16 @@ public struct Chart: Codable, Equatable, Sendable {
         return beats + beats.map { $0 + 0.5 }
     }()
 
-    /// 16 ütemes frázisokból épít pályát. Minden frázis kétszer hangzik el, hogy tanulható legyen,
-    /// minden negyedik vége pedig pihenő.
+    /// 16 ütéses frázisokból épít pályát, rövid táncfigurákból. A `seed` (a zene száma) választja ki a zene saját
+    /// figuráit, a `play` a sorrendjüket, így újrajátszva sem ugyanaz jön. Négy frázisból a második az első
+    /// tükörképe, hogy tanulható legyen, a negyedik vége pedig pihenő.
     public static func generate(grid: BeatGrid, duration: Double, difficulty: Difficulty,
-                                allowed: Set<Move>, seed: UInt64,
+                                allowed: Set<Move>, seed: UInt64, play: UInt64 = 0,
                                 keeping kept: [ChartEvent] = [], from: Double? = nil) -> Chart {
         var chart = Chart(difficulty: difficulty, seed: seed, events: kept)
         let moves = Move.allCases.filter(allowed.contains)
         guard !moves.isEmpty else { return chart }
-        var rng = SplitMix64(seed: seed)
+        var rng = SplitMix64(seed: seed &+ play &* 0x9E37_79B9_7F4A_7C15)
 
         var start = from.map { (grid.beat(at: $0) / 4).rounded(.up) * 4 } ?? (grid.beat(at: leadIn) / 4).rounded(.up) * 4
         if let last = kept.last { start = max(start, ((last.beat + 2) / 4).rounded(.up) * 4) }
@@ -36,7 +37,7 @@ public struct Chart: Codable, Equatable, Sendable {
         let perMinute = (range.lowerBound + range.upperBound) / 2 * 1.05
         var carry = 0.0, phraseIndex = 0
         var pattern: [Move] = []
-        var deck = Deck(moves)
+        var routine = Routine(moves, song: seed)
 
         while start < last {
             // A frázis tényleges hosszából, így tempóváltás után is jó a sűrűség.
@@ -45,8 +46,8 @@ public struct Chart: Codable, Equatable, Sendable {
             let count = min(Self.strongFirst.count, max(1, Int(exact.rounded())))
             carry = exact - Double(count)
             let positions = Self.strongFirst.prefix(count).sorted()
-            if phraseIndex % 2 == 0 { pattern = [] }
-            while pattern.count < count { pattern.append(deck.draw(using: &rng)) }
+            pattern = phraseIndex % 4 == 1 ? pattern.map(\.mirrored) : []
+            while pattern.count < count { pattern += routine.nextFigure(using: &rng) }
 
             for (i, position) in positions.enumerated() {
                 if phraseIndex % 4 == 3, position >= 12 { continue }
@@ -71,28 +72,80 @@ public struct Chart: Codable, Equatable, Sendable {
             m != previous.move && !(m.isDemanding && previous.move.isDemanding && beat - previous.beat < 2)
                 && !(m == .stepLeft && place < 0) && !(m == .stepRight && place > 0)
         }
-        let mirrored: Move? = move == .stepLeft ? .stepRight : move == .stepRight ? .stepLeft : nil
-        if !fits(move), let mirrored, moves.contains(mirrored), fits(mirrored) { return mirrored }
-        return fits(move) ? move : moves.filter(fits).randomElement(using: &rng) ?? move
+        if fits(move) { return move }
+        if moves.contains(move.mirrored), fits(move.mirrored) { return move.mirrored }
+        // két nehéz mozdulat közé gyors tappantás vagy karmunka kerül
+        return moves.filter { fits($0) && !$0.isDemanding }.randomElement(using: &rng)
+            ?? moves.filter(fits).randomElement(using: &rng) ?? move
     }
 }
 
-/// Mint egy kártyapakli: minden hét mozdulatban két lépés, egy ütés és egy ugrás van, a többi véletlen.
-private struct Deck {
-    private static let groups: [[Move]] = [
-        [.leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp], [.leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp],
-        [.punchLeft, .punchRight],
-        [.stepLeft, .stepRight], [.stepLeft, .stepRight], [.jump], [.squat, .wideStance, .leanLeft, .leanRight],
+/// Egy zene saját figurái, fajtánként keverve: tappantás, ugrás, kéz, láb és kéz együtt, lépés.
+private struct Routine {
+    private static let stomps: [[Move]] = [
+        [.stompLeft, .stompRight, .stompLeft, .stompRight],
+        [.stompLeft, .stompRight, .hop],
+        [.stompLeft, .stompRight, .clap],
+        [.stompLeft, .clap, .stompRight, .clap],
+        [.stompLeft, .stompRight, .armsOut],
+        [.stompLeft, .punchLeft, .stompRight, .punchRight],
+        [.stompLeft, .stompRight, .jump],
+        [.stompLeft, .stompRight, .clapUp],
+        [.stompLeft, .leftHandUp, .stompRight, .rightHandUp],
+        [.stompLeft, .stompRight, .stompLeft, .jumpUp],
     ]
-    private let groups: [[Move]]
-    private var cards: [[Move]] = []
+    private static let jumps: [[Move]] = [
+        [.hop, .clap, .hop, .clapUp], [.jump, .clap, .jump], [.jumpUp, .stompLeft, .stompRight],
+        [.hop, .stompLeft, .stompRight, .hop], [.jump, .fistsLeft, .jump, .fistsRight],
+        [.jumpUp, .clap, .hop], [.hop, .punchLeft, .hop, .punchRight], [.jump, .armsOut, .jumpUp],
+    ]
+    private static let arms: [[Move]] = [
+        [.punchLeft, .punchRight, .fistsLeft, .fistsRight], [.armsOut, .clap, .armsOut, .clapUp],
+        [.leftHandUp, .rightHandUp, .bothHandsUp], [.fistsLeft, .fistsRight, .clap],
+        [.punchLeft, .punchRight, .clapUp], [.bothHandsUp, .armsOut, .clap],
+        [.fistsLeft, .punchRight, .fistsRight, .punchLeft], [.leftHandUp, .fistsRight, .rightHandUp, .fistsLeft],
+    ]
+    private static let combined: [[Move]] = [
+        [.star, .clap, .star], [.widePunchLeft, .clap, .widePunchRight], [.kneeLeft, .kneeRight],
+        [.squat, .clap, .jumpUp], [.squatUp, .clapUp, .star], [.kneeLeft, .clap, .kneeRight, .clap],
+        [.wideStance, .armsOut, .star], [.squatUp, .stompLeft, .stompRight], [.star, .stompLeft, .stompRight, .star],
+        [.widePunchLeft, .widePunchRight, .squat],
+    ]
+    private static let steps: [[Move]] = [
+        [.stepLeft, .clap, .stepRight, .clap], [.stepLeft, .stompRight, .stepRight, .stompLeft],
+        [.stepLeft, .punchLeft, .stepRight, .punchRight], [.stepLeft, .leanLeft, .stepRight, .leanRight],
+        [.stepLeft, .hop, .stepRight, .hop], [.stepLeft, .bothHandsUp, .stepRight, .clapUp],
+        [.stepLeft, .stepRight, .leanLeft, .leanRight],
+    ]
+    /// Ilyen gyakran jönnek a fajták. Két kisebb kör váltja egymást, hogy egyik fajta se maradjon ki sokáig.
+    private static let cycles = [[0, 0, 0, 1, 1, 3, 4], [0, 0, 1, 1, 2, 3, 4]]
 
-    init(_ moves: [Move]) {
-        groups = Self.groups.map { $0.filter(moves.contains) }.filter { !$0.isEmpty }
+    private let figures: [[[Move]]]
+    private var piles: [[[Move]]]
+    private var order: [Int] = []
+    private var round = 0
+
+    init(_ moves: [Move], song: UInt64) {
+        var rng = SplitMix64(seed: song &+ 0x5EED)
+        figures = [Self.stomps, Self.jumps, Self.arms, Self.combined, Self.steps].map { kind in
+            let usable = kind.map { $0.filter(moves.contains) }.filter { !$0.isEmpty }
+            return Array(usable.shuffled(using: &rng).prefix(max(3, (kind.count + 1) / 2)))
+        }
+        piles = figures.map { _ in [] }
+        if figures.allSatisfy(\.isEmpty) { fallback = moves }
     }
+    /// Ha egyik figurából sem maradt semmi, az engedélyezett mozdulatok jönnek.
+    private var fallback: [Move] = []
 
-    mutating func draw(using rng: inout SplitMix64) -> Move {
-        if cards.isEmpty { cards = groups.shuffled(using: &rng) }
-        return cards.removeLast().randomElement(using: &rng)!
+    mutating func nextFigure(using rng: inout SplitMix64) -> [Move] {
+        guard fallback.isEmpty else { return fallback.shuffled(using: &rng) }
+        while order.isEmpty {
+            order = Self.cycles[round % Self.cycles.count].filter { !figures[$0].isEmpty }.shuffled(using: &rng)
+            round += 1
+        }
+        let kind = order.removeLast()
+        if piles[kind].isEmpty { piles[kind] = figures[kind].shuffled(using: &rng) }
+        let figure = piles[kind].removeLast()
+        return Bool.random(using: &rng) ? figure : figure.map(\.mirrored)
     }
 }

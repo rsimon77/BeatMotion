@@ -241,10 +241,12 @@ struct NeonComposer {
         let glow = (0.15 + 0.45 * strength) * (1 - grey)
         func at(_ p: SIMD2<Float>, _ depth: Float = 0) -> SIMD3<Float> { [x + p.x, p.y, z + depth] }
 
-        for tile in shape.tiles { footprint(x: x + tile, z: z, left: tile < 0, tint: body, gold: gold, alpha: alpha, glow: glow) }
+        // a padlókockán a talpnyom a tetején van
+        let isBlock = move.isStomp || move == .hop
+        for tile in shape.tiles { footprint(x: x + tile, y: isBlock ? shape.high.y + 0.02 : 0.02, z: z, left: tile < 0, tint: body, gold: gold, alpha: alpha, glow: glow) }
 
         var data: [SIMD4<Float>] = [
-            [x, z, Obstacle.depth, alpha],
+            [x, z, shape.depth, alpha],
             SIMD4(tint, strength),
             [shape.low.x, shape.low.y, shape.high.x, shape.high.y],
             [grey, dissolve, flash, Float(shape.hole.count)],
@@ -258,7 +260,7 @@ struct NeonComposer {
         data += Array(repeating: .zero, count: 29 - data.count)
         walls.append(NeonWall(after: out.count, data: data))
 
-        if move == .jump {
+        if move == .jump || move == .jumpUp {
             // talajjel: hova fogsz visszaérkezni
             let ring: [SIMD3<Float>] = (0...20).map { k in
                 let t = Float(k) / 20 * 2 * .pi
@@ -317,6 +319,16 @@ struct NeonComposer {
                          0.052, gold, alpha: fading * (1 - min(1, dissolve * 3)), glow: glow)
             }
         }
+        /// Becsapódás az ököl körül.
+        func impact(_ wrist: Joint) {
+            let fist = figure.joints[wrist]!
+            let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi)), shown = fading * (1 - min(1, dissolve * 3))
+            line(at(fist), at(fist), 0.15, gold, alpha: shown, glow: glow)
+            for k in 0..<8 {
+                let a = Float(k) / 8 * 2 * .pi + .pi / 8, d = SIMD2<Float>(cos(a), sin(a))
+                line(at(fist + d * 0.28), at(fist + d * (0.42 + 0.06 * beat)), 0.032, NeonPalette.text, alpha: shown, glow: glow)
+            }
+        }
         switch move {
         case .leanLeft: chevron([-1.38, 1.25], [-1, 0])
         case .leanRight: chevron([1.38, 1.25], [1, 0])
@@ -326,15 +338,9 @@ struct NeonComposer {
         case .wideStance:
             chevron([-1.45, 0.75], [-1, 0])
             chevron([1.45, 0.75], [1, 0])
-        case .punchLeft, .punchRight:
-            // becsapódás az ököl körül
-            let fist = figure.joints[move == .punchLeft ? .leftWrist : .rightWrist]!
-            let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi)), shown = fading * (1 - min(1, dissolve * 3))
-            line(at(fist), at(fist), 0.15, gold, alpha: shown, glow: glow)
-            for k in 0..<8 {
-                let a = Float(k) / 8 * 2 * .pi + .pi / 8, d = SIMD2<Float>(cos(a), sin(a))
-                line(at(fist + d * 0.28), at(fist + d * (0.42 + 0.06 * beat)), 0.032, NeonPalette.text, alpha: shown, glow: glow)
-            }
+        case .punchLeft, .widePunchLeft: impact(.leftWrist)
+        case .punchRight, .widePunchRight: impact(.rightWrist)
+        case .fistsLeft, .fistsRight: impact(.leftWrist); impact(.rightWrist)
         case .clap, .clapUp:
             let centre = SIMD2<Float>(0, move == .clap ? 1.54 : 2.76)
             let beat = Float(0.5 + 0.5 * sin(time * 4 * .pi))
@@ -423,10 +429,10 @@ struct NeonComposer {
     // MARK: - padlólapok és lángok
 
     /// Neonlap talpnyommal: ide kell lépni.
-    private mutating func footprint(x: Float, z: Float, left: Bool, tint: SIMD3<Float>, gold: SIMD3<Float>,
+    private mutating func footprint(x: Float, y: Float, z: Float, left: Bool, tint: SIMD3<Float>, gold: SIMD3<Float>,
                                     alpha: Float, glow: Float) {
         let w: Float = 0.42, l: Float = 0.62
-        func at(_ dx: Float, _ dz: Float) -> SIMD3<Float> { [x + dx, 0.02, z + dz] }
+        func at(_ dx: Float, _ dz: Float) -> SIMD3<Float> { [x + dx, y, z + dz] }
         polyline([at(-w, -l), at(w, -l), at(w, l), at(-w, l), at(-w, -l)], 0.045, gold, alpha: alpha, glow: glow)
         let side: Float = left ? 1 : -1
         line(at(0.03 * side, -0.32), at(0.03 * side, -0.24), 0.10, tint, alpha: alpha, glow: glow)

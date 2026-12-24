@@ -1,7 +1,7 @@
 import Foundation
 
 /// Akadály a pályán. Az alakja maga mondja meg, mit kell csinálni: test alakú lyukba kell beleállni,
-/// gátat átugrani, gerenda alá bújni, falat kikerülni vagy egy tömb fölött terpeszbe állni.
+/// gátat átugrani, padlókockára rálépni, gerenda alá bújni, falat kikerülni vagy egy tömb fölött terpeszbe állni.
 /// A sáv közepe x = 0, a padló y = 0, méterben, mint a `NeonFigure`.
 public struct Obstacle: Sendable {
     /// A lyuk egy testrésze: lekerekített szakasz.
@@ -12,8 +12,8 @@ public struct Obstacle: Sendable {
         public var isKey: Bool
     }
 
-    /// Az út menti hossza.
-    public static let depth: Float = 1.6
+    /// Az út menti hossza; a padlókocka rövidebb.
+    public let depth: Float
     private static let halfWidth: Float = 1.55
     private static let height: Float = 3.3
 
@@ -27,9 +27,19 @@ public struct Obstacle: Sendable {
     public init(for move: Move) {
         let w = Self.halfWidth, h = Self.height
         var tiles: [Float] = [], hole: [Limb] = []
+        depth = move.isStomp || move == .hop ? 1.2 : 1.6
         switch move {
         case .jump:
             (low, high) = ([-w, 0], [w, 0.5])
+        case .stompLeft:
+            (low, high) = ([-0.90, 0], [-0.06, 0.2])
+            tiles = [-0.48]
+        case .stompRight:
+            (low, high) = ([0.06, 0], [0.90, 0.2])
+            tiles = [0.48]
+        case .hop:
+            (low, high) = ([-0.90, 0], [0.90, 0.2])
+            tiles = [-0.48, 0.48]
         case .squat:
             (low, high) = ([-w, 2.02], [w, h])
         case .wideStance:
@@ -41,7 +51,8 @@ public struct Obstacle: Sendable {
         case .stepRight:
             (low, high) = ([-w, 0], [-0.55, h])
             tiles = [1.02]
-        case .leftHandUp, .rightHandUp, .bothHandsUp, .leanLeft, .leanRight, .clap, .clapUp, .punchLeft, .punchRight:
+        case .leftHandUp, .rightHandUp, .bothHandsUp, .leanLeft, .leanRight, .clap, .clapUp, .punchLeft, .punchRight,
+             .armsOut, .fistsLeft, .fistsRight, .star, .widePunchLeft, .widePunchRight, .kneeLeft, .kneeRight, .squatUp, .jumpUp:
             (low, high) = ([-w, 0], [w, h])
             hole = Self.hole(for: NeonFigure(move), leaning: move == .leanLeft || move == .leanRight)
         }

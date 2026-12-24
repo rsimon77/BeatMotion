@@ -11,6 +11,8 @@ public struct PlayerRound: Sendable {
     /// Egyetlen képből becsült kalibráció; egy rendes mérés még felülírja.
     private var isProvisional = false
     private var lastPose: BodyPose?
+    /// Ennek a játéknak a száma: ugyanarra a zenére minden alkalommal más koreográfia jön.
+    private var play: UInt64 = 0
 
     public init(difficulty: Difficulty) {
         self.difficulty = difficulty
@@ -44,15 +46,18 @@ public struct PlayerRound: Sendable {
 
     public func allowedMoves(jumping: Bool) -> Set<Move> {
         var moves = calibration?.availableMoves ?? Set(Move.allCases.filter { !$0.needsLegs })
-        if !jumping { moves.remove(.jump) }
+        if !jumping { moves = moves.filter { !$0.isJump } }
         return moves
     }
 
-    /// Új pálya, tiszta pontszám, a kiválasztott első fokozattól. `start`: itt kezdődik a tánc.
-    public mutating func newChart(grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool, start: Double = 0) {
+    /// Új pálya, tiszta pontszám, a kiválasztott első fokozattól. `start`: itt kezdődik a tánc,
+    /// `seed`: a zene száma, `play`: ennek a játéknak a száma.
+    public mutating func newChart(grid: BeatGrid, duration: Double, seed: UInt64, play: UInt64 = 0, jumping: Bool,
+                                  start: Double = 0) {
+        self.play = play
         difficulty = firstDifficulty
         let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty,
-                                   allowed: allowedMoves(jumping: jumping), seed: seed,
+                                   allowed: allowedMoves(jumping: jumping), seed: seed, play: play,
                                    from: start > 0 ? start + Chart.leadIn : nil)
         judge = Judge(events: chart.events, difficulty: difficulty)
         track = EventTrack(chart: chart, grid: grid, revision: track.revision)
@@ -64,7 +69,7 @@ public struct PlayerRound: Sendable {
         let old = track.items.map { ChartEvent(beat: $0.beat, move: $0.move) }
         let kept = max(judge.resolvedCount, old.firstIndex { grid.time(atBeat: $0.beat) >= from } ?? old.count)
         let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty, allowed: allowedMoves(jumping: jumping),
-                                   seed: seed &+ UInt64(kept), keeping: Array(old[..<kept]), from: from)
+                                   seed: seed, play: play &+ UInt64(kept) &+ UInt64(difficulty.level) << 32, keeping: Array(old[..<kept]), from: from)
         judge.replaceEvents(with: chart.events)
         track.replace(after: kept, with: chart, grid: grid)
     }
@@ -90,7 +95,7 @@ public struct PlayerRound: Sendable {
         // ami már látszik, az marad
         let from = grid.beat(at: now) + Road.previewBeats
         judge.change(to: next, fromBeat: from)
-        continueChart(grid: grid, from: grid.time(atBeat: from), duration: duration, seed: seed &+ UInt64(next.level), jumping: jumping)
+        continueChart(grid: grid, from: grid.time(atBeat: from), duration: duration, seed: seed, jumping: jumping)
     }
 
     public mutating func retime(_ grid: BeatGrid) { track.retime(grid) }

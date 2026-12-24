@@ -13,6 +13,22 @@ public enum Move: String, Codable, CaseIterable, Sendable {
     case punchLeft = "punch_left"
     case punchRight = "punch_right"
     case clapUp = "clap_up"
+    // padlókockák
+    case stompLeft = "stomp_left"
+    case stompRight = "stomp_right"
+    case hop
+    // kezek
+    case armsOut = "arms_out"
+    case fistsLeft = "fists_left"
+    case fistsRight = "fists_right"
+    // láb és kéz egyszerre
+    case star
+    case widePunchLeft = "wide_punch_left"
+    case widePunchRight = "wide_punch_right"
+    case kneeLeft = "knee_left"
+    case kneeRight = "knee_right"
+    case squatUp = "squat_up"
+    case jumpUp = "jump_up"
 
     public var title: String {
         switch self {
@@ -30,14 +46,54 @@ public enum Move: String, Codable, CaseIterable, Sendable {
         case .punchLeft: "Üss balra"
         case .punchRight: "Üss jobbra"
         case .clapUp: "Taps fent"
+        case .stompLeft: "Tappants ballal"
+        case .stompRight: "Tappants jobbal"
+        case .hop: "Páros ugrás"
+        case .armsOut: "Karok oldalra"
+        case .fistsLeft: "Két ököl balra"
+        case .fistsRight: "Két ököl jobbra"
+        case .star: "Csillag"
+        case .widePunchLeft: "Terpesz, üss balra"
+        case .widePunchRight: "Terpesz, üss jobbra"
+        case .kneeLeft: "Bal térd, jobb kéz"
+        case .kneeRight: "Jobb térd, bal kéz"
+        case .squatUp: "Guggolj, kezek fel"
+        case .jumpUp: "Ugorj, kezek fel"
         }
     }
 
     /// Csak látható bokával ismerhető fel. Az ugrás és a lépés a csípőn és a nyakon is látszik.
-    public var needsLegs: Bool { self == .wideStance || self == .squat }
-    /// Fárasztó vagy súlyponthelyezős mozdulat, utána kell egy kis idő.
-    public var isDemanding: Bool { needsLegs || self == .jump }
+    public var needsLegs: Bool {
+        switch self {
+        case .wideStance, .squat, .stompLeft, .stompRight, .star, .widePunchLeft, .widePunchRight,
+             .kneeLeft, .kneeRight, .squatUp: true
+        default: false
+        }
+    }
+    public var usesArms: Bool {
+        switch self {
+        case .leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp, .punchLeft, .punchRight, .armsOut, .fistsLeft, .fistsRight,
+             .star, .widePunchLeft, .widePunchRight, .kneeLeft, .kneeRight, .squatUp, .jumpUp: true
+        default: false
+        }
+    }
+    /// Fárasztó vagy súlyponthelyezős mozdulat, utána kell egy kis idő. A tappantás gyorsan jöhet egymás után.
+    public var isDemanding: Bool { needsLegs && !isStomp || isJump }
     public var isStep: Bool { self == .stepLeft || self == .stepRight }
+    public var isStomp: Bool { self == .stompLeft || self == .stompRight }
+    public var isJump: Bool { self == .jump || self == .hop || self == .jumpUp }
+
+    /// Ugyanez a másik oldalra.
+    public var mirrored: Move {
+        let pairs: [(Move, Move)] = [(.leftHandUp, .rightHandUp), (.leanLeft, .leanRight), (.stepLeft, .stepRight),
+                                     (.punchLeft, .punchRight), (.stompLeft, .stompRight), (.fistsLeft, .fistsRight),
+                                     (.widePunchLeft, .widePunchRight), (.kneeLeft, .kneeRight)]
+        for (left, right) in pairs {
+            if self == left { return right }
+            if self == right { return left }
+        }
+        return self
+    }
 }
 
 public enum Difficulty: String, Codable, CaseIterable, Sendable {
@@ -53,9 +109,9 @@ public enum Difficulty: String, Codable, CaseIterable, Sendable {
 
     public var movesPerMinute: ClosedRange<Double> {
         switch self {
-        case .kids: 20...35
-        case .easy: 35...50
-        case .normal: 50...75
+        case .kids: 30...50
+        case .easy: 50...72
+        case .normal: 70...100
         }
     }
 

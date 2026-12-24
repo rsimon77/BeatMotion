@@ -110,6 +110,60 @@ public struct NeonFigure: Sendable {
             set(lead.0, side * 0.72, 0.64); set(lead.1, side * 1.02, 0.09)
             set(trail.0, side * -0.08, 0.58); set(trail.1, side * -0.34, 0.09)
             key = [lead.0, lead.1]
+        case .stompLeft, .stompRight, .kneeLeft, .kneeRight:
+            // a kocka fölé emelt láb; a térdemeléshez a másik kéz is felmegy
+            let left = move == .stompLeft || move == .kneeLeft, side: Float = left ? -1 : 1
+            let isKnee = move == .kneeLeft || move == .kneeRight
+            let knee = left ? Joint.leftKnee : .rightKnee, ankle = left ? Joint.leftAnkle : .rightAnkle
+            set(knee, side * 0.46, isKnee ? 1.18 : 1.02); set(ankle, side * 0.46, isKnee ? 0.68 : 0.52)
+            key = [knee, ankle]
+            if isKnee {
+                let elbow = left ? Joint.rightElbow : .leftElbow, wrist = left ? Joint.rightWrist : .leftWrist
+                set(elbow, side * -0.55, 2.22); set(wrist, side * -0.55, 2.82)
+                key.formUnion([elbow, wrist])
+            }
+        case .armsOut:
+            set(.leftElbow, -0.74, 1.76); set(.leftWrist, -1.16, 1.76)
+            set(.rightElbow, 0.74, 1.76); set(.rightWrist, 1.16, 1.76)
+            key = Self.leftArm.union(Self.rightArm)
+        case .fistsLeft, .fistsRight:
+            let side: Float = move == .fistsLeft ? -1 : 1
+            let near: (Joint, Joint) = side < 0 ? (.leftElbow, .leftWrist) : (.rightElbow, .rightWrist)
+            let far: (Joint, Joint) = side < 0 ? (.rightElbow, .rightWrist) : (.leftElbow, .leftWrist)
+            set(near.0, side * 0.76, 1.66); set(near.1, side * 1.14, 1.96)
+            set(far.0, side * 0.02, 1.48); set(far.1, side * 0.66, 1.84)
+            key = Self.leftArm.union(Self.rightArm)
+        case .star:
+            self = NeonFigure(.wideStance)
+            set(.leftElbow, -0.70, 2.02); set(.leftWrist, -0.98, 2.58)
+            set(.rightElbow, 0.70, 2.02); set(.rightWrist, 0.98, 2.58)
+            key.formUnion(Self.leftArm.union(Self.rightArm))
+        case .widePunchLeft, .widePunchRight:
+            self = NeonFigure(.wideStance)
+            let punch = NeonFigure(move == .widePunchLeft ? .punchLeft : .punchRight)
+            for joint in Self.leftArm.union(Self.rightArm) { joints[joint] = punch.joints[joint]! - [0, 0.12] }
+            key.formUnion(punch.key)
+        case .squatUp:
+            self = NeonFigure(.squat)
+            set(.leftElbow, -0.62, 1.66); set(.leftWrist, -0.78, 2.18)
+            set(.rightElbow, 0.62, 1.66); set(.rightWrist, 0.78, 2.18)
+            key.formUnion(Self.leftArm.union(Self.rightArm))
+        case .hop:
+            self = NeonFigure(.jump)
+            // egyenes láb, lent tartott kar: kis páros szökkenés
+            set(.leftElbow, -0.62, 1.72); set(.leftWrist, -0.86, 1.44)
+            set(.rightElbow, 0.62, 1.72); set(.rightWrist, 0.86, 1.44)
+            set(.leftKnee, -0.40, 1.00); set(.rightKnee, 0.40, 1.00)
+            set(.leftAnkle, -0.46, 0.50); set(.rightAnkle, 0.46, 0.50)
+            for joint in [Joint.neck, .root, .leftShoulder, .rightShoulder, .leftHip, .rightHip] { joints[joint]!.y -= 0.17 }
+            head.y -= 0.17
+        case .jumpUp:
+            self = NeonFigure(.jump)
+            for (joint, p) in joints { joints[joint] = p - [0, 0.2] }
+            head.y -= 0.2
+            set(.leftElbow, -0.64, 2.46); set(.leftWrist, -0.78, 2.98)
+            set(.rightElbow, 0.64, 2.46); set(.rightWrist, 0.78, 2.98)
+            key.formUnion(Self.leftArm.union(Self.rightArm))
         case .jump:
             let lift: Float = 0.55
             set(.leftElbow, -0.72, 1.72); set(.rightElbow, 0.72, 1.72)

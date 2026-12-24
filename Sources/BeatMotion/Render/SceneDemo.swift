@@ -6,8 +6,8 @@ extension SceneState {
     static func demo(time: Double, playerCount: Int = 2, seed: UInt64 = 1,
                      sound: SoundProfile = .neutral, isWinter: Bool = false) -> SceneState {
         let spacing = 1.5
-        let moves: [Move] = [.bothHandsUp, .stepLeft, .leftHandUp, .squat, .clap, .punchLeft, .jump,
-                             .stepRight, .leanLeft, .rightHandUp, .punchRight, .clapUp, .wideStance, .leanRight]
+        let moves: [Move] = [.stompLeft, .stompRight, .star, .hop, .punchLeft, .stepLeft, .fistsRight, .jump,
+                             .kneeLeft, .stompRight, .stompLeft, .clapUp, .stepRight, .squatUp, .widePunchRight, .armsOut, .jumpUp]
         let ids: [PlayerID] = [.regina, .rebeka]
         let players = ids.prefix(max(1, min(2, playerCount))).enumerated().map { lane, id -> Player in
             let shift = lane * 4

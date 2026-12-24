@@ -160,7 +160,7 @@ func addSpeech(to audio: inout [Float], from start: Double, to end: Double, seed
         for part in [10.0..<110, 130..<230] {
             let t = times.filter(part.contains)
             let perMinute = Double(t.count - 1) / (t.last! - t.first!) * 60
-            #expect((33...52).contains(perMinute), "\(part): \(perMinute)")
+            #expect((48...75).contains(perMinute), "\(part): \(perMinute)")
         }
     }
 
