@@ -153,7 +153,16 @@ enum UISnapshots {
                                     player: nil, showsVideo: true))
         }
 
-        return [
+        // az intro jellegzetes pillanatai, ütemben megadva
+        let intro: [(String, Double, Bool)] = [
+            ("00-intro-1", 0.6, false), ("00-intro-2", 1.6, false), ("00-intro-3", 3.6, false),
+            ("00-intro-4", 4.3, false), ("00-intro-5", 6.6, false), ("00-intro-6", 8.2, false),
+            ("00-intro-7-visszafogott", 5.0, true),
+        ]
+
+        return intro.map { name, beat, still in
+            (name, AnyView(IntroLayout(frame: IntroTimeline(time: beat * IntroTimeline.beat, reduceMotion: still))))
+        } + [
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
             ("02b-fooldal-egyedul", AnyView(HomeView(model: AppModel(library: soloLibrary)))),
