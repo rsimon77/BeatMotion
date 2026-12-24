@@ -20,7 +20,8 @@ extension SceneState {
                     let roll = (k * 7 + lane * 3) % 10
                     outcome = roll == 9 ? .missed : .hit(roll < 4 ? .perfect : roll < 7 ? .great : .good)
                 }
-                return Event(id: k, move: moves[(k + shift) % moves.count], time: due, beat: due * 2, outcome: outcome)
+                return Event(id: k, move: moves[(k + shift) % moves.count], time: due, beat: due * 2, outcome: outcome,
+                             isFunny: (k + lane) % 5 == 2)
             }
             let current = events.min { abs($0.time - time) < abs($1.time - time) }!
             let weight = max(0, min(1, (0.6 - abs(current.time - time)) / 0.35))
@@ -52,11 +53,17 @@ extension SceneState {
 
 extension SceneState {
     /// Egyetlen mozdulat akadálya adott távolságra, szemrevételezéshez.
+    /// - Parameter posed: a játékosok a mozdulatot tartják, látszik a kezük és a lábuk.
     static func obstacle(_ move: Move, ahead: Double, outcome: Event.Outcome = .upcoming, combo: Int = 0,
-                         playerCount: Int = 2) -> SceneState {
-        let players = [PlayerID.regina, .rebeka].prefix(playerCount).map { id in
-            Player(id: id, events: [Event(id: 1, move: move, time: 20 + ahead, beat: 40 + ahead * 2, outcome: outcome),
-                                    Event(id: 2, move: .clap, time: 22 + ahead, beat: 44 + ahead * 2)], combo: combo)
+                         playerCount: Int = 2, isFunny: Bool = false, posed: Bool = false) -> SceneState {
+        let id = Move.allCases.firstIndex(of: move)! + 1
+        let players = [PlayerID.regina, .rebeka].prefix(playerCount).enumerated().map { lane, player in
+            Player(id: player,
+                   events: [Event(id: id + lane * 5, move: move, time: 20 + ahead, beat: 40 + ahead * 2, outcome: outcome,
+                                  isFunny: isFunny),
+                            Event(id: id + 100, move: .clap, time: 22 + ahead, beat: 44 + ahead * 2)],
+                   pose: posed ? demoPose(time: 20, move: move, weight: 1, lane: lane) : nil,
+                   combo: combo)
         }
         return SceneState(songTime: 20, beat: 40, players: Array(players), seed: 7, sound: .neutral)
     }

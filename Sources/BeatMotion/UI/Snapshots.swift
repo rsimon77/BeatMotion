@@ -23,7 +23,8 @@ enum UISnapshots {
         }
     }
 
-    /// `--obstacle-snapshots <mappa>`: minden mozdulat akadálya távolról, közelről és átfutás közben.
+    /// `--obstacle-snapshots <mappa>`: minden mozdulat akadálya távolról, közelről, érintés és átfutás közben,
+    /// és néhány vicces alakzat.
     /// - Parameter only: csak ezt a helyszínt (vagy `helyek`: mindet) rajzolja ki, akadályok nélkül.
     static func obstacles(into directory: URL, only: String? = nil) {
         do {
@@ -39,6 +40,18 @@ enum UISnapshots {
                                           width: 1920, height: 1080,
                                           at: directory.appending(path: "\(move.rawValue)-\(name).png"))
                     slowest = max(slowest, time)
+                }
+                slowest = max(slowest, try SceneSnapshot.png(
+                    of: .obstacle(move, ahead: 0, posed: true), width: 1920, height: 1080,
+                    at: directory.appending(path: "\(move.rawValue)-5-erintes.png")))
+            }
+            let funny: [Move] = [.leftHandUp, .bothHandsUp, .clap, .fistsRight, .leanRight, .kickLeft, .kneeRight,
+                                 .stompLeft, .jump, .squat, .squatUp, .star, .stepLeft]
+            for move in funny where only == nil {
+                for (name, ahead) in [("1-tavol", 1.0), ("2-kozel", 0.2)] {
+                    slowest = max(slowest, try SceneSnapshot.png(
+                        of: .obstacle(move, ahead: ahead, isFunny: true), width: 1920, height: 1080,
+                        at: directory.appending(path: "vicces-\(move.rawValue)-\(name).png")))
                 }
             }
             for beat in [56.0, 63.0, 65.0, 72.0, 136.0] where only == nil {
