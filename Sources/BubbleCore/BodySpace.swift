@@ -35,7 +35,8 @@ public enum Limb: String, CaseIterable, Sendable {
 public struct BodySpace: Sendable {
     /// A mintafigura törzse és csípőmagassága.
     private static let torso = 0.72, hip = 1.12
-    private let scale: Double, hipHeight: Double, homeX: Double
+    let scale: Double, homeX: Double
+    private let hipHeight: Double
 
     public init(torso: Double, hipHeight: Double, homeX: Double) {
         scale = Self.torso / torso
