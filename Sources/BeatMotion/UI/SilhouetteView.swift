@@ -25,13 +25,13 @@ struct SilhouetteView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Játékosok sziluettje")
         .accessibilityValue(session.players.map {
-            "\($0.id.rawValue): \($0.isVisible ? "látszik" : "állj be a képbe")"
+            "\($0.name): \($0.isVisible ? "látszik" : "állj be a képbe")"
         }.joined(separator: ", "))
     }
 
     private func step() -> (figures: [SilhouetteFigure], tags: [SilhouetteTag], aspect: Double) {
         let players = session.players.map {
-            SilhouettePlayer(name: $0.id.rawValue, color: $0.id.color, pose: session.currentPose(of: $0.id),
+            SilhouettePlayer(name: $0.name, color: $0.id.color, pose: session.currentPose(of: $0.id),
                              judgementCount: $0.judgementCount, missed: $0.lastJudgement?.grade == .miss)
         }
         return model.step(players: players, frame: session.camera.silhouettes, everyone: session.camera.poses,

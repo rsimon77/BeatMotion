@@ -75,7 +75,7 @@ struct SilhouetteDrawing: View {
             startPoint: CGPoint(x: 0, y: horizon), endPoint: CGPoint(x: 0, y: size.height)), lineWidth: s)
 
         context.stroke(frame, with: .linearGradient(
-            Gradient(colors: [Theme.regina.opacity(0.55), Theme.sun.opacity(0.25), Theme.rebeka.opacity(0.55)]),
+            Gradient(colors: [Theme.violet.opacity(0.55), Theme.sun.opacity(0.25), Theme.turquoise.opacity(0.55)]),
             startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)), lineWidth: 1.5 * s)
     }
 

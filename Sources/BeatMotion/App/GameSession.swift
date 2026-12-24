@@ -10,6 +10,7 @@ final class GameSession {
 
     struct PlayerState: Identifiable {
         let id: PlayerID
+        let name: String
         /// Az éppen táncolt fokozat; ha teljesül, a következőre vált.
         var difficulty: Difficulty
         /// 0…1, mennyi van meg a mostani fokozatból.
@@ -109,7 +110,7 @@ final class GameSession {
         tracker = PlayerTracker(playerCount: settings.players.count)
         sceneEvents = settings.players.map { _ in (0, []) }
         players = settings.players.map {
-            PlayerState(id: $0, difficulty: settings.difficulty(of: $0),
+            PlayerState(id: $0, name: settings.name(of: $0), difficulty: settings.difficulty(of: $0),
                         judge: Judge(events: [], difficulty: settings.difficulty(of: $0)))
         }
     }
@@ -156,7 +157,8 @@ final class GameSession {
         goals = [LevelGoal()]
         tracker = PlayerTracker(playerCount: 1)
         sceneEvents = [(0, [])]
-        players = [PlayerState(id: id, difficulty: difficulty, judge: Judge(events: [], difficulty: difficulty))]
+        players = [PlayerState(id: id, name: settings.name(of: id), difficulty: difficulty,
+                               judge: Judge(events: [], difficulty: difficulty))]
     }
 
     func togglePause() {

@@ -98,14 +98,15 @@ enum UISnapshots {
 
     private static func screens(scratch: URL) -> [(String, AnyView)] {
         let empty = AppModel(library: Library(file: scratch.appending(path: "ures.json")))
+        empty.library.settings.setNames(["Anna"])
         empty.homeError = "Ez nem YouTube-link. Másold ki a videó címét a böngészőből, például: youtube.com/watch?v=…"
 
         let library = Library(file: scratch.appending(path: "tele.json"))
         let samples: [(String, Song.Source, Double, [String: Int])] = [
-            ("Régi nyári sláger", .file(path: "/nincs/ilyen.mp3"), 96, ["Regina": 8250]),
-            ("Karácsonyi buli mix", .youtube(id: "aaaaaaaaaaa"), 128, ["Rebeka": 23100]),
+            ("Régi nyári sláger", .file(path: "/nincs/ilyen.mp3"), 96, ["1": 8250]),
+            ("Karácsonyi buli mix", .youtube(id: "aaaaaaaaaaa"), 128, ["2": 23100]),
             ("Táncoljunk együtt! (hivatalos videó, hosszú című változat)", .youtube(id: "bbbbbbbbbbb"), 104,
-             ["Regina": 41800, "Rebeka": 39250]),
+             ["1": 41800, "2": 39250]),
         ]
         for (title, source, bpm, best) in samples {
             var song = library.song(for: source, title: title)
@@ -113,25 +114,27 @@ enum UISnapshots {
             song.best = best
             library.store(song)
         }
+        library.settings.setNames(["Anna", "Bence"])
         let full = AppModel(library: library)
         let soloLibrary = Library(file: scratch.appending(path: "egyedul.json"))
-        soloLibrary.settings.players = [.rebeka]
+        soloLibrary.settings.setNames(["Anna", "Bence"])
+        soloLibrary.settings.players = [.second]
 
-        var regina = HUDData(id: .regina)
-        regina.score = 24_850; regina.combo = 27; regina.bestCombo = 41
-        regina.grade = .perfect; regina.points = 1500; regina.nextMove = .stepLeft; regina.isRecord = true
-        regina.counts = [.perfect: 31, .great: 12, .good: 6, .ok: 3, .miss: 4]
-        var rebeka = HUDData(id: .rebeka)
-        rebeka.score = 21_300; rebeka.combo = 10; rebeka.points = 900; rebeka.bestCombo = 22
-        rebeka.grade = .great; rebeka.nextMove = .jump
-        rebeka.counts = [.perfect: 22, .great: 15, .good: 9, .ok: 4, .miss: 6]
+        var first = HUDData(id: .first, name: "Anna")
+        first.score = 24_850; first.combo = 27; first.bestCombo = 41
+        first.grade = .perfect; first.points = 1500; first.nextMove = .stepLeft; first.isRecord = true
+        first.counts = [.perfect: 31, .great: 12, .good: 6, .ok: 3, .miss: 4]
+        var second = HUDData(id: .second, name: "Bence")
+        second.score = 21_300; second.combo = 10; second.points = 900; second.bestCombo = 22
+        second.grade = .great; second.nextMove = .jump
+        second.counts = [.perfect: 22, .great: 15, .good: 9, .ok: 4, .miss: 6]
 
-        regina.difficulty = .easy; regina.levelProgress = 0.6
-        rebeka.levelProgress = 0.35
+        first.difficulty = .easy; first.levelProgress = 0.6
+        second.levelProgress = 0.35
 
-        var standing = regina
+        var standing = first
         standing.calibration = 0.7
-        var hidden = rebeka
+        var hidden = second
         hidden.calibration = 0; hidden.isVisible = false
 
         let camera = CameraController()
@@ -148,6 +151,10 @@ enum UISnapshots {
                                       hasVideo: video, isYouTube: true,
                                       silhouette: silhouette(players)))
         }
+        func onHome(_ dialog: NamesView) -> AnyView {
+            AnyView(dialog.clipShape(RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: .infinity, maxHeight: .infinity))
+        }
         func preparing(_ stage: PreparingStage) -> AnyView {
             AnyView(PreparingLayout(stage: stage, title: "Táncoljunk együtt!", progress: 0.55,
                                     player: nil, showsVideo: true))
@@ -157,6 +164,8 @@ enum UISnapshots {
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
             ("02b-fooldal-egyedul", AnyView(HomeView(model: AppModel(library: soloLibrary)))),
+            ("02c-nevek-elso", onHome(NamesView(settings: .init(), isFirstTime: true))),
+            ("02d-nevek-modositas", onHome(NamesView(settings: library.settings, isFirstTime: false))),
             ("03-figyeles", preparing(.listening)),
             ("04-nincs-hang", preparing(.noSound)),
             ("05-ritmus-megvan", preparing(.found(bpm: 128))),
@@ -164,37 +173,37 @@ enum UISnapshots {
                 title: "Táncoljunk együtt!", grid: BeatGrid(bpm: 128, anchors: [0], confidence: 0.3), tapCount: 3,
                 player: nil, showsVideo: true, screenDelay: 0.05))),
             ("07-kalibracio", game(.calibrating, [standing, hidden])),
-            ("08-visszaszamlalas", game(.countdown(3), [regina, rebeka])),
-            ("09-jatek", game(.playing, [regina, rebeka])),
-            ("09c-jatek-allando-fokozat", game(.playing, [regina, rebeka].map {
+            ("08-visszaszamlalas", game(.countdown(3), [first, second])),
+            ("09-jatek", game(.playing, [first, second])),
+            ("09c-jatek-allando-fokozat", game(.playing, [first, second].map {
                 var data = $0
                 data.levelProgress = nil
                 data.bonus = 500
                 data.points += 500
                 return data
             })),
-            ("09b-jatek-tel", game(.playing, [regina, rebeka], isWinter: true)),
-            ("10-jatek-hang", game(.playing, [regina], video: false) { $0.isWaitingForMusic = true }),
-            ("11-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true }),
-            ("11b-fokozat", game(.playing, [regina, rebeka]) {
-                $0.announcement = .init(news: .level(.regina, next: .easy), until: 1)
+            ("09b-jatek-tel", game(.playing, [first, second], isWinter: true)),
+            ("10-jatek-hang", game(.playing, [first], video: false) { $0.isWaitingForMusic = true }),
+            ("11-szunet", game(.playing, [first, second]) { $0.isPaused = true }),
+            ("11b-fokozat", game(.playing, [first, second]) {
+                $0.announcement = .init(news: .level(.first, next: .easy), until: 1)
             }),
-            ("11i-bemelegites", game(.playing, [regina, rebeka]) { $0.announcement = .init(news: .warmUp, until: 1) }),
-            ("11j-csucspont", game(.playing, [regina]) { $0.announcement = .init(news: .music(.intense), until: 1) }),
-            ("11c-kamera-nelkul", game(.playing, [regina, rebeka]) { $0.showsCamera = false }),
-            ("11d-video-nelkul", game(.playing, [regina, rebeka]) { $0.showsVideo = false }),
-            ("11e-egyik-sem", game(.playing, [regina, rebeka]) { $0.showsCamera = false; $0.showsVideo = false }),
-            ("11f-video-nelkul-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true; $0.showsVideo = false }),
-            ("11g-egyik-sem-fokozat", game(.playing, [regina, rebeka]) {
+            ("11i-bemelegites", game(.playing, [first, second]) { $0.announcement = .init(news: .warmUp, until: 1) }),
+            ("11j-csucspont", game(.playing, [first]) { $0.announcement = .init(news: .music(.intense), until: 1) }),
+            ("11c-kamera-nelkul", game(.playing, [first, second]) { $0.showsCamera = false }),
+            ("11d-video-nelkul", game(.playing, [first, second]) { $0.showsVideo = false }),
+            ("11e-egyik-sem", game(.playing, [first, second]) { $0.showsCamera = false; $0.showsVideo = false }),
+            ("11f-video-nelkul-szunet", game(.playing, [first, second]) { $0.isPaused = true; $0.showsVideo = false }),
+            ("11g-egyik-sem-fokozat", game(.playing, [first, second]) {
                 $0.showsCamera = false; $0.showsVideo = false
-                $0.announcement = .init(news: .level(.regina, next: .easy), until: 1)
+                $0.announcement = .init(news: .level(.first, next: .easy), until: 1)
             }),
-            ("11h-video-nelkul-egyedul", game(.playing, [regina]) { $0.showsVideo = false }),
-            ("13b-video-nelkul-eredmeny", game(.finished, [regina, rebeka]) { $0.showsVideo = false }),
+            ("11h-video-nelkul-egyedul", game(.playing, [first]) { $0.showsVideo = false }),
+            ("13b-video-nelkul-eredmeny", game(.finished, [first, second]) { $0.showsVideo = false }),
             ("13c-video-nelkul-kalibracio", game(.calibrating, [standing, hidden]) { $0.showsVideo = false }),
-            ("12-nincs-kamera", game(.calibrating, [regina]) { $0.cameraStatus = .denied }),
-            ("13-eredmeny", game(.finished, [regina, rebeka])),
-            ("14-eredmeny-egyedul", game(.finished, [rebeka], video: false)),
+            ("12-nincs-kamera", game(.calibrating, [first]) { $0.cameraStatus = .denied }),
+            ("13-eredmeny", game(.finished, [first, second])),
+            ("14-eredmeny-egyedul", game(.finished, [second], video: false)),
             ("15-beallitasok", AnyView(SettingsView(library: library)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .frame(maxWidth: .infinity, maxHeight: .infinity))),
@@ -210,7 +219,7 @@ enum UISnapshots {
             let states = players.enumerated().map { index, player in
                 var pose = BodyShape.standing(x: players.count == 1 ? 0.89 : index == 0 ? 0.55 : 1.23, floor: 0.05, height: 0.8)
                 pose.time = now
-                return SilhouettePlayer(name: player.id.rawValue, color: player.id.color, pose: pose)
+                return SilhouettePlayer(name: player.name, color: player.id.color, pose: pose)
             }
             scene = model.step(players: states, frame: nil, everyone: [], now: now, reduceMotion: false)
         }

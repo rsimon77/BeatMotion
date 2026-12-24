@@ -158,14 +158,14 @@ struct PreparingLayout: View {
 
     var body: some View {
         VStack(spacing: 28) {
-            Text(title).font(Theme.display(34)).lineLimit(1).neon(Theme.regina)
+            Text(title).font(Theme.display(34)).lineLimit(1).neon(Theme.violet)
             if showsVideo {
                 MusicVideo(player: player)
                     .frame(minWidth: 480, maxWidth: 1100, minHeight: 270)
             }
             status
                 .frame(maxWidth: 900)
-                .panel(border: Theme.rebeka)
+                .panel(border: Theme.turquoise)
             Button("Mégse", action: cancel)
                 .buttonStyle(.big)
                 .keyboardShortcut(.cancelAction)

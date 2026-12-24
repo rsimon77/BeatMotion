@@ -159,9 +159,9 @@ struct GameLayout: View {
             HStack(spacing: 24) {
                 ForEach(data.players) { player in
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(player.id.rawValue).font(Theme.display(28)).foregroundStyle(player.id.color)
+                        Text(player.name).font(Theme.display(28)).foregroundStyle(player.id.color)
                         Meter(value: player.calibration, color: player.id.color,
-                              label: "\(player.id.rawValue) beállása")
+                              label: "\(player.name) beállása")
                         Text(player.calibration >= 1 ? "Kész!" : player.isVisible ? "Állj nyugodtan…" : "Még nem látlak")
                             .font(Theme.body(22))
                     }
@@ -173,7 +173,7 @@ struct GameLayout: View {
                 HStack(spacing: 16) {
                     Text("Egyedül táncolsz?").font(Theme.body(24, .bold))
                     ForEach(data.players) { player in
-                        Button("Csak \(player.id.rawValue)") { actions.alone(player.id) }.buttonStyle(.big)
+                        Button("Csak \(player.name)") { actions.alone(player.id) }.buttonStyle(.big)
                     }
                 }
             }
@@ -262,13 +262,13 @@ struct GameLayout: View {
             Countdown(number: number)
         }
         if let news = data.announcement, !data.isPaused {
-            NewsBanner(news: news.news, showsName: data.players.count > 1).id(news.until)
+            NewsBanner(news: news.news, players: data.players).id(news.until)
                 // teljes szélességű pályánál ne érjen a sarokban lévő kis lejátszó alá
                 .padding(.horizontal, video == .corner && !data.showsCamera ? GameFrames.cornerSide : 0)
                 .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 40)   // a következő mozdulat kártyája látszik
         }
         if data.isWaitingForMusic, !data.isPaused {
-            Text("Várom a zenét…").font(Theme.display(40)).panel(border: Theme.rebeka)
+            Text("Várom a zenét…").font(Theme.display(40)).panel(border: Theme.turquoise)
         }
         if data.isPaused {
             Theme.night.opacity(0.6)
@@ -301,20 +301,26 @@ extension GameSession.Phase {
 /// Nagy felirat: új fokozat, bemelegítés vagy a zene új része, az átvezetővel együtt.
 private struct NewsBanner: View {
     let news: GameSession.Announcement.News
-    let showsName: Bool
+    let players: [HUDData]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isBig = false
+
+    /// Egyedül játszva nem kell a név.
+    private func praise(_ id: PlayerID) -> String {
+        guard players.count > 1, let player = players.first(where: { $0.id == id }) else { return "Teljesítve!" }
+        return "\(player.name), teljesítve!"
+    }
 
     private var text: (small: String, color: Color, big: String) {
         switch news {
         case .level(let player, let next):
-            (showsName ? "\(player.rawValue), teljesítve!" : "Teljesítve!", player.color,
+            (praise(player), player.color,
              next.map { "Jön a \($0.level). fokozat!" } ?? "Mind a három fokozat kész!")
-        case .warmUp: ("Utánozd a mozdulatokat!", Theme.rebeka, "Bemelegítés")
-        case .dance: ("Bemelegítés kész!", Theme.rebeka, "Indul a tánc!")
-        case .music(.intense): ("Felpörög a zene!", Theme.regina, "Ugorj nagyokat!")
-        case .music(.calm): ("Nyugodt rész jön", Theme.rebeka, "Táncolj lazán!")
-        case .music(.groove): ("Jön a ritmus!", Theme.rebeka, "Mozogj a zenére!")
+        case .warmUp: ("Utánozd a mozdulatokat!", Theme.turquoise, "Bemelegítés")
+        case .dance: ("Bemelegítés kész!", Theme.turquoise, "Indul a tánc!")
+        case .music(.intense): ("Felpörög a zene!", Theme.violet, "Ugorj nagyokat!")
+        case .music(.calm): ("Nyugodt rész jön", Theme.turquoise, "Táncolj lazán!")
+        case .music(.groove): ("Jön a ritmus!", Theme.turquoise, "Mozogj a zenére!")
         }
     }
 

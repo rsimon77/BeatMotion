@@ -12,7 +12,7 @@ import Testing
         let file = temporaryFile()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         let writer = Library(file: file)
-        writer.settings.players = [.rebeka]
+        writer.settings.players = [.second]
         writer.settings.jumpingAllowed = false
         writer.settings.screenDelay = 0.12
         writer.store(writer.song(for: .youtube(id: "aaaaaaaaaaa"), title: "Régi dal"))
@@ -27,7 +27,7 @@ import Testing
 
         let library = Library(file: file)
         #expect(library.songs.map(\.title) == ["Régi dal"])
-        #expect(library.settings.players == [.rebeka])
+        #expect(library.settings.players == [.second])
         #expect(!library.settings.jumpingAllowed)
         #expect(library.settings.screenDelay == 0.12)
         #expect(library.settings.showsCamera)

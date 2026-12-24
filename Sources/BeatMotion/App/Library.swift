@@ -31,13 +31,17 @@ struct Song: Codable, Identifiable, Equatable {
     }
 }
 
+/// A két játékos helye és színe. A nevüket ők adják meg, az a `Settings` része.
 enum PlayerID: String, Codable, CaseIterable, Identifiable {
-    case regina = "Regina", rebeka = "Rebeka"
+    case first = "1", second = "2"
     var id: String { rawValue }
 }
 
 struct Settings: Codable, Equatable {
-    var players: [PlayerID] = [.regina, .rebeka]
+    /// Akik most táncolnak, balról jobbra.
+    var players: [PlayerID] = [.first, .second]
+    /// A megadott nevek a játékos azonosítója szerint; amíg üres, a játék bekéri.
+    private(set) var names: [String: String] = [:]
     var difficulty: [String: Difficulty] = [:]
     var jumpingAllowed = true
     /// Zene közben magától jöhet-e a következő fokozat; enélkül végig a kiválasztott marad.
@@ -60,7 +64,10 @@ extension Settings {
         func read<T: Decodable>(_ key: CodingKeys, into value: inout T) throws {
             value = try values.decodeIfPresent(T.self, forKey: key) ?? value
         }
-        try read(.players, into: &players)
+        // Ismeretlen játékosnál (a nevek előtti zenetárban) az alapérték marad.
+        let known = try values.decodeIfPresent([String].self, forKey: .players)?.compactMap(PlayerID.init) ?? []
+        if !known.isEmpty { players = known }
+        try read(.names, into: &names)
         try read(.difficulty, into: &difficulty)
         try read(.jumpingAllowed, into: &jumpingAllowed)
         try read(.levelsUp, into: &levelsUp)
@@ -68,6 +75,38 @@ extension Settings {
         try read(.cameraID, into: &cameraID)
         try read(.showsCamera, into: &showsCamera)
         try read(.showsVideo, into: &showsVideo)
+    }
+}
+
+// MARK: Játékosnevek
+
+extension Settings {
+    /// Ennyi betű fér ki a játék közbeni kijelzőre.
+    static let longestName = 12
+
+    var namedPlayers: [PlayerID] { PlayerID.allCases.filter { names[$0.rawValue] != nil } }
+    var needsNames: Bool { players.contains { names[$0.rawValue] == nil } }
+
+    func name(of player: PlayerID) -> String { names[player.rawValue] ?? "\(player.rawValue). játékos" }
+
+    static func limited(_ name: String) -> String { String(name.prefix(longestName)) }
+
+    private static func trimmed(_ name: String) -> String {
+        limited(name.trimmingCharacters(in: .whitespacesAndNewlines)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Egy vagy két név, egyik sem üres, és nem egyformák.
+    static func areValid(names: [String]) -> Bool {
+        let names = names.map { trimmed($0).lowercased() }
+        return (1...PlayerID.allCases.count).contains(names.count) && !names.contains("") && Set(names).count == names.count
+    }
+
+    /// Átnevezéskor marad, hogy ki táncol és hol áll; új játékossal mindketten táncolnak.
+    mutating func setNames(_ new: [String]) {
+        guard Self.areValid(names: new) else { return }
+        let before = namedPlayers
+        names = Dictionary(uniqueKeysWithValues: zip(PlayerID.allCases.map(\.rawValue), new.map(Self.trimmed)))
+        if namedPlayers != before { players = namedPlayers }
     }
 }
 

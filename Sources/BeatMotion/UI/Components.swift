@@ -43,7 +43,7 @@ struct BigButtonStyle: ButtonStyle {
                 .padding(.vertical, size * 0.55)
                 .foregroundStyle(kind == .primary ? Theme.night : Theme.text)
                 .background(fill, in: shape)
-                .overlay(shape.strokeBorder(kind == .secondary ? Theme.rebeka.opacity(0.7) : .clear, lineWidth: 2))
+                .overlay(shape.strokeBorder(kind == .secondary ? Theme.turquoise.opacity(0.7) : .clear, lineWidth: 2))
                 .overlay { if isFocused { shape.strokeBorder(.white, lineWidth: 4).padding(-6) } }
                 .shadow(color: kind == .primary && isEnabled ? Theme.gold.opacity(0.6) : .clear, radius: 14)
                 .contentShape(shape)

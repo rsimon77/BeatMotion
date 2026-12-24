@@ -5,8 +5,8 @@ import SwiftUI
 enum Theme {
     static let night = Color(red: 0.082, green: 0.039, blue: 0.200)   // #150A33
     static let dusk = Color(red: 0.176, green: 0.082, blue: 0.361)    // #2D155C
-    static let regina = Color(red: 0.706, green: 0.420, blue: 1.0)    // #B46BFF lila
-    static let rebeka = Color(red: 0.184, green: 0.902, blue: 0.827)  // #2FE6D3 türkiz
+    static let violet = Color(red: 0.706, green: 0.420, blue: 1.0)    // #B46BFF lila
+    static let turquoise = Color(red: 0.184, green: 0.902, blue: 0.827)  // #2FE6D3 türkiz
     static let sun = Color(red: 1.0, green: 0.302, blue: 0.553)       // #FF4D8D
     static let gold = Color(red: 1.0, green: 0.831, blue: 0.369)      // #FFD45E, fő gomb és COMBO
     static let text = Color(red: 0.945, green: 0.918, blue: 1.0)      // #F1EAFF
@@ -16,7 +16,7 @@ enum Theme {
 }
 
 extension PlayerID {
-    var color: Color { self == .regina ? Theme.regina : Theme.rebeka }
+    var color: Color { self == .first ? Theme.violet : Theme.turquoise }
 }
 
 extension BeatGrid {

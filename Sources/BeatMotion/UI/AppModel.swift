@@ -18,6 +18,10 @@ final class AppModel {
     let camera = CameraController()
     private(set) var screen = Screen.home
     var showSettings = false
+    /// A nevek ablaka kérésre; ha még nincs név, magától is megjelenik.
+    var showNames = false
+    /// A második játékos felvételével nyílik meg.
+    @ObservationIgnored var addsPlayer = false
     var showFileImporter = false
     var homeError: String?
 
@@ -26,6 +30,13 @@ final class AppModel {
     private static let extensions: Set<String> = ["mp3", "wav", "flac", "m4a", "aif", "aiff", "mp4", "mov"]
 
     init(library: Library = Library()) { self.library = library }
+
+    var isAskingNames: Bool { isHome && (showNames || library.settings.needsNames) }
+
+    func editNames(addingPlayer: Bool = false) {
+        addsPlayer = addingPlayer
+        showNames = true
+    }
 
     var isHome: Bool { if case .home = screen { true } else { false } }
 
@@ -100,6 +111,7 @@ final class AppModel {
 
     private func show(_ next: Screen) {
         showSettings = false
+        showNames = false
         screen = next
     }
 

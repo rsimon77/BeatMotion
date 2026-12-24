@@ -162,7 +162,7 @@ struct RhythmLayout: View {
                     .font(Theme.body(22)).foregroundStyle(Theme.soft).monospacedDigit()
             }
             .frame(maxWidth: 640)
-            .panel(padding: 14, border: Theme.regina)
+            .panel(padding: 14, border: Theme.violet)
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) { bottomButtons }

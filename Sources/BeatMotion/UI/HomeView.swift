@@ -25,7 +25,7 @@ struct HomeView: View {
                         dropZone
                         LibraryList(model: model, songToDelete: $songToDelete, songToRestyle: $songToRestyle)
                     }
-                    PlayerPicker(library: model.library)
+                    PlayerPicker(model: model)
                         .frame(width: 440)
                 }
             }
@@ -40,6 +40,13 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $model.showSettings) { SettingsView(library: model.library) }
+        .sheet(isPresented: .init(get: { model.isAskingNames }, set: { if !$0 { model.showNames = false } })) {
+            NamesView(settings: model.library.settings, isFirstTime: model.library.settings.needsNames,
+                      addsPlayer: model.addsPlayer, cancel: { model.showNames = false }) { names in
+                model.library.settings.setNames(names)
+                model.showNames = false
+            }
+        }
         .confirmationDialog("Törlöd ezt a zenét?", isPresented: .init(
             get: { songToDelete != nil }, set: { if !$0 { songToDelete = nil } }), presenting: songToDelete
         ) { song in
@@ -77,7 +84,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Dobd ide a zenét!").font(Theme.display(48)).minimumScaleFactor(0.6).lineLimit(1)
                 .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-                .neon(Theme.rebeka)
+                .neon(Theme.turquoise)
             Text("Húzz ide egy YouTube-linket vagy egy zenefájlt, vagy nyomd meg a ⌘V-t.")
                 .font(Theme.body(24)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
@@ -128,12 +135,12 @@ struct HomeView: View {
         if provider.canLoadObject(ofClass: URL.self) {
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
                 guard let url else { return }
-                Task { @MainActor in if model.isHome { model.open(url: url) } }
+                Task { @MainActor in if model.isHome, !model.isAskingNames { model.open(url: url) } }
             }
         } else {
             _ = provider.loadObject(ofClass: String.self) { text, _ in
                 guard let text else { return }
-                Task { @MainActor in if model.isHome { model.open(text: text) } }
+                Task { @MainActor in if model.isHome, !model.isAskingNames { model.open(text: text) } }
             }
         }
         return true
@@ -151,7 +158,7 @@ struct HomeView: View {
     }
 
     private func paste() -> Bool {
-        guard model.isHome, !model.showSettings, !model.showFileImporter else { return false }
+        guard model.isHome, !model.isAskingNames, !model.showSettings, !model.showFileImporter else { return false }
         let pasteboard = NSPasteboard.general
         if let file = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
                        as? [URL])?.first {
@@ -188,7 +195,7 @@ struct LibraryList: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .panel(border: Theme.regina.opacity(0.7))
+        .panel(border: Theme.violet.opacity(0.7))
     }
 
     private func winterTitle(_ song: Song) -> String {
@@ -198,7 +205,7 @@ struct LibraryList: View {
     private var rows: some View {
         VStack(spacing: 10) {
             ForEach(model.library.songs) { song in
-                Button { model.play(song) } label: { SongRow(song: song) }
+                Button { model.play(song) } label: { SongRow(song: song, settings: model.library.settings) }
                     .buttonStyle(RowStyle())
                     .contextMenu {
                         Button("Ritmus javítása") { model.fixRhythm(of: song) }.disabled(song.isMissing)
@@ -236,6 +243,7 @@ private struct RowStyle: ButtonStyle {
 
 private struct SongRow: View {
     let song: Song
+    let settings: Settings
 
     var body: some View {
         let missing = song.isMissing
@@ -248,10 +256,10 @@ private struct SongRow: View {
                     .font(Theme.body(20)).foregroundStyle(missing ? Theme.sun : Theme.soft)
             }
             Spacer(minLength: 12)
-            ForEach(PlayerID.allCases) { player in
+            ForEach(settings.namedPlayers) { player in
                 if let best = song.best[player.rawValue] {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(player.rawValue).font(Theme.body(20))
+                        Text(settings.name(of: player)).font(Theme.body(20))
                         Text(best.pont).font(Theme.body(24, .heavy)).monospacedDigit()
                     }
                     .foregroundStyle(player.color)
@@ -268,23 +276,32 @@ private struct SongRow: View {
 
 /// Ki táncol, hol áll, és milyen nehézséggel.
 struct PlayerPicker: View {
-    let library: Library
+    let model: AppModel
+    private var library: Library { model.library }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Ki táncol?").font(Theme.display(34)).accessibilityAddTraits(.isHeader)
-            let players = library.settings.players
+            HStack {
+                Text("Ki táncol?").font(Theme.display(34)).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                Button { model.editNames() } label: { Label("Nevek", systemImage: "pencil") }
+                    .buttonStyle(BigButtonStyle(kind: .secondary, size: 20))
+                    .accessibilityLabel("Nevek módosítása")
+                    .help("Nevek módosítása")
+            }
+            let players = library.settings.players, named = library.settings.namedPlayers
             HStack(spacing: 12) {
                 count("Egyedül", "person.fill", isOn: players.count == 1) {
                     library.settings.players = Array(players.prefix(1))
                 }
                 count("Ketten", "person.2.fill", isOn: players.count == 2) {
-                    library.settings.players += PlayerID.allCases.filter { !players.contains($0) }
+                    if named.count < 2 { return model.editNames(addingPlayer: true) }
+                    library.settings.players += named.filter { !players.contains($0) }
                 }
             }
-            if players.count == 1 {
+            if players.count == 1, named.count > 1 {
                 HStack(spacing: 12) {
-                    ForEach(PlayerID.allCases) { player in choice(player) }
+                    ForEach(named) { player in choice(player) }
                 }
             }
             ForEach(Array(players.enumerated()), id: \.element) { index, player in
@@ -304,7 +321,7 @@ struct PlayerPicker: View {
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .panel(border: Theme.rebeka.opacity(0.7))
+        .panel(border: Theme.turquoise.opacity(0.7))
     }
 
     private func count(_ title: String, _ image: String, isOn: Bool, action: @escaping () -> Void) -> some View {
@@ -317,7 +334,7 @@ struct PlayerPicker: View {
     private func choice(_ player: PlayerID) -> some View {
         let isOn = library.settings.players.contains(player)
         return Button { library.settings.players = [player] } label: {
-            Label(player.rawValue, systemImage: isOn ? "checkmark.circle.fill" : "circle")
+            Label(library.settings.name(of: player), systemImage: isOn ? "checkmark.circle.fill" : "circle")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(ChoiceStyle(color: player.color, isOn: isOn, size: 24))
@@ -327,7 +344,7 @@ struct PlayerPicker: View {
     private func card(_ player: PlayerID, side: String?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(player.rawValue).font(Theme.display(26)).foregroundStyle(player.color)
+                Text(library.settings.name(of: player)).font(Theme.display(26)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(player.color)
                 Spacer()
                 if let side { Text(side).font(Theme.body(20)).foregroundStyle(Theme.soft) }
             }
@@ -338,7 +355,7 @@ struct PlayerPicker: View {
                         Text("\(difficulty.level). \(difficulty.title)").minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(ChoiceStyle(color: player.color, isOn: isOn, size: 20))
-                    .accessibilityLabel("\(player.rawValue) nehézsége: \(difficulty.title)")
+                    .accessibilityLabel("\(library.settings.name(of: player)) nehézsége: \(difficulty.title)")
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
@@ -349,7 +366,7 @@ struct PlayerPicker: View {
     }
 }
 
-private struct ChoiceStyle: ButtonStyle {
+struct ChoiceStyle: ButtonStyle {
     let color: Color
     let isOn: Bool
     let size: CGFloat

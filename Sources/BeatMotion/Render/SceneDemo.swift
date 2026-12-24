@@ -8,7 +8,7 @@ extension SceneState {
         let spacing = 1.0
         let moves: [Move] = [.stompLeft, .stompRight, .star, .hop, .punchLeft, .stepLeft, .kickRight, .jump,
                              .kneeLeft, .stompRight, .stompLeft, .clapUp, .stepRight, .squatUp, .widePunchRight, .armsOut, .jumpUp]
-        let ids: [PlayerID] = [.regina, .rebeka]
+        let ids: [PlayerID] = [.first, .second]
         let players = ids.prefix(max(1, min(2, playerCount))).enumerated().map { lane, id -> Player in
             let shift = lane * 4
             let first = max(0, Int(((time - 2) / spacing).rounded(.down)))
@@ -57,7 +57,7 @@ extension SceneState {
     static func obstacle(_ move: Move, ahead: Double, outcome: Event.Outcome = .upcoming, combo: Int = 0,
                          playerCount: Int = 2, isFunny: Bool = false, posed: Bool = false) -> SceneState {
         let id = Move.allCases.firstIndex(of: move)! + 1
-        let players = [PlayerID.regina, .rebeka].prefix(playerCount).enumerated().map { lane, player in
+        let players = [PlayerID.first, .second].prefix(playerCount).enumerated().map { lane, player in
             Player(id: player,
                    events: [Event(id: id + lane * 5, move: move, time: 20 + ahead, beat: 40 + ahead * 2, outcome: outcome,
                                   isFunny: isFunny),

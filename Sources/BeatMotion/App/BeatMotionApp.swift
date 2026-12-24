@@ -39,12 +39,12 @@ struct BeatMotionApp: App {
             CommandGroup(replacing: .appSettings) {
                 Button("Beállítások…") { model.showSettings = true }
                     .keyboardShortcut(",")
-                    .disabled(!model.isHome)
+                    .disabled(!model.isHome || model.isAskingNames)
             }
             CommandGroup(replacing: .newItem) {
                 Button("Fájl kiválasztása…") { model.showFileImporter = true }
                     .keyboardShortcut("o")
-                    .disabled(!model.isHome)
+                    .disabled(!model.isHome || model.isAskingNames)
             }
         }
     }

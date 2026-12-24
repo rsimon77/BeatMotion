@@ -2,9 +2,11 @@
 
 Magyar nyelvű, táncos ritmusjáték Macre és TV-re. Bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
-(Regina lila, Rebeka türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
+(az egyik lila, a másik türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
 a kezdésnél választott fokozat marad. A beállításokban bekapcsolható az automatikus szintváltás: ekkor, ha egy
 fokozat teljesül (az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
+Az első indításkor a játék megkérdezi, hányan vagytok és hogy hívnak titeket; később a főképernyőn, a „Ki táncol?”
+mellett a **Nevek** gombbal lehet változtatni. A pontok a színhez tartoznak, névváltáskor is megmaradnak.
 A YouTube-link időpontjától (`t=98s`) indul a tánc.
 
 Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes

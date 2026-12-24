@@ -4,6 +4,7 @@ import SwiftUI
 /// Egy játékos kijelzőjének adatai, sima értékekként.
 struct HUDData: Identifiable {
     var id: PlayerID
+    var name: String
     var score = 0
     var combo = 0
     var bestCombo = 0
@@ -26,6 +27,7 @@ struct HUDData: Identifiable {
 
     @MainActor init(_ state: GameSession.PlayerState) {
         id = state.id
+        name = state.name
         score = state.judge.score
         combo = state.judge.combo
         bestCombo = state.judge.bestCombo
@@ -44,14 +46,14 @@ struct HUDData: Identifiable {
         hasFinishedLevels = state.hasFinishedLevels
     }
 
-    init(id: PlayerID) { self.id = id }
+    init(id: PlayerID, name: String) { self.id = id; self.name = name }
 }
 
 extension Grade {
     var color: Color {
         switch self {
         case .perfect: Theme.gold
-        case .great: Theme.rebeka
+        case .great: Theme.turquoise
         case .good: Color(red: 0.55, green: 0.86, blue: 0.45)
         case .ok: Theme.text
         case .miss: Theme.sun
@@ -68,7 +70,7 @@ struct PlayerHUD: View {
     var body: some View {
         VStack(alignment: alignment, spacing: 12) {
             VStack(alignment: alignment, spacing: 2) {
-                Text(data.id.rawValue).font(Theme.display(28)).foregroundStyle(data.id.color)
+                Text(data.name).font(Theme.display(28)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(data.id.color)
                 Text(data.score.pont).font(Theme.display(52)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(data.hasFinishedLevels ? "Mind a 3 fokozat kész!" : "\(data.difficulty.level). fokozat: \(data.difficulty.title.lowercased())")
@@ -105,7 +107,7 @@ struct PlayerHUD: View {
                 .frame(width: 210)
                 .panel(padding: 12, border: data.id.color)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(data.id.rawValue), következő mozdulat: \(move.title)")
+                .accessibilityLabel("\(data.name), következő mozdulat: \(move.title)")
             }
             if let grade = data.grade {
                 JudgementText(grade: grade, points: data.points, bonus: data.bonus, combo: data.combo,

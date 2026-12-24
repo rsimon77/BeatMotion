@@ -50,14 +50,14 @@ struct ResultsView: View {
     }
 
     private var headline: String {
-        if let winner { return "\(winner.id.rawValue) nyert!" }
+        if let winner { return "\(winner.name) nyert!" }
         if players.count == 2 { return "Döntetlen!" }
-        return "Szép volt, \(players.first?.id.rawValue ?? "")!"
+        return "Szép volt, \(players.first?.name ?? "")!"
     }
 
     private func card(_ player: HUDData) -> some View {
         VStack(spacing: 12) {
-            Text(player.id.rawValue).font(Theme.display(30)).foregroundStyle(player.id.color)
+            Text(player.name).font(Theme.display(30)).foregroundStyle(player.id.color)
             Text(player.score.pont).font(Theme.display(56)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
             Text("Új rekord!")
                 .font(Theme.body(24, .heavy)).foregroundStyle(Theme.night)
