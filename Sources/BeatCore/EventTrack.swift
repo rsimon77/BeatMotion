@@ -6,6 +6,7 @@ public struct EventTrack: Sendable {
         public var beat: Double
         public var move: Move
         public var time: Double
+        public var isFunny = false
         public var outcome = Outcome.upcoming
     }
 
@@ -18,7 +19,8 @@ public struct EventTrack: Sendable {
 
     public init(chart: Chart, grid: BeatGrid, revision: Int = 0) {
         items = chart.events.enumerated().map {
-            Item(id: $0.offset, beat: $0.element.beat, move: $0.element.move, time: grid.time(atBeat: $0.element.beat))
+            Item(id: $0.offset, beat: $0.element.beat, move: $0.element.move, time: grid.time(atBeat: $0.element.beat),
+                 isFunny: $0.element.isFunny)
         }
         self.revision = revision + 1
     }

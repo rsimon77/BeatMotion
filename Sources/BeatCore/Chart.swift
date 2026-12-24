@@ -3,7 +3,9 @@ import Foundation
 public struct ChartEvent: Codable, Equatable, Sendable {
     public var beat: Double
     public var move: Move
-    public init(beat: Double, move: Move) { self.beat = beat; self.move = move }
+    /// Vicces alakzat jön a szokásos helyett, eltalálva plusz pontot ér.
+    public var isFunny: Bool
+    public init(beat: Double, move: Move, isFunny: Bool = false) { self.beat = beat; self.move = move; self.isFunny = isFunny }
 }
 
 public struct Chart: Codable, Equatable, Sendable {

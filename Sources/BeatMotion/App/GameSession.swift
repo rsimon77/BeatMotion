@@ -238,7 +238,7 @@ final class GameSession {
         case .judged(.miss): .missed
         case .judged(let grade): .hit(grade)
         }
-        return SceneState.Event(id: item.id, move: item.move, time: item.time, beat: item.beat, outcome: outcome)
+        return SceneState.Event(id: item.id, move: item.move, time: item.time, beat: item.beat, outcome: outcome, isFunny: item.isFunny)
     }
 
     /// A játékos pillanatnyi testhelyzete a sziluetthez.

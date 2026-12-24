@@ -73,7 +73,7 @@ public struct PlayerRound: Sendable {
 
     /// Tempóváltás játék közben: `from` előtt minden marad, utána új pálya készül az új tempóra.
     public mutating func continueChart(grid: BeatGrid, from: Double, duration: Double, seed: UInt64, jumping: Bool) {
-        let old = track.items.map { ChartEvent(beat: $0.beat, move: $0.move) }
+        let old = track.items.map { ChartEvent(beat: $0.beat, move: $0.move, isFunny: $0.isFunny) }
         let kept = max(judge.resolvedCount, old.firstIndex { grid.time(atBeat: $0.beat) >= from } ?? old.count)
         let chart = Chart.generate(grid: grid, duration: duration, difficulty: difficulty, allowed: allowedMoves(jumping: jumping),
                                    seed: seed, play: play &+ UInt64(kept) &+ UInt64(difficulty.level) << 32,

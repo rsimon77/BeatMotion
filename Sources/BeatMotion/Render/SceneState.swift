@@ -11,6 +11,8 @@ struct SceneState {
         /// Ugyanez ütemben.
         var beat: Double
         var outcome = Outcome.upcoming
+        /// Vicces, plusz pontos alakzat.
+        var isFunny = false
     }
 
     struct Player {
