@@ -1,0 +1,143 @@
+# Buborékbúvár: játékterv
+
+Állapot: jóváhagyásra vár. Kutatás: [kinect-jatek-kutatas.md](../../kinect-jatek-kutatas.md).
+
+A **(döntésem)** jelű pontokat én választottam, ezek szabadon módosíthatók.
+
+## Miért és kinek
+
+Két gyereknek készül, TV elé, magyarul. A kérés: a BeatMotion motorjával és mozdulataival olyan játék, mint amilyeneket az Xbox 360 Kinecthez adtak. Ihletője a Kinect Adventures „20,000 Leaks” játéka, de saját névvel, rajzokkal és hangokkal.
+
+Akkor sikerült, ha a gyerekek magyarázat nélkül értik, nevetve kitekerednek, és kérik a következő kört.
+
+## Mit látnak és csinálnak
+
+Egy víz alatti neon üvegkupolában állnak. Saját neonfigurájuk tükörként követi őket. Az üveg megreped, spriccel a víz, a lékre rá kell tenni a kezüket vagy a lábukat, amíg be nem forr.
+
+```
+  ★ ★ ☆     2. hullám      0:18      4 250
+ ╭───────────────────────────────────────────╮
+ │      ✺ kéz                      ✺ kéz     │
+ │        \  o                 o  /          │
+ │         \/|\               /|\/           │
+ │           |\                |             │
+ │  ✺ láb __/  \              / \            │
+ │~~~~~~~~~~~~~~~~ vízszint ~~~~~~~~~~~~~~~~~│
+ ╰───────────────────────────────────────────╯
+     Anna (lila)               Bence (türkiz)
+```
+
+Egy játék menete:
+1. Főképernyő: „Merülés!” gomb, egy vagy két játékos, fokozat. Egérrel és a kezet 1,5 mp-ig a gombon tartva is indítható.
+2. Beállás: a mostani kalibráció, kb. 2 mp nyugodt állás.
+3. Bemutató: 5 mp, egy neonfigura betöm egy léket. Bármikor átugorható.
+4. Három hullám, egyenként legfeljebb 25 mp, köztük 3 mp-es átvezető.
+5. Eredmény: csillagok, közös pont, „Újra!” gomb, ez is indítható kézzel.
+
+## Szabályok
+
+**Tömítés**
+- Egy lék akkor forr be, ha a megfelelő testrész összesen 0,6 mp-ig rajta van. A lékből ilyenkor buborék lesz, ami kipukkan.
+- Ha a testrész lecsúszik róla, a haladás 1 mp alatt fogy el. Ha a kamera veszíti szem elől a testrészt, 0,5 mp-ig megáll, és csak utána fogy.
+- Kéz-lékhez bármelyik kéz, láb-lékhez bármelyik láb jó. Két játékosnál bárki betömheti bármelyiket, a lék színe csak azt jelzi, kinek van könnyen elérhető helyen.
+
+**Hullámok**
+
+| Hullám | Egyszerre, egy játékosnak | Jellemző póz |
+|---|---|---|
+| 1. | 1–2 lék | kezek fent, oldalt, lent |
+| 2. | 2 lék | kéz és láb együtt, guggolás |
+| 3. | 2–3 lék | két kéz és egy láb, hajolás, nagy terpesz |
+
+- Csoport: az egy pózhoz tartozó, egyszerre megnyíló lékek. Két játékosnál mindenkinek saját, egymástól független csoportsora és ideje van, így a gyorsabb nem vár a lassabbra. Összesen legfeljebb öt lék lehet nyitva: ha a következő csoporttal több lenne, az a csoport két lékesre rövidül.
+- Egy csoport betömése után 0,5 mp-en belül jön a következő, így nincs üres várakozás.
+- Egy hullámban játékosonként legfeljebb 8 csoport van. Ha mindenkié elfogy, a hullám véget ér, a maradék idő pontot ér. Aki előbb végez, segíthet a másiknak.
+- Egy csoport a fokozat szerinti idő (6, 5 vagy 4 mp) után magától lezárul, így senki nem ragad le egy túl nehéz póznál. Ez kimaradt léknek számít.
+
+**Változatosság**
+- A lékek kész pózokból születnek (legalább 24 póz, tükrözve is), nem véletlen pontokból. Így mindig van testhelyzet, amellyel egyszerre elérhetők.
+- Egy hullámon belül nincs ismétlődő póz, és egymás után két hasonló sem. Minden kör új sorrendet kap.
+- Körönként 1–2 meglepetés: a lékből vicces lény dugja ki a fejét (hal, polip, gumikacsa), a megérintése plusz pont.
+
+**Pont és csillag**
+- Lékenként 100 pont, gyors tömítésért legfeljebb 50 plusz, meglepetés 200, minden megmaradt másodperc 10. A pont közös.
+- A nyitott lékek miatt emelkedik a víz, a betömöttek után apad. Ez csak látvány és izgalom, **veszíteni nem lehet**.
+- Bronz csillag minden végigjátszott körért jár, ezüst a lékek 65%-ának, arany a 85%-ának betöméséért. Csak a megjelent lékek számítanak, a hullám végén éppen nyitva lévők nem, így a csillag a pontosságot jutalmazza, a gyorsaságot a pontszám.
+
+**Fokozat**: könnyű, közepes, nehéz. A tartás ideje mindig 0,6 mp.
+
+| | Lék mérete | Csoport ideje | Lábas lékek |
+|---|---|---|---|
+| Könnyű | 0,34 m | 6 mp | ritkán |
+| Közepes | 0,28 m | 5 mp | gyakran |
+| Nehéz | 0,22 m | 4 mp | gyakran, több hajolással |
+
+A méret sugár, a figura világában mérve, ahol a figura kb. 2,2 m magas. Játék közben a fokozat nem változik magától.
+
+**Játékosok**
+- A neveket és színeket a BeatMotionból veszi át induláskor, ha ott már meg vannak adva; különben a mostani névkérő ablak jelenik meg. Innentől saját mentése van.
+- Egyjátékos körbe a második gyerek bármikor beszállhat: ha 2 mp-ig jól látszik mellette, a következő hullámtól ő is kap lékeket. Kiszállásnál 5 mp után megszűnnek az ő lékei, és nem számítanak kimaradtnak.
+- Ha a bokák nem látszanak, csak kéz-lékek jönnek, és a beállásnál megjelenik: „Lépjetek hátrébb, hogy a lábatok is látszódjon!”
+
+**Kinyúlás**: a lékek helye a játékos törzsének kalibrált hosszához igazodik, és a legszélső pontok 10%-kal közelebb kerülnek. Így a magasságukat nem kell megadni.
+
+## Kép és hang
+
+- Neon, színes, a BeatMotion betűivel és színeivel. Három helyszín: korallzátony, hajóroncs, mélytenger. Körönként másik.
+- A figura csontvázból rajzolt, vastag neonalak, világító kezekkel és lábakkal. A lassabb kamerás körvonal nem kell hozzá. A kamerakép kis ablakban látható, kikapcsolható.
+- A kéz-lék kerek, tenyérjellel, a láb-lék szélesebb, cipőjellel, így szín nélkül is felismerhető.
+- Saját, kódból készült zene és hangok, a hullámokkal gyorsulva. YouTube-zene az első változatban nincs. **(döntésem)**
+- Villogás nincs. A mozgáscsökkentés beállítását követi.
+
+## Megközelítések
+
+| | Előny | Hátrány |
+|---|---|---|
+| A) Új mód a BeatMotionban | egy app, gyors kezdés | a `GameSession` és a képernyők zenére épülnek, a két játék összekeveredne |
+| **B) Külön app ugyanebben a repóban, csak a szükséges közös részek kiemelésével** | a táncjáték alig változik, a kamera és a követés közös | két app, két kameraengedély |
+| C) Előbb a teljes motor szétbontása három rétegre | a legtisztább hosszú távon | napokig semmi játszható, nagyobb kockázat a kész játéknak |
+
+**Javaslat: B.** A kérés „következő projektről” szól, ezért külön app. **(döntésem)**
+
+Részei:
+- `BeatCore`: marad, ahol van. Az új játék a pózt és a kalibrációt változatlanul használja belőle. A `PlayerTracker` rögzített létszámra készült, a beszállást nem tudja: ehhez új, külön beszálláskezelő kell a `BubbleCore`-ban, amely egy játékosnál is figyeli a második alakot. A meglévő követő viselkedése nem változik.
+- `MotionKit` (új, közös): kamerakezelő, színek és betűk, névkérő, gombstílusok. Ezek átkerülnek a BeatMotionból.
+- `BubbleCore` (új, teljesen tesztelt, képernyő nélkül): pózok, lékek, hullámok, pont, vízszint, beszállás.
+- `BubbleDiver` (új app, „Buborékbúvár”): képernyők, rajz, hang.
+
+A rajz SwiftUI `Canvas`-szal indul, mert a mostani Metal-rajzoló a szembe jövő úthoz készült. Ha 1080p-ben nem tartja az 50 kép/mp-et, Metalra váltunk.
+
+## Építési sorrend
+
+**1. Próbaképernyő, még játék nélkül.** Az appban a gyerekek 60 mp-ig köröket érintenek kézzel és lábbal. Utána ez látszik, képet nem mentünk:
+
+| Mérés | Elég jó |
+|---|---|
+| késés a kamera képétől a kirajzolásig (középérték; a TV saját késése nincs benne) | legfeljebb 120 ms |
+| 2 mp-en belül megérintett körök, kéz | legalább 90% |
+| ugyanez lábbal | legalább 75% |
+| az idő hányadában látszanak a bokák | legalább 80% |
+| a két játékos felcserélődése (a program ezt nem veszi észre, ezért egy felnőtt a szóközzel jelzi) | percenként legfeljebb 1 |
+
+Ha valamelyik nem teljesül, előbb azon javítunk (nagyobb lék, hosszabb türelem, kameraállás), és csak utána épül a játék. Gyenge láberedménynél a játék kéz-lékekkel indul.
+
+**2. Egy játszható hullám** egy helyszínnel, egy játékossal.
+**3. Teljes kör:** három hullám, pont, csillag, két játékos, beszállás.
+**4. Látvány és hang:** három helyszín, zene, meglepetések, bemutató.
+
+Minden lépés után próba a TV előtt.
+
+## Nem cél az első változatban
+
+Egymás elleni mód, YouTube-zene, ritmusra érkező lékek, gyűjthető díjak, több minijáték, közös főmenü, külső kamera külön támogatása.
+
+## Amit el kell kerülni
+
+- A mostani BeatMotion romlása: minden lépésnél a teljes tesztkészlete is lefut.
+- Unalmas ismétlődés és üres várakozás, mert ezek a táncjátéknál is zavartak.
+- Kamerakép vagy hang lemezre mentése.
+- Pontlevonás azért, mert a kamera nem látta a játékost.
+
+## Az építőre bízva
+
+A pózok pontos listája, a rajzok, a zene és a hangok, a részecskék, a fájlok felosztása, a simítás módja.
