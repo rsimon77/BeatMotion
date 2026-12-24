@@ -32,7 +32,7 @@ enum Snapshots {
         let two = running(players: 2, [.leftHandUp, .wideStance]), one = running(players: 1, [.bothHandsUp])
         let good = TrialReport(latency: 0.084, hands: .init(hits: 31, total: 33), feet: .init(hits: 13, total: 16),
                                anklesVisible: 0.94, swaps: 0, minutes: 1)
-        let weak = TrialReport(latency: 0.146, hands: .init(hits: 30, total: 33), feet: .init(hits: 6, total: 16),
+        let weak = TrialReport(latency: 0.146, hands: .init(hits: 30, total: 43, late: 7), feet: .init(hits: 6, total: 16),
                                anklesVisible: 0.41, swaps: 3, minutes: 1)
         return [
             ("1-kezdo", layout(.start)),

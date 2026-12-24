@@ -17,19 +17,38 @@ public struct Trial: Sendable {
         public var time: Double
     }
 
+    /// Egy kör mért adatai: ebből látszik, miért maradt ki.
+    public struct Record: Codable, Sendable {
+        public var player: Int
+        public var isFoot: Bool
+        public var x: Double, y: Double
+        /// Hányadik másodpercben nyílt.
+        public var opened: Double
+        /// Ennyi idő után érintette meg; `nil`, ha sosem.
+        public var after: Double?
+        /// A legkisebb távolság a kör szélétől méterben; `nil`, ha a végtag sosem látszott.
+        public var closest: Double?
+        /// Az idő hányadában látszott megfelelő kéz vagy láb, 0…1.
+        public var visible: Double
+    }
+
     private struct Player: Sendable {
         var space: BodySpace
         var circle: Circle?
         var nextAt: Double
         /// A legutóbbi végpontok és idejük, az út kiszámításához.
         var last: [Limb: (point: SIMD2<Double>, time: Double)] = [:]
-        var frames = 0, present = 0
+        var frames = 0, present = 0, visible = 0
+        var closest: Double?
         var opened = 0
         var previous: SIMD2<Double>?
     }
 
     public static let duration = 60.0
+    /// Ennyi időn belül számít találatnak.
     public static let timeLimit = 2.0
+    /// Ennyi ideig marad nyitva; a kettő között késői találat.
+    public static let patience = 4.0
     public static let radius = 0.34
     private static let pause = 0.4
     /// Ennyi idő után a régi hely már nem az út kezdete.
@@ -56,6 +75,7 @@ public struct Trial: Sendable {
     private var seen = 0, ankles = 0
     /// Játékosonként a legutóbb lezárult kör.
     public private(set) var outcomes: [Outcome?]
+    public private(set) var records: [Record] = []
 
     public init(spaces: [BodySpace], start: Double, seed: UInt64) {
         self.start = start
@@ -87,9 +107,14 @@ public struct Trial: Sendable {
         if let circle = players[i].circle {
             players[i].frames += 1
             if pose != nil { players[i].present += 1 }
-            if touches(circle, limbs, players[i].last, time) {
+            let gap = gap(circle, limbs, players[i].last, time)
+            if let gap {
+                players[i].visible += 1
+                players[i].closest = min(gap, players[i].closest ?? gap)
+            }
+            if gap == 0 {
                 close(i, circle, isHit: true, time)
-            } else if time - circle.openedAt >= Self.timeLimit {
+            } else if time - circle.openedAt >= Self.patience {
                 // Aki közben nem volt a képen, annak ez a kör nem számít.
                 if players[i].present * 2 >= players[i].frames {
                     close(i, circle, isHit: false, time)
@@ -98,19 +123,20 @@ public struct Trial: Sendable {
                     players[i].nextAt = time + Self.pause
                 }
             }
-        } else if pose != nil, time >= players[i].nextAt, remaining > Self.timeLimit {
+        } else if pose != nil, time >= players[i].nextAt, remaining > Self.patience {
             open(i, limbs, time)
         }
         for (limb, point) in limbs { players[i].last[limb] = (point, time) }
     }
 
-    private func touches(_ circle: Circle, _ limbs: [Limb: SIMD2<Double>],
-                         _ last: [Limb: (point: SIMD2<Double>, time: Double)], _ time: Double) -> Bool {
-        limbs.contains { limb, point in
-            guard limb.isFoot == circle.isFoot else { return false }
+    /// A legközelebbi megfelelő végtag távolsága a kör szélétől; 0, ha érinti.
+    private func gap(_ circle: Circle, _ limbs: [Limb: SIMD2<Double>],
+                         _ last: [Limb: (point: SIMD2<Double>, time: Double)], _ time: Double) -> Double? {
+        limbs.compactMap { limb, point -> Double? in
+            guard limb.isFoot == circle.isFoot else { return nil }
             let from = last[limb].flatMap { time - $0.time <= Self.trail && $0.time >= circle.openedAt ? $0.point : nil } ?? point
-            return distance(from: circle.center, toSegment: from, point) <= Self.radius
-        }
+            return max(0, distance(from: circle.center, toSegment: from, point) - Self.radius)
+        }.min()
     }
 
     private mutating func open(_ i: Int, _ limbs: [Limb: SIMD2<Double>], _ time: Double) {
@@ -126,10 +152,17 @@ public struct Trial: Sendable {
         players[i].opened += 1
         players[i].frames = 0
         players[i].present = 0
+        players[i].visible = 0
+        players[i].closest = nil
     }
 
     private mutating func close(_ i: Int, _ circle: Circle, isHit: Bool, _ time: Double) {
-        if circle.isFoot { feet.add(isHit) } else { hands.add(isHit) }
+        let after = time - circle.openedAt
+        let result = !isHit ? TrialReport.Touch.missed : after <= Self.timeLimit ? .inTime : .late
+        if circle.isFoot { feet.add(result) } else { hands.add(result) }
+        records.append(Record(player: i, isFoot: circle.isFoot, x: circle.center.x, y: circle.center.y,
+                              opened: circle.openedAt - start, after: isHit ? after : nil, closest: players[i].closest,
+                              visible: Double(players[i].visible) / Double(max(1, players[i].frames))))
         outcomes[i] = Outcome(circle: circle, isHit: isHit, time: time)
         players[i].circle = nil
         players[i].nextAt = time + Self.pause

@@ -109,7 +109,7 @@ final class TrialModel {
         phase = .done(report)
         camera.onPoses = nil
         camera.stop()
-        TrialLog.append(report, players: playerCount)
+        TrialLog.append(report, records: trial.records, players: playerCount)
     }
 }
 
@@ -119,13 +119,15 @@ enum TrialLog {
         var date: Date
         var players: Int
         var report: TrialReport
+        /// Körönként; az első mérésekben még nem volt.
+        var records: [Trial.Record]?
     }
 
     static let file = URL.applicationSupportDirectory.appending(path: "Buborekbuvar/proba.json")
 
-    static func append(_ report: TrialReport, players: Int) {
+    static func append(_ report: TrialReport, records: [Trial.Record], players: Int) {
         var entries = (try? JSONDecoder().decode([Entry].self, from: Data(contentsOf: file))) ?? []
-        entries.append(Entry(date: .now, players: players, report: report))
+        entries.append(Entry(date: .now, players: players, report: report, records: records))
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(entries).write(to: file, options: .atomic)
     }

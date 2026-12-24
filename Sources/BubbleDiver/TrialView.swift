@@ -187,6 +187,6 @@ struct ReportCard: View {
     private func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
 
     private func score(_ score: TrialReport.Score) -> String {
-        score.share.map { "\(percent($0)) (\(score.hits)/\(score.total))" } ?? "nem volt kör"
+        score.share.map { "\(percent($0)) (\(score.hits)/\(score.total))" + (score.late.map { ", később még \($0)" } ?? "") } ?? "nem volt kör"
     }
 }

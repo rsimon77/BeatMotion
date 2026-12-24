@@ -1,18 +1,27 @@
 /// A próba eredménye és az értékelése. Csak számok, kép nincs benne.
 public struct TrialReport: Codable, Equatable, Sendable {
+    enum Touch { case inTime, late, missed }
+
     public struct Score: Codable, Equatable, Sendable {
         public var hits = 0, total = 0
+        /// Két és négy mp között megérintve; az első mérésekben még nem volt.
+        public var late: Int?
 
-        public init(hits: Int = 0, total: Int = 0) {
+        public init(hits: Int = 0, total: Int = 0, late: Int? = nil) {
             self.hits = hits
             self.total = total
+            self.late = late
         }
 
         public var share: Double? { total > 0 ? Double(hits) / Double(total) : nil }
 
-        mutating func add(_ isHit: Bool) {
+        mutating func add(_ touch: Touch) {
             total += 1
-            if isHit { hits += 1 }
+            switch touch {
+            case .inTime: hits += 1
+            case .late: late = (late ?? 0) + 1
+            case .missed: break
+            }
         }
     }
 

@@ -71,12 +71,44 @@ private struct Puppet {
         }
     }
 
-    @Test func circleClosesAfterTwoSeconds() {
+    /// Két mp után még megérinthető, de az már csak késői találat.
+    @Test func slowTouchIsLateNotAHit() {
+        var openedAt = 0.0, center: SIMD2<Double>?
+        let trial = run { trial, p, time, puppet in
+            puppet.limbs = [:]
+            guard let circle = trial.circles[p] else { return true }
+            if circle.center != center { center = circle.center; openedAt = time }
+            if time - openedAt > 2.5 { puppet.limbs[circle.isFoot ? .leftFoot : .leftHand] = circle.center }
+            return true
+        }
+        let report = trial.report(latency: 0.05, swaps: 0)
+        #expect(report.hands.hits == 0 && report.hands.late == report.hands.total && report.hands.total > 5)
+        #expect(trial.records.allSatisfy { ($0.after ?? 0) > 2.4 && $0.closest == 0 && $0.visible == 1 })
+    }
+
+    @Test func recordsTellWhyACircleWasMissed() {
+        // A keze 0,16 méterrel a kör széle előtt megáll, és a lába nem látszik.
+        let trial = run { trial, p, _, puppet in
+            puppet.hidden = [.leftFoot, .rightFoot]
+            puppet.limbs = [:]
+            if let circle = trial.circles[p], !circle.isFoot {
+                let back = SIMD2(-0.56, 1.04) - circle.center
+                puppet.limbs[.leftHand] = circle.center + back * (0.5 / length(back))
+            }
+            return true
+        }
+        let hands = trial.records.filter { !$0.isFoot }, feet = trial.records.filter(\.isFoot)
+        #expect(!hands.isEmpty && !feet.isEmpty)
+        #expect(hands.allSatisfy { $0.after == nil && $0.visible == 1 && $0.closest.map { $0 > 0 && $0 < 0.161 } == true })
+        #expect(feet.allSatisfy { $0.after == nil && $0.visible == 0 && $0.closest == nil })
+    }
+
+    @Test func circleClosesAfterFourSeconds() {
         var trial = Trial(spaces: [Puppet().space], start: 0, seed: 3)
         trial.add([Puppet().pose(at: 0.6)], time: 0.6)
         let opened = trial.circles[0]
         #expect(opened != nil)
-        for i in 1...61 { let t = 0.6 + Double(i) * step; trial.add([Puppet().pose(at: t)], time: t) }
+        for i in 1...121 { let t = 0.6 + Double(i) * step; trial.add([Puppet().pose(at: t)], time: t) }
         #expect(trial.circles[0] != opened)
         #expect(trial.report(latency: nil, swaps: 0).hands.total + trial.report(latency: nil, swaps: 0).feet.total == 1)
     }
