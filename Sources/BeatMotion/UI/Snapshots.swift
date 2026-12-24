@@ -120,7 +120,8 @@ enum UISnapshots {
                 .demo(time: 12.3, playerCount: count, seed: 7,
                       sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7), isWinter: isWinter)
             })
-            return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil, showsVideo: video,
+            return AnyView(GameLayout(data: data, stage: stage, camera: camera, player: nil,
+                                      hasVideo: video, isYouTube: true,
                                       silhouette: silhouette(players)))
         }
         func preparing(_ stage: PreparingStage) -> AnyView {
@@ -147,6 +148,17 @@ enum UISnapshots {
             ("11b-fokozat", game(.playing, [regina, rebeka]) {
                 $0.announcement = .init(player: .regina, next: .easy, until: 1)
             }),
+            ("11c-kamera-nelkul", game(.playing, [regina, rebeka]) { $0.showsCamera = false }),
+            ("11d-video-nelkul", game(.playing, [regina, rebeka]) { $0.showsVideo = false }),
+            ("11e-egyik-sem", game(.playing, [regina, rebeka]) { $0.showsCamera = false; $0.showsVideo = false }),
+            ("11f-video-nelkul-szunet", game(.playing, [regina, rebeka]) { $0.isPaused = true; $0.showsVideo = false }),
+            ("11g-egyik-sem-fokozat", game(.playing, [regina, rebeka]) {
+                $0.showsCamera = false; $0.showsVideo = false
+                $0.announcement = .init(player: .regina, next: .easy, until: 1)
+            }),
+            ("11h-video-nelkul-egyedul", game(.playing, [regina]) { $0.showsVideo = false }),
+            ("13b-video-nelkul-eredmeny", game(.finished, [regina, rebeka]) { $0.showsVideo = false }),
+            ("13c-video-nelkul-kalibracio", game(.calibrating, [standing, hidden]) { $0.showsVideo = false }),
             ("12-nincs-kamera", game(.calibrating, [regina]) { $0.cameraStatus = .denied }),
             ("13-eredmeny", game(.finished, [regina, rebeka])),
             ("14-eredmeny-egyedul", game(.finished, [rebeka], video: false)),

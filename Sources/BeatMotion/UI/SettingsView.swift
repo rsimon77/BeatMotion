@@ -12,12 +12,25 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var library = library
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Beállítások").font(Theme.display(36)).accessibilityAddTraits(.isHeader)
 
             section("Ugrálás", "Esti játékhoz kikapcsolható, hogy ne dübörögjön a padló.") {
                 switchButton("Ugrálás", isOn: library.settings.jumpingAllowed) {
                     library.settings.jumpingAllowed.toggle()
+                }
+            }
+
+            section("Kamerakép játék közben", "Kikapcsolva is figyeli a mozdulatokat.") {
+                switchButton("Kamerakép játék közben", isOn: library.settings.showsCamera) {
+                    library.settings.showsCamera.toggle()
+                }
+            }
+
+            section("Videó játék közben",
+                    "Kikapcsolva a zene tovább szól. A YouTube szabályai miatt a videó kicsiben a sarokban marad.") {
+                switchButton("Videó játék közben", isOn: library.settings.showsVideo) {
+                    library.settings.showsVideo.toggle()
                 }
             }
 
@@ -53,7 +66,8 @@ struct SettingsView: View {
                 Button("Kész") { dismiss() }.buttonStyle(.primary).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(32)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 20)
         .frame(width: 800)
         .background(Theme.dusk)
         .foregroundStyle(Theme.text)

@@ -10,11 +10,14 @@ struct GameScreenData {
     var failure: String?
     var cameraStatus = CameraController.Status.running
     var announcement: GameSession.Announcement?
+    var showsCamera = true
+    var showsVideo = true
 }
 
 struct GameActions {
     var skip: () -> Void = {}, pause: () -> Void = {}, restart: () -> Void = {}, exit: () -> Void = {}
     var alone: (PlayerID) -> Void = { _ in }
+    var toggleCamera: () -> Void = {}, toggleVideo: () -> Void = {}
 }
 
 struct GameView: View {
@@ -26,15 +29,18 @@ struct GameView: View {
             phase: session.phase, players: session.players.map(HUDData.init),
             isWaitingForMusic: session.isWaitingForMusic, isPaused: session.isPaused,
             failure: failure, cameraStatus: session.camera.status,
-            announcement: session.announcement)
+            announcement: session.announcement,
+            showsCamera: app.library.settings.showsCamera, showsVideo: app.library.settings.showsVideo)
         GameLayout(data: data,
                    stage: NeonStage(id: "\(ObjectIdentifier(session))", scene: { session.scene() }),
                    camera: session.camera, player: session.player,
-                   showsVideo: MusicVideo.hasVideo(session.player),
+                   hasVideo: MusicVideo.hasVideo(session.player), isYouTube: session.player is YouTubePlayer,
                    silhouette: AnyView(SilhouetteView(session: session)),
                    actions: GameActions(skip: { session.skipCalibration() }, pause: { session.togglePause() },
                                         restart: { session.restart() }, exit: { app.goHome() },
-                                        alone: { session.playAlone($0) }))
+                                        alone: { session.playAlone($0) },
+                                        toggleCamera: { app.library.settings.showsCamera.toggle() },
+                                        toggleVideo: { app.library.settings.showsVideo.toggle() }))
             // A kijelzőt a `GameSession` tartja ébren.
             .task { session.start() }
     }
@@ -49,35 +55,62 @@ struct GameLayout: View {
     let stage: NeonStage
     let camera: CameraController
     let player: (any MusicPlayer)?
-    let showsVideo: Bool
+    let hasVideo: Bool
+    let isYouTube: Bool
     /// A játékosok neon körvonala; csak a játék alatt látszik, a jobb alsó sarokban.
     var silhouette: AnyView?
     var actions = GameActions()
 
     var body: some View {
         GeometryReader { geometry in
-            HStack(spacing: 0) {
-                // Minden rátét a bal oldali területen belül marad, így a videót semmi sem takarja.
-                ZStack {
-                    stage.equatable()
-                    // A tarka világok felett is olvasható maradjon a szabadon álló szöveg.
-                    if data.phase == .calibrating || data.phase == .finished { Theme.night.opacity(0.65) }
-                    if !showsVideo, isDancing {
-                        silhouette
-                            .frame(width: min(400, geometry.size.width * 0.24))
-                            .padding(28)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            let frames = GameFrames(size: geometry.size, video: video,
+                                    showsCamera: data.showsCamera, isDancing: isDancing)
+            // A videó az elrendezés fölött, egyetlen nézetként él: kapcsoláskor csak a helye változik,
+            // így a lejátszó nem kerül ki az ablakból, és a zene nem szakad meg.
+            ZStack {
+                HStack(spacing: 0) {
+                    // Minden rátét a bal oldali területen belül marad, így a videót semmi sem takarja.
+                    ZStack {
+                        stage.equatable()
+                        // A tarka világok felett is olvasható maradjon a szabadon álló szöveg.
+                        if data.phase == .calibrating || data.phase == .finished { Theme.night.opacity(0.65) }
+                        if frames.columnWidth == 0, isDancing {
+                            // Ha ott a kis YouTube-lejátszó, balra mellé kerül, vele egy magasságban.
+                            silhouette
+                                .frame(width: frames.video.map { $0.height * 4 / 3 }
+                                       ?? min(400, geometry.size.width * 0.24))
+                                .padding([.bottom, .trailing], frames.video == nil ? 28 : GameFrames.padding)
+                                .padding(.trailing, frames.video?.width ?? 0)
+                                .padding(.trailing, frames.video == nil ? 0 : GameFrames.padding)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        }
+                        content
                     }
-                    content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    Color.clear.frame(width: frames.columnWidth)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-                if showsVideo {
-                    column.frame(width: MusicVideo.columnWidth(in: geometry.size.width))
+                if let area = frames.dancers {
+                    VStack(spacing: GameFrames.padding) {
+                        if data.showsCamera { CameraPanel(camera: camera, colors: colors) }
+                        Spacer(minLength: 0)
+                        silhouette
+                    }
+                    .frame(width: area.width, height: area.height)
+                    .position(x: area.midX, y: area.midY)
+                }
+                if let rect = frames.video {
+                    MusicVideo(player: player, isSquare: video == .corner)
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
                 }
             }
         }
         .background(Theme.night)
+    }
+
+    private var video: GameFrames.Video {
+        if !hasVideo { .absent } else if data.showsVideo { .large } else if isYouTube { .corner } else { .hidden }
     }
 
     private var isDancing: Bool {
@@ -86,16 +119,6 @@ struct GameLayout: View {
     }
 
     private var colors: [Color] { data.players.map(\.id.color) }
-
-    private var column: some View {
-        VStack(spacing: 16) {
-            MusicVideo(player: player)
-            if isDancing { CameraPanel(camera: camera, colors: colors) }
-            Spacer(minLength: 0)
-            if isDancing { silhouette }
-        }
-        .padding(16)
-    }
 
     @ViewBuilder private var content: some View {
         if let failure = data.failure {
@@ -180,22 +203,68 @@ struct GameLayout: View {
             .opacity(data.isPaused ? 0 : 1)
     }
 
-    @ViewBuilder private var play: some View {
-        HStack(alignment: .top) {
+    /// A pontok és a gombok sora. Szünetben a gombok még egyszer, a sötétítés fölé is kikerülnek.
+    private func topRow(controlsOnly: Bool = false) -> some View {
+        let controls = VStack(spacing: 12) {
+            back
+            if hasVideo {
+                if data.isPaused, !controlsOnly { switches.hidden() } else { switches }
+            }
+        }
+        return HStack(alignment: .top) {
             ForEach(Array(data.players.enumerated()), id: \.element.id) { index, player in
                 let isRight = index == 1
-                if isRight { Spacer(minLength: 12); back; Spacer(minLength: 12) }
+                if isRight { Spacer(minLength: 12); controls; Spacer(minLength: 12) }
                 PlayerHUD(data: player, alignment: isRight ? .trailing : .leading)
+                    .opacity(controlsOnly ? 0 : 1)
+                    .accessibilityHidden(controlsOnly)
             }
-            if data.players.count == 1 { Spacer(minLength: 12); back }
+            if data.players.count == 1 { Spacer(minLength: 12); controls }
         }
         .padding(28)
+    }
+
+    /// Kamerakép és videó ki-be; a kikapcsolt állapotot az áthúzott jel mutatja.
+    private var switches: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { switchPair(showsText: true) }
+            VStack(spacing: 10) { switchPair(showsText: true) }
+            HStack(spacing: 10) { switchPair(showsText: false) }
+        }
+    }
+
+    @ViewBuilder private func switchPair(showsText: Bool) -> some View {
+        toggle("Kamera", data.showsCamera ? "video.fill" : "video.slash.fill", isOn: data.showsCamera,
+               label: "Kamerakép", key: "K", showsText: showsText, action: actions.toggleCamera)
+        toggle("Videó", data.showsVideo ? "play.rectangle.fill" : "play.slash.fill", isOn: data.showsVideo,
+               label: "A zene videója", key: "V", showsText: showsText, action: actions.toggleVideo)
+    }
+
+    private func toggle(_ title: String, _ symbol: String, isOn: Bool, label: String, key: String,
+                        showsText: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 24)
+                if showsText { Text(title) }
+            }
+            .fixedSize()
+        }
+        .buttonStyle(BigButtonStyle(kind: .secondary, size: 18))
+        .help("\(label) ki-be (\(key))")
+        .accessibilityLabel(label)
+        .accessibilityValue(isOn ? "Bekapcsolva" : "Kikapcsolva")
+    }
+
+    @ViewBuilder private var play: some View {
+        topRow()
 
         if case .countdown(let number) = data.phase, !data.isPaused {
             Countdown(number: number)
         }
         if let news = data.announcement, !data.isPaused {
             LevelBanner(news: news, showsName: data.players.count > 1).id(news.until)
+                // teljes szélességű pályánál ne érjen a sarokban lévő kis lejátszó alá
+                .padding(.horizontal, video == .corner && !data.showsCamera ? GameFrames.cornerSide : 0)
                 .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 40)   // a következő mozdulat kártyája látszik
         }
         if data.isWaitingForMusic, !data.isPaused {
@@ -208,11 +277,16 @@ struct GameLayout: View {
                 Button("Újrakezdés", action: actions.restart).buttonStyle(.big)
                 Button("Vissza a zenékhez", action: actions.exit).buttonStyle(.big)
             }
+            if hasVideo { topRow(controlsOnly: true).frame(maxHeight: .infinity, alignment: .top) }
         }
-        // Esc és szóköz: szünet, illetve folytatás.
+        // Esc és szóköz: szünet, illetve folytatás. K: kamerakép, V: videó.
         Group {
             Button("Szünet", action: actions.pause).keyboardShortcut(.cancelAction)
             Button("Szünet", action: actions.pause).keyboardShortcut(.space, modifiers: [])
+            if hasVideo {
+                Button("Kamerakép", action: actions.toggleCamera).keyboardShortcut("k", modifiers: [])
+                Button("Videó", action: actions.toggleVideo).keyboardShortcut("v", modifiers: [])
+            }
         }
         .opacity(0)
         .frame(width: 0, height: 0)

@@ -43,8 +43,29 @@ struct Settings: Codable, Equatable {
     /// Ennyivel később jelenik meg a kép a TV-n (mp).
     var screenDelay = 0.05
     var cameraID: String?
+    /// Látszik-e játék közben a kamerakép, illetve a zene videója.
+    var showsCamera = true
+    var showsVideo = true
 
     func difficulty(of player: PlayerID) -> Difficulty { difficulty[player.rawValue] ?? .kids }
+}
+
+extension Settings {
+    /// Minden hiányzó kulcs az alapértéket kapja, hogy a régebben mentett zenetár ne számítson sérültnek.
+    init(from decoder: any Decoder) throws {
+        self.init()
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, into value: inout T) throws {
+            value = try values.decodeIfPresent(T.self, forKey: key) ?? value
+        }
+        try read(.players, into: &players)
+        try read(.difficulty, into: &difficulty)
+        try read(.jumpingAllowed, into: &jumpingAllowed)
+        try read(.screenDelay, into: &screenDelay)
+        try read(.cameraID, into: &cameraID)
+        try read(.showsCamera, into: &showsCamera)
+        try read(.showsVideo, into: &showsVideo)
+    }
 }
 
 /// Zenetár és beállítások egyetlen JSON fájlban.
