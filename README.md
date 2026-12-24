@@ -30,6 +30,10 @@ A tesztek: `swift test`.
 Ha van a gépen „Apple Development” tanúsítvány, a script azzal ír alá, így az engedélyek újrafordítás után is
 megmaradnak. Ha nincs, helyi (ad hoc) aláírás készül, és a macOS újra rákérdezhet.
 
+A kamerakép (a felismert drótvázzal) és a zene videója játék közben a fenti **Kamera** és **Videó** gombbal,
+a **K** és **V** billentyűvel vagy a beállításokban kapcsolható ki-be; a játék megjegyzi a választást.
+A kikapcsolt kamerakép mellett is figyeli a mozdulatokat, és a beálláskor mindig látszik.
+
 ## Engedélyek
 
 - **Kamera:** a mozdulatok felismeréséhez és a játékosok neon körvonalához a jobb alsó sarokban. A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
@@ -79,7 +83,9 @@ kopoghatod ki a szóközzel (legalább 8 koppintás).
 
 ## A YouTube-ról
 
-A videó mindig látható, takaratlan panelen, a hivatalos YouTube lejátszóban fut. A lejátszott hangba való
+A videó mindig látható, takaratlan panelen, a hivatalos YouTube lejátszóban fut. Ha kikapcsolod, a zene
+tovább szól, de a lejátszó a YouTube szabályai miatt 200×200 pontos méretben a jobb alsó sarokban marad
+(helyi videófájlnál a kép teljesen eltűnik). A lejátszott hangba való
 belehallgatás viszont a YouTube felhasználási feltételei szempontjából **szürke zóna**: a hangot nem mentjük
 és nem adjuk tovább, de a YouTube feltételei ezt kifejezetten nem is engedik meg. Saját, otthoni
 használatra készült; ha biztosra akarsz menni, játssz helyi zenefájllal.

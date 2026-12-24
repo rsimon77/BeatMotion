@@ -129,7 +129,7 @@ struct RhythmLayout: View {
                         Spacer()
                     }
                     .padding(16)
-                    .frame(width: MusicVideo.columnWidth(in: geometry.size.width))
+                    .frame(width: GameFrames.columnWidth(in: geometry.size.width))
                 }
             }
         }

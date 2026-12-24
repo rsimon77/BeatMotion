@@ -4,9 +4,10 @@ import BeatCore
 import SwiftUI
 import WebKit
 
-/// A zene videója 16:9-ben. A YouTube-lejátszót soha ne takarja el semmi.
+/// A zene videója 16:9-ben, vagy kikapcsolva négyzetben. A YouTube-lejátszót soha ne takarja el semmi.
 struct MusicVideo: View {
     let player: (any MusicPlayer)?
+    var isSquare = false
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
@@ -19,7 +20,7 @@ struct MusicVideo: View {
                 PlayerViewHost(player: local.player)
             }
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
+        .aspectRatio(isSquare ? 1 : 16.0 / 9, contentMode: .fit)
         .background(.black)
         .accessibilityLabel("A zene videója")
     }
@@ -28,9 +29,6 @@ struct MusicVideo: View {
     static func hasVideo(_ player: (any MusicPlayer)?) -> Bool {
         player is YouTubePlayer || (player as? LocalPlayer)?.hasVideo == true
     }
-
-    /// A jobb oldali oszlop szélessége; a videó benne legalább 480×270.
-    static func columnWidth(in total: CGFloat) -> CGFloat { max(512, total * 0.33) }
 }
 
 private struct Placeholder: View {
