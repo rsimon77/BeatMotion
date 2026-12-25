@@ -108,4 +108,18 @@ import Testing
         #expect(seen.watched.contains(.leftHandUp))
         #expect(seen.active.contains(.leftHandUp))
     }
+
+    /// Az összetett kéz nem taps, csak az összeérkezése.
+    @Test func azOsszekulcsoltKezNemTaps() throws {
+        let c = try #require(Calibration(poses: (0..<30).map { standing(time: Double($0) / 30) }))
+        var detector = MoveDetector(calibration: c)
+        func clap(_ i: Int, _ gap: Double) -> Bool {
+            detector.follow(standing(time: Double(i) / 30) {
+                $0[.leftWrist] = [-gap, 0.45]; $0[.rightWrist] = [gap, 0.45]
+            }).active.contains(.clap)
+        }
+        for i in 30..<45 { _ = clap(i, 0.1) }
+        #expect((45..<60).map { clap($0, 0.02) }.contains(true))
+        #expect(!(75..<150).map { clap($0, 0.02) }.contains(true))
+    }
 }

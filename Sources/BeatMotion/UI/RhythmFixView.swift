@@ -58,6 +58,7 @@ final class RhythmModel {
         guard let grid else { return false }
         if case .youtube = song.source, let title = player.title { song.title = title }
         song.grid = grid
+        song.isRhythmFixed = true
         library.store(song)
         return true
     }

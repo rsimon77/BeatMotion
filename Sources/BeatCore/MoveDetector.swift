@@ -24,7 +24,13 @@ public struct MoveDetector: Sendable {
     public mutating func follow(_ raw: BodyPose) -> (pose: BodyPose, active: Set<Move>, watched: Set<Move>) {
         let pose = hands.update(raw)
         var active = update(pose)
-        active.formUnion(HandReach.moves(in: pose, torso: base.torso, detected: active))
+        var reached = HandReach.moves(in: pose, torso: base.torso, detected: active)
+        // az összetett kéz itt sem taps: előbb szét kell nyílnia
+        if reached.contains(.clap) {
+            if clapArmed { clapArmed = false; clapStart = pose.time }
+            if !(clapStart.map { pose.time - $0 < 0.3 } ?? false) { reached.subtract([.clap, .clapUp]) }
+        }
+        active.formUnion(reached)
         if active.contains(.armsOut) { active.subtract([.punchLeft, .punchRight]) }
         if active.contains(.bothHandsUp) { active.subtract([.leftHandUp, .rightHandUp]) }
         return (pose, active, watched(in: pose))

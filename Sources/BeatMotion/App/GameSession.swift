@@ -83,6 +83,10 @@ final class GameSession {
     @ObservationIgnored private let maps: SongMapStore
     /// Az előkészített zene térképe; `nil`, ha nincs, vagy kiderült, hogy nem illik a zenére.
     @ObservationIgnored private var map: SongMap?
+    /// A térkép pergőütései, előre ritkítva, hogy a lámpa ne villódzzon.
+    @ObservationIgnored private var mapSnares: [SectionFollower.Hit] = []
+    /// A zene hossza a kör elején; reklám alatt a lejátszó mást mond.
+    @ObservationIgnored private var musicLength = 0.0
     @ObservationIgnored private var mapCheck = MapCheck()
     @ObservationIgnored private var hasDrifted = false
     /// Térkép mellett kapott ritmusváltás; csak akkor kell, ha a térkép elcsúszott.
@@ -122,6 +126,7 @@ final class GameSession {
         self.maps = maps
         let map = maps.load(song.id).flatMap { $0.isReady && $0.grid.confidence >= 0.5 ? $0 : nil }
         self.map = map
+        mapSnares = map.map { BeatLights.snares(in: $0.hits) } ?? []
         grid = map?.grid ?? song.grid ?? BeatGrid(bpm: 120, anchors: [0], confidence: 0)
         self.player = player
         self.camera = camera
@@ -268,7 +273,7 @@ final class GameSession {
         let isSounding = phase == .playing && !isPaused && player.clock.isRunning
         scene.look = map?.look
         scene.isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        scene.lights = .at(time: time, grid: grid, hits: map?.hits(in: (time - 1)...(time + 0.5)) ?? recentHits,
+        scene.lights = .at(time: time, grid: grid, hits: map == nil ? recentHits : mapSnares.near(time),
                            loudness: isSounding ? loudness : 0,
                            section: scene.section, isCalm: scene.isCalm)
         return scene
@@ -324,6 +329,7 @@ final class GameSession {
     }
 
     private func startRound() {
+        musicLength = player.duration
         // más hosszú videóhoz a térkép nem illik
         if let known = map, player.duration > 0, abs(player.duration - known.duration) > 2 { map = nil }
         let sections = map?.sections ?? []
@@ -393,7 +399,7 @@ final class GameSession {
     }
 
     func apply(_ update: TempoFollower.Update, known: BeatGrid, hearing: BeatAnalyzer.Hearing, until: Double) {
-        guard !isClosed else { return }
+        guard !isClosed, !isAd else { return }
         if let map {
             // a térkép pontosabb az élő mérésnél, amíg egybeesik vele
             if update != .same { heldUpdate = update }
@@ -522,6 +528,9 @@ final class GameSession {
         if announcement == nil { announcement = Announcement(news: .music(section), until: host + 3) }
     }
 
+    /// Reklám alatt a lejátszó a reklám hosszát mondja; ami ilyenkor szól, az nem a zene.
+    private var isAd: Bool { musicLength > 0 && abs(player.duration - musicLength) >= 2 }
+
     /// A kijelző a hosszú akadály előtt és az elején azt mutatja, hová kell állni.
     private func showHolds(at time: Double) {
         for i in rounds.indices {
@@ -533,8 +542,8 @@ final class GameSession {
 
     /// Térkép nélkül megjegyzi, amit a zenéből hallottunk. Csak számok, hang nem.
     func hear(loudness: Double?, section: MusicSection?, at time: Double) {
-        guard map == nil, let loudness, player.duration > 0 else { return }
-        var heard = heard ?? LiveSongMap(duration: player.duration)
+        guard map == nil, !isAd, let loudness, musicLength > 0 else { return }
+        var heard = heard ?? LiveSongMap(duration: musicLength)
         heard.add(loudness: loudness, at: time)
         if let section, section != heardSection {
             heard.add(section: section, at: time)
@@ -546,22 +555,24 @@ final class GameSession {
     /// Amit játék közben hallottunk, az a következő játéknál már előre ismert.
     private func saveHeard() {
         defer { heard = nil }
+        // az elcsúszott térkép nem maradhat „kész”: a helyére kerül, amit hallottunk, vagy újra elő lehet készíteni
+        if hasDrifted {
+            maps.remove(song.id)
+            hasDrifted = false
+        }
         guard map == nil, let grid = song.grid, grid.confidence >= 0.5,
               let new = heard?.map(grid: grid, sound: song.sound ?? .neutral, danceStart: danceStart),
               new.heard.reduce(0, { $0 + $1.upperBound - $1.lowerBound }) >= 20 else { return }
-        if !hasDrifted {
-            maps.add(new, for: song.id)
-        } else if new.isReady {
-            // az elcsúszott térkép helyére teljes, új térkép kerül
-            maps.store(new, for: song.id)
-        }
+        maps.add(new, for: song.id)
     }
 
     /// Ha a dobok mintája érezhetően más lett, a még nem látható mozdulatok ahhoz igazodnak, hír nélkül.
     private func followDrums(at time: Double, host: Double) {
         let hits = listener?.takeHits() ?? []
-        accentFollower.add(hits, grid: grid)
-        if map == nil { heard?.add(hits: hits) }
+        if !isAd {
+            accentFollower.add(hits, grid: grid)
+            if map == nil { heard?.add(hits: hits) }
+        }
         remember(hits, at: time + settings.screenDelay)
         guard let accents = accentFollower.change(from: rounds.first?.accents, at: host) else { return }
         for i in rounds.indices {

@@ -12,6 +12,8 @@ struct Song: Codable, Identifiable, Equatable {
     var title: String
     var source: Source
     var grid: BeatGrid?
+    /// A ritmust a játékos állította be; ezt az előkészítés nem írja felül.
+    var isRhythmFixed: Bool?
     /// A ritmussal együtt mért hangzás; a látványvilágot alakítja.
     var sound: SoundProfile?
     var seed: UInt64

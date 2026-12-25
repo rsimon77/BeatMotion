@@ -131,7 +131,9 @@ struct GameSessionMapTests {
         let song = song, player = FakePlayer()
         store.store(map, for: song.id)
         let session = session(song, player)
-        let hold = try #require(session.rounds[0].holds.first { $0.start > 20 })
+        // a pálya minden játéknál más: olyan akadály kell, amely után van egy kis szünet
+        let holds = session.rounds[0].holds
+        let hold = try #require(zip(holds, holds.dropFirst()).first { $0.start > 20 && $1.start > $0.start + 3.6 }?.0)
         player.jump(to: hold.start - 1)
         session.tick()
         // a korábbi akadályok kamera nélkül kimaradtnak számítanak
@@ -139,5 +141,39 @@ struct GameSessionMapTests {
         player.jump(to: hold.start + 1)
         session.tick()
         #expect(session.players[0].nextHold == nil)
+    }
+
+    @Test func aReklamHangjaNemKerulATerkepbe() {
+        let song = song, player = FakePlayer(), session = session(song, player)
+        player.duration = 30
+        for i in 0...299 { session.hear(loudness: 0.6, section: .groove, at: Double(i) / 10) }
+        session.close()
+        #expect(store.load(song.id) == nil)
+    }
+
+    @Test func azElcsuszottTerkepUjraElokeszitheto() {
+        let song = song, player = FakePlayer()
+        store.store(map, for: song.id)
+        let session = session(song, player)
+        player.jump(to: 30)
+        let shifted = BeatAnalyzer.Hearing(grid: BeatGrid(bpm: 120, anchors: [0.1], confidence: 1), clearSince: 10)
+        for until in [26.0, 28, 30] { session.apply(.same, known: grid, hearing: shifted, until: until) }
+        for i in 300...700 { session.hear(loudness: 0.6, section: .groove, at: Double(i) / 10) }
+        session.close()
+        #expect(store.load(song.id)?.isReady == false)
+    }
+
+    @Test func aPergolampaNemVillodzikATerkepbol() {
+        let hits = (0..<200).map { SectionFollower.Hit(time: Double($0) * 0.2, isLow: false, isHigh: true) }
+        let snares = BeatLights.snares(in: hits)
+        var last = 0.0, rises = 0, isRising = false
+        for i in 0..<1200 {
+            let time = 5 + Double(i) / 60
+            let now = BeatLights.at(time: time, grid: grid, hits: snares.near(time), loudness: 1, section: .groove, isCalm: false).snare
+            #expect(abs(now - last) < 0.45, "ugrás itt: \(time)")
+            if now > last + 0.001 { if !isRising { rises += 1 }; isRising = true } else if now < last - 0.001 { isRising = false }
+            last = now
+        }
+        #expect(rises <= 61, "20 mp alatt \(rises)")
     }
 }

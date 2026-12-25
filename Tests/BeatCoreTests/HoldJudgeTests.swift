@@ -94,6 +94,16 @@ private func run(_ holds: [Hold], _ at: (Double) -> Stance?) -> [HoldJudgement] 
         #expect(judge.isHomeFrozen(at: 7.9, grid: slow))
     }
 
+    @Test func falUtanMegvarjaAKintMaradtJatekost() {
+        var tracker = StanceTracker(calibration: calibration(1))
+        var last = 0.0
+        for i in 0..<30 { _ = tracker.stance(of: pose(0, time: Double(i) / 30), isFrozen: false) }
+        for i in 30..<120 { _ = tracker.stance(of: pose(0.6, time: Double(i) / 30), isFrozen: true) }
+        for i in 120..<270 { _ = tracker.stance(of: pose(0.6, time: Double(i) / 30), isFrozen: false) }
+        last = tracker.stance(of: pose(0, time: 9), isFrozen: true)!.offset
+        #expect(abs(last) < 0.05, "\(last)")
+    }
+
     @Test func aKozepNegyMasodpercAlattKovet() {
         var tracker = StanceTracker(calibration: calibration(1))
         _ = tracker.stance(of: pose(0, time: 0), isFrozen: false)
@@ -169,6 +179,19 @@ private func run(_ holds: [Hold], _ at: (Double) -> Stance?) -> [HoldJudgement] 
         #expect(r.lastHoldJudgement?.grade == .perfect && r.lastHoldJudgement!.points >= 1000)
         revision = r.holdRevision
         #expect(r.judge.counts.values.reduce(0, +) + r.judge.skipped == r.track.items.count + holds.count)
+    }
+
+    /// Gyors zenénél nyolc ütés rövidebb, mint ameddig a fal látszik.
+    @Test func gyorsZenenelSemTunikElALathatoAkadaly() {
+        let fast = BeatGrid(bpm: 190, anchors: [0.4], confidence: 1)
+        for step in 0..<30 {
+            var r = PlayerRound(difficulty: .easy)
+            r.newChart(grid: fast, duration: 180, seed: 11, jumping: true)
+            let now = 20 + Double(step), edge = now + Road.longestPreview
+            let before = r.holds.map(\.hold).filter { fast.time(atBeat: $0.beat) < edge }
+            r.follow(.intense, now: now, grid: fast, duration: 180, seed: 11, jumping: true)
+            #expect(r.holds.map(\.hold).filter { fast.time(atBeat: $0.beat) < edge } == before, "\(now)")
+        }
     }
 
     @Test func kepNelkulMindKimarad() {

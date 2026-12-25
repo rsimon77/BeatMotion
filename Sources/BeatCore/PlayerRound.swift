@@ -203,7 +203,8 @@ public struct PlayerRound: Sendable {
 
     /// Ami már látszik, az marad, utána új mozdulatok jönnek.
     private mutating func renew(now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {
-        continueChart(grid: grid, from: grid.time(atBeat: grid.beat(at: now) + Road.previewBeats),
+        // gyors zenénél nyolc ütés rövidebb, mint ameddig a hosszú akadályok látszanak
+        continueChart(grid: grid, from: max(grid.time(atBeat: grid.beat(at: now) + Road.previewBeats), now + Road.longestPreview),
                       duration: duration, seed: seed, jumping: jumping)
     }
 

@@ -24,6 +24,8 @@ extension NeonComposer {
         let fade = smooth((60 - z) / 18) * smooth((z - 2) / 2)
         guard fade > 0.004 else { return }
         let lights = scene.lights
+        // „mozgás csökkentésénél” csak a fény változik
+        let move = scene.isCalm ? 0 : Float(lights.kick)
         let kick = Float(lights.kick), snare = Float(lights.snare)
         let night = NeonPalette.night, white = SIMD3<Float>(repeating: 1)
         let body = Self.mix(night, palette.silhouette, 0.55)
@@ -62,13 +64,13 @@ extension NeonComposer {
 
             // két membrán: ütésre előre lökődik és megnő
             for (y, r) in [(Float(0.68), Float(0.44)), (1.68, 0.34)] {
-                let push = -0.3 * kick
+                let push = -0.3 * move
                 disc(y, r + 0.05, trim)
                 disc(y, r, night)
-                disc(y, r * (0.76 + 0.14 * kick), Self.mix(body, accent, 0.55 + 0.2 * kick), dz: push * 0.4)
-                disc(y, r * (0.48 + 0.12 * kick), Self.mix(night, accent, 0.3), dz: push * 0.7)
-                disc(y, r * (0.24 + 0.14 * kick), Self.mix(trim, white, 0.5 * kick), dz: push)
-                if kick > 0.01 {
+                disc(y, r * (0.76 + 0.14 * move), Self.mix(body, accent, 0.55 + 0.2 * kick), dz: push * 0.4)
+                disc(y, r * (0.48 + 0.12 * move), Self.mix(night, accent, 0.3), dz: push * 0.7)
+                disc(y, r * (0.24 + 0.14 * move), Self.mix(trim, white, 0.5 * kick), dz: push)
+                if move > 0.01 {
                     let radius = r * (1.2 + 0.45 * spread)
                     let ring: [SIMD3<Float>] = (0...32).map { k in
                         let a = Float(k) / 32 * 2 * .pi

@@ -28,7 +28,8 @@ sűríteni, ott a hangsúlyos ütésekre kerülnek a mozdulatok.
 Egy zenét **elő is lehet készíteni**: a zene melletti **Előkészítés** gombbal (vagy az **Összes előkészítése** gombbal) a
 játék egyszer, halkan végighallgatja a YouTube-klipet, a saját fájlt pedig pár másodperc alatt elemzi. Ezután már a tánc
 elején tudja, hol jön a refrén, ezért a falak, a sebesség és az átvezetők pontosan a zenére esnek. Megszakításkor a már kész
-rész megmarad. Előkészítés nélkül is lehet játszani: ilyenkor élőben figyel, és a végén megjegyzi, amit hallott. Ha az
+rész megmarad. YouTube-klipnél a videó színei is
+számítanak: ezekhez illő helyszínt választ, és finoman árnyalja az eget és a fényeket. Előkészítés nélkül is lehet játszani: ilyenkor élőben figyel, és a végén megjegyzi, amit hallott. Ha az
 előkészített ritmus elcsúszna a zenétől, játék közben magától élő figyelésre vált. Hang és kép soha nem kerül lemezre, csak
 számok, ide: `~/Library/Application Support/BeatMotion/terkepek`.
 

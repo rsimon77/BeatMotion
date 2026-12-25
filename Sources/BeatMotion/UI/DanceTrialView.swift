@@ -120,7 +120,7 @@ struct DanceTrialView: View {
         } else {
             HStack(spacing: 40) {
                 VStack(spacing: 30) {
-                    Text("Kamerapróba").font(Theme.display(52)).foregroundStyle(Theme.gold)
+                    Text("Kézpróba").font(Theme.display(52)).foregroundStyle(Theme.gold)
                     Spacer()
                     instruction
                     Spacer()

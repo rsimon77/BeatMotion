@@ -106,4 +106,15 @@ import simd
             }
         }
     }
+
+    @Test func aFeladatNemLogAFalba() {
+        for (kind, move) in [(HoldKind.wallLeft, Move.stompLeft), (.wallRight, .stompRight)] {
+            let hold = SceneState.Hold(id: 0, kind: kind, start: 10, end: 13, beat: 20)
+            let event = SceneState.Event(id: 1, move: move, time: 11, beat: 22, outcome: .upcoming)
+            let wall = HoldShape.boxes(kind, half: Highway.laneHalfWidth(2))[0], block = Obstacle(for: move)!.high
+            let shift = HoldShape.shift(of: event, holds: [hold])
+            let low = Obstacle(for: move)!.low.x + shift, high = block.x + shift
+            #expect(kind == .wallLeft ? low >= wall.high.x : high <= wall.low.x)
+        }
+    }
 }

@@ -330,3 +330,12 @@ func standing(x: Double = 0.9, time: Double = 0, scale: Double = 1, legs: Bool =
         #expect(abs((b.startHost ?? 0) + b.duration - 5) < 1e-9)
     }
 }
+
+@Test func aRovidHangkimaradasNemDobjaElAFelvetelt() {
+    var b = ListeningBuffer(sampleRate: 1000, capacity: 10, bridge: 1)
+    b.append([Float](repeating: 1, count: 1000), hostTime: 5)
+    b.append([Float](repeating: 1, count: 1000), hostTime: 6.2)
+    #expect(b.startHost == 5 && b.samples.count == 2200)
+    b.append([1], hostTime: 20)
+    #expect(b.startHost == 20)
+}

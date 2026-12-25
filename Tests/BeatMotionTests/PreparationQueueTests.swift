@@ -123,6 +123,28 @@ import Testing
         #expect(queue.status(of: new.id) == .ready)
     }
 
+    @Test func aKezzelJavitottRitmusMegmarad() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = app(), queue = app.preparation
+        // azonos tempó, elcsúsztatott ütem; illetve régi, jelöletlen, felezett tempó
+        var fixed = song(app, "a"), old = song(app, "b")
+        fixed.grid = BeatGrid(bpm: 128, anchors: [0.2], confidence: 0.9)
+        fixed.isRhythmFixed = true
+        old.grid = BeatGrid(bpm: 64, anchors: [0], confidence: 0.9)
+        for song in [fixed, old] { app.library.update(song) }
+        queue.add([fixed, old])
+        for song in [fixed, old] {
+            await until { fake.isRunning && queue.current == song.id }
+            queue.store.store(Self.map(heard: 100), for: song.id)
+            fake.end(.done)
+        }
+        await queue.wait()
+        for song in [fixed, old] {
+            #expect(app.library.songs.first { $0.id == song.id }?.grid == song.grid)
+            #expect(queue.store.load(song.id)?.grid == song.grid)
+        }
+    }
+
     @Test func aTorolZeneTerkepeIsEltunik() async {
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = app(), queue = app.preparation

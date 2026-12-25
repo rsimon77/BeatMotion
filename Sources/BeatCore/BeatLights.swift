@@ -27,6 +27,17 @@ public struct BeatLights: Equatable, Sendable {
     /// Két felvillanás között legalább ennyi idő telik el.
     public static let gap = 1.0 / 3
 
+    /// Egy egész zene pergőütései, legalább `gap` távolságra egymástól. Csúszó ablakon ritkítva a válogatás
+    /// képkockánként más lenne, és a lámpa villódzna.
+    public static func snares(in hits: [SectionFollower.Hit]) -> [SectionFollower.Hit] {
+        var last = -Double.infinity
+        return hits.sorted { $0.time < $1.time }.filter {
+            guard $0.isHigh, $0.time - last >= gap else { return false }
+            last = $0.time
+            return true
+        }
+    }
+
     /// - Parameters:
     ///   - hits: a közelmúlt dobütései; a lámpa az ütés után `rise` idővel a legfényesebb.
     ///   - loudness: a zene ereje 0…1; `nil`, ha nem halljuk (ekkor a ritmus szerint villog), 0: csend.

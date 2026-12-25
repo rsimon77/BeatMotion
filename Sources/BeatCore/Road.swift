@@ -9,6 +9,8 @@ public struct Road: Equatable, Sendable {
     public static let previewBeats = 8.0
     /// Ilyen messziről látszanak az akadályok (m).
     public static let visibleDistance = 52.0
+    /// A leglassabb úton ennyi idővel előre látszik egy akadály (mp).
+    public static let longestPreview = visibleDistance / 17
     /// Ennyi ideig tart egy sebességváltás (mp).
     public static let ramp = 2.5
 

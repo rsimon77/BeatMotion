@@ -39,6 +39,15 @@ enum HoldShape {
         }
     }
 
+    /// Fal mellett a feladat a szabad oldalra kerül, oda, ahol a játékos áll.
+    static func shift(of event: SceneState.Event, holds: [SceneState.Hold]) -> Float {
+        switch holds.first(where: { $0.start <= event.time + 0.001 && event.time < $0.end - 0.001 })?.kind {
+        case .wallLeft: 0.5
+        case .wallRight: -0.5
+        default: 0
+        }
+    }
+
     /// Ennyivel a kezdet után tűnik el a felirat (mp).
     static let labelAfter = 0.5
 

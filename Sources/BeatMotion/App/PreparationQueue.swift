@@ -141,6 +141,11 @@ final class PreparationQueue {
             return store.remove(id)
         }
         if case .youtube = song.source, let title = preparer.title { song.title = title }
+        // A régebbi zenéknél nem tudjuk, ki állította be a ritmust: a biztos, de más tempójú is marad.
+        if let known = song.grid, let found = store.load(id)?.grid,
+           song.isRhythmFixed == true || known.confidence >= 0.5 && abs(known.bpm / found.bpm - 1) > 0.02 {
+            store.replaceGrid(known, for: id)
+        }
         let map = store.load(id)
         maps[id] = map
         if let map {

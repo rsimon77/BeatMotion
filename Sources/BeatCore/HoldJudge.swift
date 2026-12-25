@@ -32,11 +32,14 @@ public struct Stance: Equatable, Sendable {
 public struct StanceTracker: Sendable {
     /// A kezdőhely ennyi idő alatt követi a játékost (időállandó, mp).
     static let follow = 4.0
+    /// Akadály után ennyi ideig (mp) megvárja a kint maradt játékost, hogy visszaálljon.
+    static let returnTime = 6.0
 
     private let base: Calibration
     private var torso: Double
     private var home: Double?
     private var lastTime: Double?
+    private var lastFrozen: Double?
 
     public init(calibration: Calibration) {
         base = calibration
@@ -49,9 +52,12 @@ public struct StanceTracker: Sendable {
         let dt = max(0, pose.time - (lastTime ?? pose.time))
         lastTime = pose.time
         var home = home ?? root.x
-        if !isFrozen {
+        if isFrozen {
+            lastFrozen = pose.time
+        } else {
             let k = 1 - exp(-min(dt, 0.5) / Self.follow)
-            home += k * (root.x - home)
+            let isReturning = lastFrozen.map { pose.time - $0 < Self.returnTime } ?? false
+            if !isReturning || abs(root.x - home) <= 0.25 * torso { home += k * (root.x - home) }
             if let new = pose.torso { torso += k * (new - torso) }
         }
         self.home = home

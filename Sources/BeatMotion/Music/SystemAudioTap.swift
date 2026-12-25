@@ -27,10 +27,13 @@ final class SystemAudioTap: @unchecked Sendable {
     private static let freshLimit = 5.0
 
     private let capacity: Double
+    private let bridge: Double
 
-    init(capacity: Double = 40) throws {
+    /// - Parameter bridge: legfeljebb ekkora hangkimaradást (mp) csenddel tölt ki, a hosszú hallgatáshoz.
+    init(capacity: Double = 40, bridge: Double = 0) throws {
         self.capacity = capacity
-        state = OSAllocatedUnfairLock(initialState: State(buffer: ListeningBuffer(sampleRate: 48000, capacity: capacity)))
+        self.bridge = bridge
+        state = OSAllocatedUnfairLock(initialState: State(buffer: ListeningBuffer(sampleRate: 48000, capacity: capacity, bridge: bridge)))
         do { try start() } catch { stop(); throw error }
     }
 
@@ -65,7 +68,7 @@ final class SystemAudioTap: @unchecked Sendable {
         try read(tapID, kAudioTapPropertyFormat, into: &format)
         let rate = format.mSampleRate
         guard rate > 0 else { throw TapError.failed("format", 0) }
-        state.withLock { $0.buffer = ListeningBuffer(sampleRate: rate, capacity: capacity) }
+        state.withLock { $0.buffer = ListeningBuffer(sampleRate: rate, capacity: capacity, bridge: bridge) }
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "BeatMotion ritmusfigyelő",

@@ -56,16 +56,6 @@ public struct SongMap: Codable, Equatable, Sendable {
         return time >= 0 && levels.indices.contains(i) && hasHeard(time) ? levels[i] : nil
     }
 
-    /// Az időszak dobütései; a `hits` időrendben van.
-    public func hits(in range: ClosedRange<Double>) -> [SectionFollower.Hit] {
-        var low = 0, high = hits.count
-        while low < high {
-            let middle = (low + high) / 2
-            if hits[middle].time < range.lowerBound { low = middle + 1 } else { high = middle }
-        }
-        return Array(hits[low...].prefix { $0.time <= range.upperBound })
-    }
-
     private func hasHeard(_ time: Double) -> Bool { heard.contains { $0.contains(time) } }
 
     // MARK: Tartományok
@@ -239,5 +229,17 @@ public struct LiveSongMap: Sendable {
         }
         return SongMap(duration: duration, grid: grid, sections: SongSections.compact(sections.sorted { $0.start < $1.start }),
                        hits: kept, levels: copy.levels, heard: copy.heard, sound: sound, danceStart: danceStart)
+    }
+}
+
+extension [SectionFollower.Hit] {
+    /// A `time` körüli ütések; a tömb időrendben van.
+    public func near(_ time: Double) -> [SectionFollower.Hit] {
+        var low = 0, high = count
+        while low < high {
+            let middle = (low + high) / 2
+            if self[middle].time < time - 1 { low = middle + 1 } else { high = middle }
+        }
+        return Array(self[low...].prefix { $0.time <= time + 0.5 })
     }
 }

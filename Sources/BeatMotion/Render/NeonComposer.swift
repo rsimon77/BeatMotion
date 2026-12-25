@@ -113,7 +113,7 @@ struct NeonComposer {
         holds(scene, players: players)
 
         var present: Set<Key> = []
-        var items: [(z: Float, event: SceneState.Event, lane: Int, resolvedAt: Double?)] = []
+        var items: [(z: Float, event: SceneState.Event, x: Float, lane: Int, resolvedAt: Double?)] = []
         let travelled = scene.road.travel(at: scene.songTime)
         for (lane, player) in players.enumerated() {
             for event in player.events {
@@ -134,7 +134,7 @@ struct NeonComposer {
                 // az akadály megállás nélkül átfut a játékoson, és a kamera mellett tűnik el
                 let z = Highway.hitZ + Float(distance)
                 guard z > Highway.goneZ || event.outcome != .upcoming else { continue }
-                items.append((z, event, lane, resolvedAt))
+                items.append((z, event, centres[lane] + HoldShape.shift(of: event, holds: player.holds), lane, resolvedAt))
             }
         }
         upcoming.formIntersection(present)
@@ -142,7 +142,7 @@ struct NeonComposer {
 
         // távolról közelre, hogy a közelebbi takarjon
         for item in items.sorted(by: { $0.z > $1.z }) {
-            let player = players[item.lane], x = centres[item.lane]
+            let player = players[item.lane], x = item.x
             // a jel színe az oldalé, nem a játékosé
             let tint = NeonPalette.side(BodySide(item.event.move))
             let ahead = item.event.time - now

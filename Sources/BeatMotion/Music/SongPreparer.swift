@@ -178,7 +178,7 @@ final class SongPreparer {
         self.duration = duration
         let passes = PreparationPlan.passes(map: map, duration: duration)
         guard !passes.isEmpty else { return finish(id: id, run: run) }
-        guard let tap = try? SystemAudioTap(capacity: PreparationPlan.longest) else { return set(.failed(Self.noSound), run: run) }
+        guard let tap = try? SystemAudioTap(capacity: PreparationPlan.longest, bridge: 1) else { return set(.failed(Self.noSound), run: run) }
         defer { tap.stop() }
 
         // A szakaszok sorban, a hallgatás mellett készülnek el, hogy közben ne vesszen el hang.
