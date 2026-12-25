@@ -87,10 +87,9 @@ public struct PlayerRound: Sendable {
 
     /// Csak futó zene alatt hívható. `pose` nélkül (vagy kalibráció nélkül) a mozdulat kimarad, nem hiba.
     public mutating func play(pose: BodyPose?, songTime: Double, grid: BeatGrid) -> [Judgement] {
-        let active = pose.flatMap { detector?.update($0) }
+        let seen = pose.flatMap { detector?.follow($0) }
         let before = judge.skipped
-        let watched = pose.flatMap { detector?.watched(in: $0) } ?? []
-        let results = judge.observe(time: songTime, active: active, watched: watched, grid: grid)
+        let results = judge.observe(time: songTime, active: seen?.active, watched: seen?.watched ?? [], grid: grid)
         if !results.isEmpty || judge.skipped > before {
             // Időrendben jelöljük, különben a sorban haladó jelölés átugorna eseményeket.
             let outcomes = results.map { ($0.event, EventTrack.Outcome.judged($0.grade)) }

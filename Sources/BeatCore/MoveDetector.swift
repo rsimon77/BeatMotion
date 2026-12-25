@@ -15,7 +15,20 @@ public struct MoveDetector: Sendable {
     /// Így a 3 mp-ig fent tartott térd még nem válik megszokottá.
     private var ankles: [Pair] = [], knees: [Pair] = []
 
+    /// Csak a `follow` használja.
+    private var hands = HandTracker()
+
     public init(calibration: Calibration) { base = calibration }
+
+    /// Mint az `update`, de követett csuklókkal, és a célpont elérése is elég. A `pose` a követett testhelyzet.
+    public mutating func follow(_ raw: BodyPose) -> (pose: BodyPose, active: Set<Move>, watched: Set<Move>) {
+        let pose = hands.update(raw)
+        var active = update(pose)
+        active.formUnion(HandReach.moves(in: pose, torso: base.torso, detected: active))
+        if active.contains(.armsOut) { active.subtract([.punchLeft, .punchRight]) }
+        if active.contains(.bothHandsUp) { active.subtract([.leftHandUp, .rightHandUp]) }
+        return (pose, active, watched(in: pose))
+    }
 
     public mutating func update(_ pose: BodyPose) -> Set<Move> {
         let t = base.torso
