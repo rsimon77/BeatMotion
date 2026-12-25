@@ -110,7 +110,7 @@ package enum BubbleSnapshots {
 
     /// Kamera nélkül a testhelyzetből készült emberalak; képmagasság-egységben számol, a minta viszont méterben van.
     static func outline(_ pose: BodyPose) -> Outline {
-        let shape = BodyShape.outline(of: BodyPose(time: 0, points: pose.points.mapValues { $0 * 0.4 }), build: DiverOutlines.fallbackBuild)
+        let shape = BodyShape.outline(of: BodyPose(time: 0, points: pose.points.mapValues { $0 * 0.4 }), build: PlayerOutlines.fallbackBuild)
         return Outline(loops: shape.loops.map { $0.map { $0 / 0.4 } })
     }
 

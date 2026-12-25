@@ -1,25 +1,24 @@
 import BeatCore
 import Foundation
-import MotionKit
 
-/// Egyszerű hangvászon két csatornára, a búvár zenéjéhez és effektjeihez; minden determinisztikus.
+/// Egyszerű hangvászon két csatornára, a játékok zenéjéhez és effektjeihez; minden determinisztikus.
 /// Hurokban (`wraps`) ami a végén túllóg, az az elején folytatódik, így a varrat nem hallatszik.
-struct SoundCanvas {
-    static let rate = 44_100.0
-    let wraps: Bool
-    private(set) var left: [Double]
-    private(set) var right: [Double]
+package struct SoundCanvas {
+    package static let rate = 44_100.0
+    package let wraps: Bool
+    package private(set) var left: [Double]
+    package private(set) var right: [Double]
 
-    init(seconds: Double, wraps: Bool = false) {
+    package init(seconds: Double, wraps: Bool = false) {
         self.wraps = wraps
         left = Array(repeating: 0, count: Int((seconds * Self.rate).rounded()))
         right = left
     }
 
-    static func frequency(_ note: Int) -> Double { 440 * pow(2, Double(note - 69) / 12) }
+    package static func frequency(_ note: Int) -> Double { 440 * pow(2, Double(note - 69) / 12) }
 
     /// A `voice` a megszólalás óta eltelt időből adja a mintát; a széleit lesimítjuk. `pan`: −1 bal, 1 jobb.
-    mutating func add(at start: Double, length: Double, gain: Double, pan: Double = 0, attack: Double = 0.003,
+    package mutating func add(at start: Double, length: Double, gain: Double, pan: Double = 0, attack: Double = 0.003,
                       release: Double = 0.012, _ voice: (Double) -> Double) {
         let first = Int((start * Self.rate).rounded()), count = Int((length * Self.rate).rounded()), total = left.count
         let l = gain * min(1, 1 - pan), r = gain * min(1, 1 + pan)
@@ -33,7 +32,7 @@ struct SoundCanvas {
         }
     }
 
-    mutating func mix(_ other: SoundCanvas, gain: Double = 1) {
+    package mutating func mix(_ other: SoundCanvas, gain: Double = 1) {
         for i in left.indices {
             left[i] += other.left[i] * gain
             right[i] += other.right[i] * gain
@@ -41,7 +40,7 @@ struct SoundCanvas {
     }
 
     /// Tompítás; hurokban a vége felől melegítjük be a szűrőt, hogy a varraton se ugorjon.
-    mutating func lowPass(_ cutoff: Double, poles: Int = 2) {
+    package mutating func lowPass(_ cutoff: Double, poles: Int = 2) {
         let k = 1 - exp(-2 * .pi * cutoff / Self.rate), warmUp = wraps ? min(left.count, 8_192) : 0
         func filter(_ samples: inout [Double]) {
             for _ in 0..<poles {
@@ -58,7 +57,7 @@ struct SoundCanvas {
     }
 
     /// Víz alatti visszhang: tompa ismétlések, felváltva a két oldalról.
-    mutating func echo(delay: Double, gain: Double, repeats: Int = 4) {
+    package mutating func echo(delay: Double, gain: Double, repeats: Int = 4) {
         var send = self
         send.lowPass(1_800, poles: 1)
         let step = Int((delay * Self.rate).rounded()), total = left.count
@@ -75,7 +74,7 @@ struct SoundCanvas {
     }
 
     /// Lassú kórus: a késleltetés ringatózik. A körök száma egész, ezért a hurokban is folytonos.
-    mutating func chorus(cycles: Int) {
+    package mutating func chorus(cycles: Int) {
         let dry = self, total = left.count
         func read(_ samples: [Double], _ position: Double) -> Double {
             let low = position.rounded(.down), part = position - low
@@ -91,7 +90,7 @@ struct SoundCanvas {
     }
 
     /// A kért átlagos hangerőre hozza, a csúcsokat lágyan 0,88 alatt tartja.
-    func leveled(rms target: Double) -> StereoSound {
+    package func leveled(rms target: Double) -> StereoSound {
         let energy = left.reduce(0) { $0 + $1 * $1 } + right.reduce(0) { $0 + $1 * $1 }
         let gain = energy > 0 ? target / (energy / Double(2 * left.count)).squareRoot() : 0
         func finish(_ samples: [Double]) -> [Float] { samples.map { Float(0.88 * tanh($0 * gain / 0.88)) } }
@@ -99,7 +98,7 @@ struct SoundCanvas {
     }
 
     /// A kért csúcsra hozza, az elejét és a végét csöndbe simítja.
-    func peaked(at target: Double) -> StereoSound {
+    package func peaked(at target: Double) -> StereoSound {
         let top = max(left.map(abs).max() ?? 0, right.map(abs).max() ?? 0)
         let gain = top > 0 ? target / top : 0, count = left.count
         func finish(_ samples: [Double]) -> [Float] {
@@ -112,13 +111,13 @@ struct SoundCanvas {
 }
 
 /// Ismételhető zaj −1…1 között.
-struct Noise {
+package struct Noise {
     private var random: SplitMix64
-    init(_ seed: UInt64) { random = SplitMix64(seed: seed) }
-    mutating func next() -> Double { Double(random.next() >> 11) * 0x1p-52 - 1 }
+    package init(_ seed: UInt64) { random = SplitMix64(seed: seed) }
+    package mutating func next() -> Double { Double(random.next() >> 11) * 0x1p-52 - 1 }
 }
 
 /// Lecsúszó vagy felcsúszó szinusz fázisa: `from` Hz-ről `to` Hz-re, `time` időállandóval.
-func glide(_ t: Double, from: Double, to: Double, time: Double) -> Double {
+package func glide(_ t: Double, from: Double, to: Double, time: Double) -> Double {
     2 * .pi * (to * t + (from - to) * time * (1 - exp(-t / time)))
 }

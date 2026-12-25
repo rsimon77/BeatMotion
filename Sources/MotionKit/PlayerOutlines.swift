@@ -1,10 +1,9 @@
 import BeatCore
-import MotionKit
 
 /// A játékosok sziluettje a kamera maszkjából, mindig a legfrissebb testhelyzethez igazítva.
 ///
 /// A maszk kb. 12-szer készül el másodpercenként, a testhelyzet 30-szor; a kettő közt a körvonal a csontokkal mozog.
-struct DiverOutlines {
+package struct PlayerOutlines {
     private struct Moment {
         var time: Double
         var players: [BodyPose?]
@@ -21,19 +20,21 @@ struct DiverOutlines {
     /// A lágy maszk széle és a fénylő körvonal kövérít: ennyivel karcsúbbra rajzoljuk a valódi sziluettet.
     private static let build = 0.88
     /// A testhelyzetből rajzolt, karcsú emberalak vastagsága.
-    static let fallbackBuild = 0.66
+    package static let fallbackBuild = 0.66
     private static let samples = 260, blend = 0.1
     /// Ennyi ideig használható egy maszk; utána a testhelyzetből rajzolunk emberalakot.
     private static let lifetime = 0.8
 
     /// Játékosonként, a kamera koordinátáiban. Látható játékosnak mindig van.
-    private(set) var current: [Outline?] = []
+    package private(set) var current: [Outline?] = []
     private var masks: [Mask?] = []
     private var history: [Moment] = []
     private var lastFrame = -Double.infinity
 
+    package init() {}
+
     /// - Parameter found: a képen látott összes alak, a nézelődők levágásához.
-    mutating func update(_ poses: [BodyPose?], found: [BodyPose], frame: SilhouetteFrame?, time: Double) {
+    package mutating func update(_ poses: [BodyPose?], found: [BodyPose], frame: SilhouetteFrame?, time: Double) {
         if masks.count != poses.count { masks = Array(repeating: nil, count: poses.count) }
         if let last = history.last, last.players.count == poses.count {
             for i in poses.indices {

@@ -1,5 +1,3 @@
-import BeatCore
-
 public enum Limb: String, CaseIterable, Sendable {
     case leftHand, rightHand, leftFoot, rightFoot
 
@@ -23,7 +21,7 @@ public enum Limb: String, CaseIterable, Sendable {
     }
 
     /// A tenyér a csukló előtt van az alkar irányában; a lábnál a boka számít.
-    func tip(in pose: BodyPose) -> SIMD2<Double>? {
+    public func tip(in pose: BodyPose) -> SIMD2<Double>? {
         guard let end = pose[joint] else { return nil }
         guard let elbow, let start = pose[elbow] else { return end }
         return end + (end - start) * 0.25
@@ -35,7 +33,7 @@ public enum Limb: String, CaseIterable, Sendable {
 public struct BodySpace: Sendable {
     /// A mintafigura törzse és csípőmagassága.
     private static let torso = 0.72, hip = 1.12
-    let scale: Double, homeX: Double
+    public let scale: Double, homeX: Double
     private let hipHeight: Double
 
     public init(torso: Double, hipHeight: Double, homeX: Double) {
@@ -52,7 +50,7 @@ public struct BodySpace: Sendable {
         [(p.x - homeX) * scale, Self.hip + (p.y - hipHeight) * scale]
     }
 
-    func image(_ p: SIMD2<Double>) -> SIMD2<Double> {
+    public func image(_ p: SIMD2<Double>) -> SIMD2<Double> {
         [p.x / scale + homeX, (p.y - Self.hip) / scale + hipHeight]
     }
 
@@ -64,10 +62,10 @@ public struct BodySpace: Sendable {
     }
 }
 
-func length(_ v: SIMD2<Double>) -> Double { (v * v).sum().squareRoot() }
+package func length(_ v: SIMD2<Double>) -> Double { (v * v).sum().squareRoot() }
 
 /// Milyen messze van a `p` pont az `a`–`b` szakasztól.
-func distance(from p: SIMD2<Double>, toSegment a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
+package func distance(from p: SIMD2<Double>, toSegment a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
     let ab = b - a, square = (ab * ab).sum()
     let t = square > 0 ? min(1, max(0, ((p - a) * ab).sum() / square)) : 0
     return length(p - (a + ab * t))

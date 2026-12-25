@@ -51,7 +51,7 @@ package final class DiveDemo {
             scene = DiveScene(frame.game, poses: frame.poses, outlines: frame.poses.map(BubbleSnapshots.outline), name: { ["Anna", "Bence"][$0] })
             camera = frame.poses.map { pose in
                 BodyShape.outline(of: BodyPose(time: 0, points: pose.points.mapValues { $0 * 0.3 + SIMD2(0.89, 0.06) }),
-                                  build: DiverOutlines.fallbackBuild)
+                                  build: PlayerOutlines.fallbackBuild)
             }
         }
         return AnyView(DiverLayout(model: model, phase: phase, scene: { scene })

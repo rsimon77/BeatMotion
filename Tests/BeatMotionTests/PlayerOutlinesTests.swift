@@ -3,7 +3,7 @@ import BeatCore
 import MotionKit
 import Testing
 
-struct DiverOutlinesTests {
+struct PlayerOutlinesTests {
     private func pose(_ x: Double, _ time: Double) -> BodyPose {
         BodyPose(time: time, points: BodyShape.standing(x: x, floor: 0.05, height: 0.8).points)
     }
@@ -19,7 +19,7 @@ struct DiverOutlinesTests {
     }
 
     @Test func aKesveErkezoMaszkAFrissTesthelyzethezIgazodik() throws {
-        var outlines = DiverOutlines()
+        var outlines = PlayerOutlines()
         outlines.update([pose(0.8, 1)], found: [], frame: nil, time: 1)
         #expect(width(outlines.current[0]) < 0.5)
         // A maszk az 1. pillanatról szól, a játékos közben arrébb lépett.
@@ -29,7 +29,7 @@ struct DiverOutlinesTests {
     }
 
     @Test func regiMaszkHelyettEmberalakLatszik() {
-        var outlines = DiverOutlines()
+        var outlines = PlayerOutlines()
         outlines.update([pose(0.8, 1)], found: [], frame: SilhouetteFrame(time: 1, aspect: 1.78, outlines: [coat(0.8)]), time: 1)
         #expect(abs(width(outlines.current[0]) - 0.528) < 0.05)
         outlines.update([pose(0.8, 2.5)], found: [], frame: nil, time: 2.5)
@@ -39,7 +39,7 @@ struct DiverOutlinesTests {
     }
 
     @Test func osszeeroJatekosokMegosztoznakAMaszkon() throws {
-        var outlines = DiverOutlines()
+        var outlines = PlayerOutlines()
         let both = Outline(loops: [Contour.resample(coat(0.8, half: 0.45).loops[0], count: 400)])
         outlines.update([pose(0.6, 1), pose(1.0, 1)], found: [], frame: SilhouetteFrame(time: 1, aspect: 1.78, outlines: [both]), time: 1)
         let left = try #require(outlines.current[0]?.loops.first).map(\.x), right = try #require(outlines.current[1]?.loops.first).map(\.x)
@@ -48,7 +48,7 @@ struct DiverOutlinesTests {
     }
 
     @Test func helycsereUtanNemMaradMasKorvonala() {
-        var outlines = DiverOutlines()
+        var outlines = PlayerOutlines()
         outlines.update([pose(0.5, 1)], found: [], frame: SilhouetteFrame(time: 1, aspect: 1.78, outlines: [coat(0.5)]), time: 1)
         outlines.update([pose(1.2, 1.03)], found: [], frame: nil, time: 1.03)
         #expect(width(outlines.current[0]) < 0.5)

@@ -1,5 +1,3 @@
-import BeatCore
-
 /// Testhelyzet → közös színpad. A test helye a valódi helyéből jön, a végtagok a saját testméretével.
 /// Ezért ha a két játékos helyet cserél, vagy a követés felcseréli őket, mindenki ott marad, ahol tényleg áll.
 public struct StageMap: Sendable {

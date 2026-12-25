@@ -32,7 +32,7 @@ package final class DiverModel {
     /// Játékosonként a legutóbbi testhelyzet és a hozzá tartozó átszámítás.
     @ObservationIgnored private(set) var poses: [BodyPose?] = []
     @ObservationIgnored private(set) var spaces: [BodySpace?] = []
-    @ObservationIgnored private var silhouettes = DiverOutlines()
+    @ObservationIgnored private var silhouettes = PlayerOutlines()
     /// Csak akkor van, amikor a játék a képernyőn látszik.
     @ObservationIgnored private var sound: DiveSound?
     @ObservationIgnored private var hasLegs: [Bool] = []
@@ -94,7 +94,7 @@ package final class DiverModel {
         collectors = Array(repeating: CalibrationCollector(), count: playerCount)
         poses = Array(repeating: nil, count: playerCount)
         spaces = Array(repeating: nil, count: playerCount)
-        silhouettes = DiverOutlines()
+        silhouettes = PlayerOutlines()
         hasLegs = Array(repeating: false, count: playerCount)
         standingSince = nil
         latencies = []
