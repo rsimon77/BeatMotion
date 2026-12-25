@@ -38,6 +38,8 @@ struct SceneState {
         /// Élő testhelyzet, `nil`, ha nem látszik.
         var pose: BodyPose?
         var combo = 0
+        /// A kezdőhelytől mért oldalirányú eltérés törzshosszban, jobbra pozitív; a kezek és lábak ennyivel arrébb látszanak.
+        var offset = 0.0
     }
 
     var songTime: Double

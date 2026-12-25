@@ -801,7 +801,7 @@ fragment float4 wallFragment(WallOut in [[stage_in]], constant Uniforms& u [[buf
 struct HoldQuad {
     float4 corner[4];   // xyz, hely a test hossza mentén
     float4 color;       // rgb, átlátszóság
-    float4 info;        // a csíkokra merőleges méret, fényesség, padlón fekszik, takarás
+    float4 info;        // a csíkokra merőleges méret, fényesség, fajta (1: padló, 2: tömör tömb), takarás
 };
 
 struct HoldOut {
@@ -835,11 +835,15 @@ fragment float4 holdFragment(HoldOut in [[stage_in]]) {
     float w = in.uv.x / 2.4, blur = max(fwidth(w), 0.001);
     float seam = 1 - smoothstep(0.05, 0.05 + blur, abs(fract(w) - 0.5));
     float3 tint = in.color.rgb;
-    float3 col = mix(tint * 0.24 + float3(0.02, 0.008, 0.05), tint * 0.92, stripe);
-    col = mix(col, float3(1.0), seam * 0.55) * in.info.y;
+    bool block = in.info.z > 1.5, flat_ = in.info.z > 0.5 && !block;
+    float3 col = mix(tint * (block ? 0.70 : 0.24) + float3(0.02, 0.008, 0.05), tint * 0.92, stripe);
+    // közel halványabbak, hogy ne látsszanak vágási élnek
+    col = mix(col, float3(1.0), seam * (block ? 0.25 : mix(0.18, 0.55, smoothstep(9.0, 20.0, in.depth)))) * in.info.y;
     // közel a kamerához áttetsző, hogy a mögötte jövő feladat látsszon
-    float near = in.info.z > 0.5 ? 0.92 : mix(0.58, 0.93, smoothstep(8.0, 18.0, in.depth));
-    float a = in.color.a * in.info.w * near * (0.82 + 0.18 * max(stripe, seam));
+    float near = flat_ ? 0.92 : mix(0.76, 0.93, smoothstep(8.0, 18.0, in.depth));
+    // a látótávolság végén simán tűnik el, ott sincs vágási él
+    float far = 1 - smoothstep(50.0, 59.0, in.depth);
+    float a = in.color.a * in.info.w * near * far * (0.9 + 0.1 * max(stripe, seam));
     return float4(col * a, a);
 }
 

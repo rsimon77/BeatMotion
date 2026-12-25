@@ -77,6 +77,21 @@ import simd
         #expect(quads(.hold(kind, ahead: -5, playerCount: 2)).isEmpty)
     }
 
+    @Test(arguments: [(1.0, Float(0.72)), (-1.0, -0.72), (5.0, 0.85)])
+    func azOldalraLepesLatszik(offset: Double, metres: Float) {
+        func hands(_ offset: Double) -> [Float] {
+            var scene = SceneState.hold(.beam, ahead: 1, playerCount: 1)
+            scene.players[0].offset = offset
+            return compose(scene).layers.flatMap { layer -> [Float] in
+                guard case .sprites(let sprites) = layer.content else { return [] }
+                return sprites.filter { $0.shape.x == Float(SpriteAtlas.Cell.gloveLeft.rawValue) && $0.place.z == Highway.hitZ }
+                    .map(\.place.x)
+            }
+        }
+        #expect(!hands(0).isEmpty)
+        #expect(zip(hands(offset), hands(0)).allSatisfy { abs($0 - $1 - metres) < 0.001 })
+    }
+
     @Test func aBemutatobanNincsKetFalUgyanottEgymasUtan() {
         let holds = SceneState.demoHolds(upTo: 120)
         let walls = holds.map(\.kind).filter { [.wallLeft, .wallRight, .wallBoth].contains($0) }

@@ -44,7 +44,8 @@ extension SceneState {
                           holds: holds.map { hold in hold.id == shown?.0.id ? shown!.0 : hold },
                           events: events,
                           pose: shown?.1 ?? pose,
-                          combo: max(0, Int((time - 1) / spacing)))
+                          combo: max(0, Int((time - 1) / spacing)),
+                          offset: shown.map { offset(during: $0.0.kind) } ?? 0)
         }
         var scene = SceneState(songTime: time, beat: time * 2, players: players, seed: seed, sound: sound, isWinter: isWinter)
         // pergő a 2. és 4. ütésen
@@ -62,6 +63,15 @@ extension SceneState {
             let start = 4 + Double(k) * 8, kind = kinds[k % kinds.count]
             return Hold(id: k, kind: kind, start: start, end: start + 3.5, beat: start * 2,
                         isLabelled: k < HoldKind.allCases.count)
+        }
+    }
+
+    /// Falnál ennyit lép félre a bemutató játékos (törzshosszban, jobbra pozitív).
+    static func offset(during kind: HoldKind) -> Double {
+        switch kind {
+        case .wallLeft: 1
+        case .wallRight: -1
+        case .wallBoth, .block, .beam, .stripLeft, .stripRight: 0
         }
     }
 
@@ -152,7 +162,7 @@ extension SceneState {
             return Player(id: player,
                           holds: [Hold(id: 1, kind: kind, start: start, end: start + length, beat: start * 2,
                                        isGood: isGood, isLabelled: isLabelled)],
-                          events: events, pose: stand(pose, during: kind, lane: lane))
+                          events: events, pose: stand(pose, during: kind, lane: lane), offset: offset(during: kind))
         }
         return SceneState(songTime: 20, beat: 40, players: Array(players), seed: 7, sound: .neutral)
     }

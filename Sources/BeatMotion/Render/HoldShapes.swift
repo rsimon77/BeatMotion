@@ -6,7 +6,8 @@ struct HoldQuad {
     /// xyz méterben, w: hely a test hossza mentén. Sorrend: (0, 0), (1, 0), (0, 1), (1, 1).
     var a, b, c, d: SIMD4<Float>
     var color: SIMD4<Float>
-    /// a csíkokra merőleges méret (m), a lap fényessége, 1: padlón fekszik (közelről sem halványul), takarás.
+    /// a csíkokra merőleges méret (m), a lap fényessége, fajta (1: padlón fekszik, közelről sem halványul; 2: tömör tömb
+    /// halvány csíkokkal), takarás.
     var info: SIMD4<Float>
     var corners: [SIMD3<Float>] { [a, b, c, d].map { [$0.x, $0.y, $0.z] } }
 }
@@ -20,9 +21,11 @@ enum HoldShape {
 
     /// Terpesznél itt van a két láb, a lábcsík is itt fut.
     static let footX: Float = 0.98
+    /// A test közeli vége idáig ér: ennyire közel már a kép alá esik, így nem látszik vágási él.
+    static let nearZ: Float = 1
 
     static func boxes(_ kind: HoldKind, half: Float) -> [Box] {
-        let wall: Float = 2.4, gap: Float = 0.45
+        let wall: Float = 2.5, gap: Float = 0.6
         let leftWall = Box(low: [-half, 0], high: [-gap, wall], side: .left)
         let rightWall = Box(low: [gap, 0], high: [half, wall], side: .right)
         return switch kind {
@@ -30,7 +33,7 @@ enum HoldShape {
         case .wallRight: [rightWall]
         case .wallBoth: [Box(low: [-half, 0], high: [-0.9, wall], side: .left), Box(low: [0.9, 0], high: [half, wall], side: .right)]
         case .block: [Box(low: [-0.55, 0], high: [0.55, 0.5], side: .both)]
-        case .beam: [Box(low: [-half, 2.05], high: [half, 2.55], side: .both)]
+        case .beam: [Box(low: [-half, 1.95], high: [half, 2.75], side: .both)]
         case .stripLeft: [Box(low: [-footX - 0.34, 0], high: [-footX + 0.34, 0.05], side: .left)]
         case .stripRight: [Box(low: [footX - 0.34, 0], high: [footX + 0.34, 0.05], side: .right)]
         }
@@ -69,7 +72,7 @@ extension NeonComposer {
     private mutating func body(_ hold: SceneState.Hold, x: Float, half: Float, front: Float, back: Float) {
         let far = Highway.hitZ + Float(Road.visibleDistance)
         let flat = hold.kind == .stripLeft || hold.kind == .stripRight
-        let near: Float = flat ? 4.6 : Highway.goneZ
+        let near = HoldShape.nearZ
         guard back > near + 0.05, front < far else { return }
         let z0 = max(front, near), z1 = min(back, far)
         let alpha = min(1, (far - front) / 8) * min(1, (back - near) / 1.5)
@@ -84,21 +87,22 @@ extension NeonComposer {
             func quad(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ d: SIMD3<Float>, across: Float, light: Float, cover: Float = 1) {
                 func v(_ p: SIMD3<Float>) -> SIMD4<Float> { SIMD4(p, p.z - front) }
                 quads.append(HoldQuad(a: v(a), b: v(b), c: v(c), d: v(d), color: SIMD4(tint, alpha),
-                                      info: [across, light + 0.15 * good, flat ? 1 : 0, cover]))
+                                      info: [across, light + 0.15 * good, flat ? 1 : hold.kind == .beam ? 2 : 0, cover]))
             }
             // csak a kamera felé néző oldallap látszik (a kamera x = 0-ban van)
             let inner: Float? = lo.x > 0 ? lo.x : hi.x < 0 ? hi.x : nil
-            // a fedlap a kép nagy részét eltakarná, ezért áttetszőbb; a gerendáé a leginkább
-            let lid: Float = switch hold.kind {
-            case .wallLeft, .wallRight, .wallBoth: 0.7
-            case .beam: 0.5
-            case .block, .stripLeft, .stripRight: 1
+            // a fej fölötti tömb árnyéka a padlón: ebből látszik, hogy lebeg
+            if hold.kind == .beam {
+                for (a, b) in zip(cuts, cuts.dropFirst()).reversed() {
+                    quads.append(HoldQuad(a: [lo.x, 0.01, a, 0], b: [lo.x, 0.01, b, 0], c: [hi.x, 0.01, a, 0],
+                                          d: [hi.x, 0.01, b, 0], color: [0, 0, 0, alpha], info: [0, 0, 0, 0.45]))
+                }
             }
             for (a, b) in zip(cuts, cuts.dropFirst()).reversed() {
                 if let side = inner, !flat {
                     quad([side, lo.y, a], [side, lo.y, b], [side, hi.y, a], [side, hi.y, b], across: hi.y - lo.y, light: 0.78)
                 }
-                quad([lo.x, hi.y, a], [lo.x, hi.y, b], [hi.x, hi.y, a], [hi.x, hi.y, b], across: hi.x - lo.x, light: flat ? 1 : 0.62, cover: lid)
+                quad([lo.x, hi.y, a], [lo.x, hi.y, b], [hi.x, hi.y, a], [hi.x, hi.y, b], across: hi.x - lo.x, light: flat ? 1 : hold.kind == .beam ? 0.5 : 0.66)
             }
             if front >= near, !flat {
                 quad([lo.x, lo.y, front], [hi.x, lo.y, front], [lo.x, hi.y, front], [hi.x, hi.y, front],
@@ -116,16 +120,6 @@ extension NeonComposer {
                          alpha: alpha * (hold.isGood ? 0.6 : 0.5) * (1 + 0.7 * close), glow: hold.isGood ? 0.8 : 0.4)
                 }
             }
-            // a fal bordái a testen rögzített helyen vannak: elhaladás közben is falnak látszik, és mutatják a mozgást
-            if hold.kind == .wallLeft || hold.kind == .wallRight || hold.kind == .wallBoth {
-                let ribs = max(1, ((back - front) / 6).rounded(.up))
-                for k in 1..<max(2, Int(ribs)) {
-                    let z = front + (back - front) * Float(k) / ribs
-                    guard z > near, z < far else { continue }
-                    polyline([[lo.x, hi.y, z], [hi.x, hi.y, z]], 0.04 * min(1, z / 14), edge, alpha: alpha * 0.8, glow: 0.4)
-                    if let side = inner { line([side, 0, z], [side, hi.y, z], 0.04 * min(1, z / 14), edge, alpha: alpha * 0.8, glow: 0.4) }
-                }
-            }
             // fényes keret elöl és halvány hátul
             func frame(_ z: Float, _ radius: Float, _ opacity: Float, _ glow: Float) {
                 polyline([[lo.x, lo.y, z], [hi.x, lo.y, z], [hi.x, hi.y, z], [lo.x, hi.y, z], [lo.x, lo.y, z]],
@@ -134,11 +128,11 @@ extension NeonComposer {
             if back <= far { frame(back, 0.035, 0.7, 0.4) }
             if front >= near { frame(front, flat ? 0.05 : hold.isGood ? 0.11 : 0.075, 1, hold.isGood ? 1 : 0.7) }
         }
-        extras(hold.kind, x: x, half: half, front: front, back: back, alpha: alpha)
+        extras(hold.kind, x: x, front: front, back: back, half: half, alpha: alpha)
     }
 
-    /// Az elülső lap nyilai, a gerenda oszlopai és a lábak helye.
-    private mutating func extras(_ kind: HoldKind, x: Float, half: Float, front: Float, back: Float, alpha: Float) {
+    /// Az elülső lap nyilai és a lábak helye.
+    private mutating func extras(_ kind: HoldKind, x: Float, front: Float, back: Float, half: Float, alpha: Float) {
         let white = NeonPalette.both
         /// Dupla nyílhegy, a `dir` irányba mutat.
         func chevron(_ tip: SIMD2<Float>, _ dir: SIMD2<Float>, _ colour: SIMD3<Float>, size: Float = 1) {
@@ -146,7 +140,8 @@ extension NeonComposer {
             for offset: Float in [0, 0.3] {
                 let t = tip - dir * offset * size
                 let points = [t - (dir * 0.22 - side * 0.3) * size, t, t - (dir * 0.22 + side * 0.3) * size]
-                polyline(points.map { [x + $0.x, $0.y, front - 0.02] }, 0.065 * size, colour, alpha: alpha, glow: 0.7)
+                polyline(points.map { [x + $0.x, $0.y, front - 0.02] }, 0.065 * size, colour,
+                         alpha: alpha * smooth((front - Highway.hitZ + 1) / 2), glow: 0.7)
             }
         }
         // az elhaladó akadály nyilai már nem mutatnak semmit
@@ -164,20 +159,6 @@ extension NeonComposer {
             case .stripLeft, .stripRight: break
             }
         }
-        // a gerenda lábakon áll: ebből látszik, hogy fent van, és alatta kell maradni
-        if kind == .beam {
-            // a lábak a testen rögzített helyen vannak, így együtt haladnak vele
-            let posts = max(1, ((back - front) / 8).rounded(.up))
-            for k in 0...Int(posts) {
-                let z = front + (back - front) * Float(k) / posts
-                guard z > Highway.goneZ, z < Highway.hitZ + Float(Road.visibleDistance) else { continue }
-                for side: Float in [-1, 1] {
-                    line([x + side * half, 0, z], [x + side * half, 2.05, z], 0.05 * min(1, z / 14), white,
-                         alpha: alpha * 0.8, glow: 0.4)
-                }
-            }
-        }
-
         // cipő mutatja, hová kerüljön a láb; a célvonalnál marad, amíg az akadály tart
         let feet: [BodySide] = switch kind {
         case .block: [.left, .right]
@@ -192,7 +173,7 @@ extension NeonComposer {
             let fx = x + (foot == .left ? -HoldShape.footX : HoldShape.footX)
             // terpesznél a lábak sávja is végigfut a tömb két oldalán
             if kind == .block {
-                let a = max(front, 4.6), b = min(back, Highway.hitZ + Float(Road.visibleDistance))
+                let a = max(front, HoldShape.nearZ), b = min(back, Highway.hitZ + Float(Road.visibleDistance))
                 for dx: Float in [-0.24, 0.24] where b > a {
                     line([fx + dx, 0.02, a], [fx + dx, 0.02, b], 0.035, NeonPalette.side(foot), alpha: alpha, glow: 0.6)
                 }

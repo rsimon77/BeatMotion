@@ -77,6 +77,8 @@ struct NeonComposer {
     private struct Key: Hashable { var player: PlayerID; var id: Int }
     struct Smoothed {
         var points: [Joint: SIMD2<Double>]; var torso: Double; var floor: Double
+        /// Simított oldalra lépés méterben.
+        var shift: Float
         /// A kezek és lábak utolsó helyei a csóvához.
         var trail: [Joint: [SIMD3<Float>]] = [:]
     }

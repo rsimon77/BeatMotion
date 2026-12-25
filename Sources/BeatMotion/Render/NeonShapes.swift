@@ -173,6 +173,9 @@ extension NeonComposer {
         let ground = figure.joints[.leftAnkle]!.y
         let middle = (points[.root] ?? points[.neck] ?? center).x
 
+        // oldalra lépés: törzshosszból méter, a sávon belül
+        let wanted = max(-0.85, min(0.85, Float(player.offset) * 0.72))
+        let shift = old.map { $0.shift + (wanted - $0.shift) * Float(ease(delta, 0.12)) } ?? wanted
         var trail = old?.trail ?? [:]
         var sprites: [NeonSprite] = []
         for (joint, cell, half, side) in [(Joint.leftAnkle, SpriteAtlas.Cell.shoeLeft, Float(0.33), BodySide.left),
@@ -184,7 +187,7 @@ extension NeonComposer {
                 trail[joint] = nil
                 continue
             }
-            let at = SIMD3<Float>(x + Float((p.x - middle) * unit), Float((p.y - floor) * unit) + ground, Highway.hitZ)
+            let at = SIMD3<Float>(x + shift + Float((p.x - middle) * unit), Float((p.y - floor) * unit) + ground, Highway.hitZ)
             var path = trail[joint] ?? []
             if delta > 0 || path.isEmpty { path = Array((path + [at]).suffix(9)) }
             trail[joint] = path
@@ -194,7 +197,7 @@ extension NeonComposer {
             }
             sprites += limbSprites(cell, at: at, half: half, colour: colour, alpha: 1)
         }
-        live[player.id] = Smoothed(points: points, torso: torso, floor: floor, trail: trail)
+        live[player.id] = Smoothed(points: points, torso: torso, floor: floor, shift: shift, trail: trail)
         if !sprites.isEmpty { layers.append(NeonLayer(after: out.count, content: .sprites(sprites))) }
     }
 
