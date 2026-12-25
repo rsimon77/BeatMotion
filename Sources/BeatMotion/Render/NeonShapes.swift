@@ -52,7 +52,7 @@ extension NeonComposer {
                                       effect: [effect.x, effect.y, effect.z, effect.w * shade]))
         }
         /// Az alakzat `radius` méteres tartalommal: mögötte sötétebb rétegek adják a mélységét.
-        func solid(_ centre: SIMD3<Float>, radius: Float, side: Float) {
+        func solid(_ centre: SIMD3<Float>, tint: SIMD3<Float>, radius: Float, side: Float) {
             let turn = spin + 0.14 * sin(time * 1.7)
             let width = 0.90 + 0.10 * cos(time * 2.3)
             let half = radius / SpriteAtlas.content * (1 + 0.07 * pulse)
@@ -72,8 +72,11 @@ extension NeonComposer {
             add(.bonus, .natural, at: centre + [0, 0.03 * pulse, 0], half: Self.bonusSize, colour: tint)
         }
 
-        let light = tint + (NeonPalette.text - tint) * 0.25
-        for target in targets {
+        for (index, target) in targets.enumerated() {
+            // páros mozdulatnál mindkét kéz a saját oldala színét kapja
+            let limb = Self.side(of: event.move, target: index, count: targets.count)
+            let tint = NeonPalette.side(limb)
+            let light = tint + (NeonPalette.text - tint) * 0.2
             let size = target.radius * Self.shown
             let r = size * scale
             let centre = SIMD3<Float>(x + target.center.x, target.center.y - drop, z)
@@ -88,20 +91,19 @@ extension NeonComposer {
             case .foot: .footFrame
             case .body: .bodyFrame
             }
-            add(frame, .tinted, at: centre, half: r * 1.04 / SpriteAtlas.content * (1 + 0.04 * pulse),
-                colour: event.isFunny ? NeonPalette.gold : light)
-            solid(centre, radius: r * (target.part == .body ? 0.66 : event.isFunny ? 1.0 : 0.76), side: side)
-            let badge: SpriteAtlas.Cell = switch (target.part, event.move) {
-            case (.foot, _): .footBadge
-            case (.body, _): .leanBadge
-            case (.hand, .clap), (.hand, .clapUp): .clapBadge
-            case (.hand, .punchLeft), (.hand, .punchRight), (.hand, .widePunchLeft), (.hand, .widePunchRight),
-                 (.hand, .fistsLeft), (.hand, .fistsRight): .fistBadge
-            case (.hand, _): .palmBadge
+            add(frame, .tinted, at: centre, half: r * 1.04 / SpriteAtlas.content * (1 + 0.04 * pulse), colour: light)
+            solid(centre, tint: tint, radius: r * (target.part == .body ? 0.66 : event.isFunny ? 1.0 : 0.76), side: side)
+            switch (target.part, limb) {
+            case (.body, _):
+                add(.leanBadge, .natural, at: centre + [side * r * 0.98, 0, 0], half: r * 0.60, colour: tint, width: side)
+            case (_, .both):
+                add(.clapBadge, .natural, at: centre + [side * r * 0.78, -r * 0.74, 0], half: r * 0.55, colour: tint)
+            case (_, let limb):
+                let cell: SpriteAtlas.Cell = target.part == .foot
+                    ? (limb == .left ? .shoeLeft : .shoeRight) : (limb == .left ? .gloveLeft : .gloveRight)
+                sprites += limbSprites(cell, at: centre + [side * r * 0.82, -r * 0.74, -0.02], half: r * 0.66,
+                                       colour: tint, alpha: alpha, grey: look.grey, dissolve: look.dissolve)
             }
-            let offset: SIMD3<Float> = target.part == .body ? [side * r * 0.98, 0, 0] : [side * r * 0.78, -r * 0.74, 0]
-            add(badge, .natural, at: centre + offset, half: r * (target.part == .body ? 0.60 : 0.55), colour: tint,
-                width: target.part == .body ? side : 1)
         }
 
         // célpont nélküli mozdulatnál a vicces alakzat a tömbön ül
@@ -109,13 +111,22 @@ extension NeonComposer {
             let radius: Float = 0.34 * scale
             let centre = SIMD3<Float>(x + (block.low.x + block.high.x) / 2, block.high.y + 0.36 - drop, z)
             halo(centre, radius: radius)
-            solid(centre, radius: radius, side: 1)
+            solid(centre, tint: tint, radius: radius, side: 1)
             if !look.hit, look.grey == 0 { bonus(centre + [0, radius + 0.20, 0]) }
         }
         if event.isFunny, let top = targets.max(by: { $0.center.y < $1.center.y }), !look.hit, look.grey == 0 {
             bonus([x + top.center.x, top.center.y + top.radius * Self.shown + 0.26, z])
         }
         if !sprites.isEmpty { layers.append(NeonLayer(after: out.count, content: .sprites(sprites))) }
+    }
+
+    /// Melyik kéz vagy láb való a célpontba.
+    static func side(of move: Move, target index: Int, count: Int) -> BodySide {
+        if move == .clap || move == .clapUp { return .both }
+        // térdelésnél az első a láb, a második az ellentétes kéz
+        if move == .kneeLeft || move == .kneeRight { return index == 0 ? BodySide(move) : BodySide(move).opposite }
+        if count == 2 { return index == 0 ? .left : .right }
+        return BodySide(move)
     }
 
     /// Halvány gyűrű a padlón a lebegő célpont alatt: ebből látszik, milyen messze van.
@@ -161,14 +172,14 @@ extension NeonComposer {
         let unit = Double(figure.joints[.neck]!.y - figure.joints[.root]!.y) / torso
         let ground = figure.joints[.leftAnkle]!.y
         let middle = (points[.root] ?? points[.neck] ?? center).x
-        let tint = NeonPalette.player(player.id)
-        let colour = tint + (NeonPalette.text - tint) * 0.45
 
         var trail = old?.trail ?? [:]
         var sprites: [NeonSprite] = []
-        for (joint, cell, half, mirrored) in [(Joint.leftAnkle, SpriteAtlas.Cell.shoe, Float(0.31), false),
-                                              (.rightAnkle, .shoe, 0.31, true),
-                                              (.leftWrist, .glove, 0.29, false), (.rightWrist, .glove, 0.29, true)] {
+        for (joint, cell, half, side) in [(Joint.leftAnkle, SpriteAtlas.Cell.shoeLeft, Float(0.33), BodySide.left),
+                                          (.rightAnkle, .shoeRight, 0.33, .right),
+                                          (.leftWrist, .gloveLeft, 0.31, .left), (.rightWrist, .gloveRight, 0.31, .right)] {
+            let tint = NeonPalette.side(side)
+            let colour = tint + (NeonPalette.text - tint) * 0.15
             guard let p = points[joint] else {
                 trail[joint] = nil
                 continue
@@ -181,13 +192,7 @@ extension NeonComposer {
                 let t = Float(k + 1) / Float(path.count)
                 line(a, b, 0.02 + 0.07 * t, colour, alpha: 0.45 * t, glow: 0.6)
             }
-            let width: Float = mirrored ? -1 : 1
-            // sötét alátét, hogy az alakzatok előtt is elváljon
-            for (size, shade, shown) in [(half * 1.18, Float(0.12), Float(0.8)), (half, 1, 1)] {
-                sprites.append(NeonSprite(place: SIMD4(at, size), color: SIMD4(colour, shown),
-                                          shape: [Float(cell.rawValue), NeonSprite.Mode.tinted.rawValue, 0, width],
-                                          effect: [0, 0, 0, shade]))
-            }
+            sprites += limbSprites(cell, at: at, half: half, colour: colour, alpha: 1)
         }
         live[player.id] = Smoothed(points: points, torso: torso, floor: floor, trail: trail)
         if !sprites.isEmpty { layers.append(NeonLayer(after: out.count, content: .sprites(sprites))) }

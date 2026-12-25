@@ -15,6 +15,7 @@ struct NeonPipeline {
     let background: any MTLRenderPipelineState
     let capsules: any MTLRenderPipelineState
     let walls: any MTLRenderPipelineState
+    let holds: any MTLRenderPipelineState
     let sprites: any MTLRenderPipelineState
     /// A szembe jövő alakzatok képei.
     let atlas: any MTLTexture
@@ -46,6 +47,7 @@ struct NeonPipeline {
             capsules = try state("capsuleVertex", "capsuleFragment", blend: true)
             walls = try state("wallVertex", "wallFragment", blend: true)
             sprites = try state("spriteVertex", "spriteFragment", blend: true)
+            holds = try state("holdVertex", "holdFragment", blend: true)
         } catch {
             NSLog("BeatMotion: a Metal árnyalók nem fordultak le: \(error)")
             return nil
@@ -140,6 +142,14 @@ final class NeonRenderer {
                 encoder.setVertexBytes(data, length: length, index: 1)
                 encoder.setFragmentBytes(data, length: length, index: 1)
                 encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            case .quads(let quads):
+                // 4 KB fölött a setVertexBytes nem használható, ezért adagokban
+                encoder.setRenderPipelineState(pipeline.holds)
+                for start in stride(from: 0, to: quads.count, by: 32) {
+                    let part = Array(quads[start..<min(start + 32, quads.count)])
+                    encoder.setVertexBytes(part, length: part.count * MemoryLayout<HoldQuad>.stride, index: 1)
+                    encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: part.count)
+                }
             case .sprites(let sprites):
                 encoder.setRenderPipelineState(pipeline.sprites)
                 encoder.setVertexBytes(sprites, length: sprites.count * MemoryLayout<NeonSprite>.stride, index: 1)

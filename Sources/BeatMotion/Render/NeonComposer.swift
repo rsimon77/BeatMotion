@@ -12,7 +12,7 @@ struct NeonCapsule {
 /// Egy szembe forduló kép a GPU-nak; a mezők sorrendje egyezik az árnyaló `Sprite` szerkezetével.
 struct NeonSprite {
     /// Hogyan színezi az árnyaló: az atlasz színezhető cellája, természetes kép, vagy díszes udvar.
-    enum Mode: Float { case tinted, natural, halo }
+    enum Mode: Float { case tinted, natural, halo, label }
 
     /// xyz és a cella fél oldala méterben.
     var place: SIMD4<Float>
@@ -29,6 +29,8 @@ struct NeonLayer {
         /// Csíkos tégla `float4`-enként.
         case wall([SIMD4<Float>])
         case sprites([NeonSprite])
+        /// Hosszú akadály lapjai.
+        case quads([HoldQuad])
     }
     /// Ennyi izzó szakasz kerül mögé; így marad meg a távolról közelre sorrend.
     var after: Int
@@ -58,6 +60,16 @@ enum NeonPalette {
     static let text = rgb(Theme.text)
     static let grey: SIMD3<Float> = [0.45, 0.43, 0.52]
     static func player(_ id: PlayerID) -> SIMD3<Float> { rgb(id.color) }
+    static let left = rgb(Theme.left)
+    static let right = rgb(Theme.right)
+    static let both: SIMD3<Float> = [1, 1, 1]
+    static func side(_ side: BodySide) -> SIMD3<Float> {
+        switch side {
+        case .left: left
+        case .right: right
+        case .both: both
+        }
+    }
 }
 
 /// A jelenetből szakaszlistát épít. A részecskék és a simítás állapota itt él.
@@ -96,6 +108,8 @@ struct NeonComposer {
             for i in out.indices { out[i].color.w *= visible }
         }
 
+        holds(scene, players: players)
+
         var present: Set<Key> = []
         var items: [(z: Float, event: SceneState.Event, lane: Int, resolvedAt: Double?)] = []
         let travelled = scene.road.travel(at: scene.songTime)
@@ -127,7 +141,8 @@ struct NeonComposer {
         // távolról közelre, hogy a közelebbi takarjon
         for item in items.sorted(by: { $0.z > $1.z }) {
             let player = players[item.lane], x = centres[item.lane]
-            let tint = NeonPalette.player(player.id)
+            // a jel színe az oldalé, nem a játékosé
+            let tint = NeonPalette.side(BodySide(item.event.move))
             let ahead = item.event.time - now
             let age = item.resolvedAt.map { max(0, now - $0) } ?? 0
             let near = smooth((item.z - Highway.goneZ) / 2.1)
@@ -168,6 +183,7 @@ struct NeonComposer {
         for (lane, player) in players.enumerated() {
             limbs(player, x: centres[lane], delta: delta)
         }
+        labels(scene, players: players)
         return out
     }
 
@@ -291,12 +307,22 @@ struct NeonComposer {
             let base = c + (NeonPalette.grey - c) * grey
             return night + (base - night) * (0.35 + 0.65 * strength)
         }
-        let body = shade(tint), gold = shade(NeonPalette.gold)
+        let body = shade(tint), light = shade(NeonPalette.text)
         let glow = (0.15 + 0.45 * strength) * (1 - grey)
 
         // a padlókockán a talpnyom a tetején van
         let isBlock = move.isStomp || move == .hop
-        for tile in block.tiles { footprint(x: x + tile, y: isBlock ? block.high.y + 0.02 : 0.02, z: z, left: tile < 0, tint: body, gold: gold, alpha: alpha, glow: glow) }
+        let top = isBlock ? block.high.y + 0.02 : 0.02
+        var shoes: [NeonSprite] = []
+        for tile in block.tiles {
+            let side: BodySide = tile < 0 ? .left : .right
+            // a lap a saját oldala színében, akkor is, ha a mozdulat kétoldalas; rálépő cipő csak a lapon maradó lábhoz
+            footprint(x: x + tile, y: top, z: z, left: tile < 0, tint: shade(NeonPalette.side(side)), alpha: alpha, glow: glow)
+            if !move.isStep, look.age == 0 {
+                shoes += limbSprites(side == .left ? .shoeLeft : .shoeRight, at: [x + tile, top + 0.42, z], half: 0.33,
+                                     colour: NeonPalette.side(side), alpha: alpha)
+            }
+        }
 
         layers.append(NeonLayer(after: out.count, content: .wall([
             [x, z, block.depth, alpha],
@@ -308,23 +334,34 @@ struct NeonComposer {
 
         func at(_ p: SIMD2<Float>) -> SIMD3<Float> { [x + p.x, p.y, z] }
         /// Irányjelző nyilak, merre kell mozdulni.
-        func chevron(_ tip: SIMD2<Float>, _ dir: SIMD2<Float>) {
+        func chevron(_ tip: SIMD2<Float>, _ dir: SIMD2<Float>, _ colour: SIMD3<Float>) {
             let side = SIMD2<Float>(-dir.y, dir.x)
             for offset: Float in [0, 0.26] {
                 let t = tip - dir * offset
                 polyline([at(t - dir * 0.2 + side * 0.24), at(t), at(t - dir * 0.2 - side * 0.24)],
-                         0.052, gold, alpha: alpha * (1 - min(1, dissolve * 3)), glow: glow)
+                         0.052, colour, alpha: alpha * (1 - min(1, dissolve * 3)), glow: glow)
             }
         }
         switch move {
-        case .jump: chevron([0, 1.25], [0, 1])
-        case .stepLeft: chevron([-1.38, 1.05], [-1, 0])
-        case .stepRight: chevron([1.38, 1.05], [1, 0])
-        case .squat: chevron([0, 1.55], [0, -1])
+        case .jump: chevron([0, 1.25], [0, 1], light)
+        case .stepLeft: chevron([-1.38, 1.05], [-1, 0], body)
+        case .stepRight: chevron([1.38, 1.05], [1, 0], body)
+        case .squat: chevron([0, 1.55], [0, -1], light)
         case .wideStance:
-            chevron([-1.45, 0.75], [-1, 0])
-            chevron([1.45, 0.75], [1, 0])
+            chevron([-1.45, 0.75], [-1, 0], shade(NeonPalette.left))
+            chevron([1.45, 0.75], [1, 0], shade(NeonPalette.right))
         default: break
+        }
+        if !shoes.isEmpty { layers.append(NeonLayer(after: out.count, content: .sprites(shoes))) }
+    }
+
+    /// Betűjeles kesztyű vagy cipő sötét alátéttel, hogy bármilyen háttér előtt elváljon.
+    func limbSprites(_ cell: SpriteAtlas.Cell, at place: SIMD3<Float>, half: Float, colour: SIMD3<Float>,
+                     alpha: Float, grey: Float = 0, dissolve: Float = 0) -> [NeonSprite] {
+        [(half * 1.18, Float(0.12), Float(0.8)), (half, Float(1), Float(1))].map { size, shade, shown in
+            NeonSprite(place: SIMD4(place, size), color: SIMD4(colour, alpha * shown),
+                       shape: [Float(cell.rawValue), NeonSprite.Mode.tinted.rawValue, 0, 1],
+                       effect: [grey, 0, dissolve, shade])
         }
     }
 
@@ -407,11 +444,11 @@ struct NeonComposer {
     // MARK: - padlólapok és lángok
 
     /// Neonlap talpnyommal: ide kell lépni.
-    private mutating func footprint(x: Float, y: Float, z: Float, left: Bool, tint: SIMD3<Float>, gold: SIMD3<Float>,
+    private mutating func footprint(x: Float, y: Float, z: Float, left: Bool, tint: SIMD3<Float>,
                                     alpha: Float, glow: Float) {
         let w: Float = 0.42, l: Float = 0.62
         func at(_ dx: Float, _ dz: Float) -> SIMD3<Float> { [x + dx, y, z + dz] }
-        polyline([at(-w, -l), at(w, -l), at(w, l), at(-w, l), at(-w, -l)], 0.045, gold, alpha: alpha, glow: glow)
+        polyline([at(-w, -l), at(w, -l), at(w, l), at(-w, l), at(-w, -l)], 0.06, tint, alpha: alpha, glow: glow)
         let side: Float = left ? 1 : -1
         line(at(0.03 * side, -0.32), at(0.03 * side, -0.24), 0.10, tint, alpha: alpha, glow: glow)
         line(at(0, -0.02), at(0.02 * side, 0.18), 0.13, tint, alpha: alpha, glow: glow)
