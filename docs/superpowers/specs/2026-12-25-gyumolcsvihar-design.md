@@ -100,6 +100,7 @@ Nincs büntetés: új feladatot nem kap, a neki szánt, még repülő gyümölcs
 ## Kép és hang
 
 - **Helyszín:** trópusi tengerpart alkonyatkor, vihar előtt. Hullámzó tenger, hajladozó pálmák, lassan vonuló felhők, a távolban lassan derengő fény. Villámlás és villódzás nincs.
+- **További helyszínek (kérésedre):** őserdei vízesés, gyümölcsöskert, havas hegyek, holdbázis. A kezdőlapon választható, vagy „Meglepetés” esetén játékonként véletlen. A háttér a hullámok között lassan úszik át.
 - **Gyümölcsök:** részletes, élethű rajz; két félre esnek, léfoltot és cseppeket hagynak.
 - **Mozgás csökkentése:** kevesebb csepp, álló pálmák, nincs képrázás.
 - **Zene:** saját, gépen előállított trópusi ütős és marimba, 112 BPM körül. A három hullámban egyre teltebb.
