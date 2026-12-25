@@ -122,14 +122,19 @@ private final class PoseWorker: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         try? VNImageRequestHandler(cvPixelBuffer: image).perform([request])
         let poses = (request.results ?? []).compactMap { body -> BodyPose? in
             guard let found = try? body.recognizedPoints(.all) else { return nil }
-            var points: [BeatCore.Joint: SIMD2<Double>] = [:]
+            var points: [BeatCore.Joint: SIMD2<Double>] = [:], faint: [BeatCore.Joint: SIMD2<Double>] = [:]
             for (joint, name) in Self.joints {
-                if let p = found[name], p.confidence > 0.25 {
-                    // Tükrözés: a játékos bal keze a kép bal oldalára kerül.
-                    points[joint] = [(1 - Double(p.location.x)) * aspect, Double(p.location.y)]
+                guard let p = found[name] else { continue }
+                // Tükrözés: a játékos bal keze a kép bal oldalára kerül.
+                let place: SIMD2<Double> = [(1 - Double(p.location.x)) * aspect, Double(p.location.y)]
+                if p.confidence > 0.25 {
+                    points[joint] = place
+                } else if p.confidence >= 0.15, joint == .leftWrist || joint == .rightWrist {
+                    // Az elmosódott csukló: csak a várt helyén fogadjuk el.
+                    faint[joint] = place
                 }
             }
-            return points.count >= 5 ? BodyPose(time: time, points: points) : nil
+            return points.count >= 5 ? BodyPose(time: time, points: points, faint: faint) : nil
         }
         deliver?(poses, time)
         outline(image, time: time, aspect: aspect)

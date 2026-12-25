@@ -18,10 +18,13 @@ public enum Joint: String, CaseIterable, Sendable {
 public struct BodyPose: Sendable {
     public var time: Double
     public var points: [Joint: SIMD2<Double>]
+    /// Bizonytalanul látott csuklók; csak a `HandTracker` használja, ha a várt helyükön vannak.
+    public var faint: [Joint: SIMD2<Double>]
 
-    public init(time: Double, points: [Joint: SIMD2<Double>]) {
+    public init(time: Double, points: [Joint: SIMD2<Double>], faint: [Joint: SIMD2<Double>] = [:]) {
         self.time = time
         self.points = points
+        self.faint = faint
     }
 
     public subscript(_ joint: Joint) -> SIMD2<Double>? { points[joint] }
