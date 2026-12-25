@@ -147,6 +147,24 @@ final class SongPreparer {
         finish(id: id, run: run)
     }
 
+    private final class Frames {
+        var samples: [SongLook.Sample] = []
+    }
+
+    /// 2 másodpercenként egy minta, amíg fut az óra és nem reklám megy. Fekete vagy elmaradt kép kimarad.
+    private static func sample(_ player: YouTubePlayer, duration: Double, into frames: Frames) async {
+        func time() -> Double? {
+            player.clock.isRunning && abs(player.duration - duration) < 2 ? player.songTime : nil
+        }
+        while !Task.isCancelled {
+            if let now = time(), let frame = await VideoFrame.snapshot(of: player.webView), !frame.isBlank, time() != nil {
+                frames.samples.append(SongLook.Sample(time: now, red: frame.red, green: frame.green,
+                                                      blue: frame.blue, luminance: frame.luminance))
+            }
+            try? await Task.sleep(for: .seconds(SongLook.interval))
+        }
+    }
+
     private func listen(to player: YouTubePlayer, id: UUID, run: Int) async {
         while player.status == .loading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
         guard !Task.isCancelled else { return }
@@ -166,6 +184,10 @@ final class SongPreparer {
         // A szakaszok sorban, a hallgatás mellett készülnek el, hogy közben ne vesszen el hang.
         var work: Task<Void, Never>?
         var problem: String?
+        // A videó képe külön feladatban, hogy a hang hallgatása ne akadjon meg miatta.
+        let frames = Frames()
+        let sampler = Task { await Self.sample(player, duration: duration, into: frames) }
+        defer { sampler.cancel() }
         for pass in passes where problem == nil && !Task.isCancelled {
             set(.waiting, run: run)
             tap.reset()
@@ -203,9 +225,11 @@ final class SongPreparer {
             case .reachedEnd, .cancelled: break
             }
         }
+        sampler.cancel()
         player.pause()
         if !Task.isCancelled { set(.analysing, run: run) }
         await work?.value
+        store.add(look: SongLook(samples: frames.samples), for: id)
         guard !Task.isCancelled else {
             if run == self.run { map = store.load(id) }
             return

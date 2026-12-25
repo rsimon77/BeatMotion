@@ -27,7 +27,8 @@ enum UISnapshots {
 
     /// `--obstacle-snapshots <mappa>`: minden mozdulat akadálya távolról, közelről, érintés és átfutás közben,
     /// és néhány vicces alakzat.
-    /// - Parameter only: csak ezt a helyszínt (vagy `helyek`: mindet) rajzolja ki, akadályok nélkül.
+    /// - Parameter only: csak ezt a helyszínt (vagy `helyek`: mindet) rajzolja ki, akadályok nélkül;
+    ///   `videokep`: a videóképpel hangolt helyszíneket.
     static func obstacles(into directory: URL, only: String? = nil) {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -85,6 +86,27 @@ enum UISnapshots {
                     if name == "intro" { scene.intro = 1 - Double(i) / 3 } else { scene.levelBeats = [32] }
                     slowest = max(slowest, try SceneSnapshot.png(of: scene, width: 1920, height: 1080,
                                                                  at: directory.appending(path: "atvezeto-\(name)-\(i + 1).png")))
+                }
+            }
+            // `videokep`: három egymás utáni útszakasz videó nélkül, meleg, zöld és hideg videóképpel,
+            // majd ugyanaz a helyszín mind a négy árnyalattal
+            let videos: [(String, [Double]?)] = [("nelkul", nil), ("meleg", [0.6, 0.3, 0.15]),
+                                                 ("zold", [0.2, 0.5, 0.25]), ("hideg", [0.15, 0.3, 0.6])]
+            for (name, c) in videos where only == "videokep" {
+                let look = c.flatMap { c in
+                    SongLook(samples: (0..<60).map {
+                        .init(time: Double($0) * 2, red: c[0], green: c[1], blue: c[2], luminance: 0.35)
+                    })
+                }
+                // egy közös választó, mint játék közben: a szakaszok egymásra épülnek
+                var picker = WorldPicker()
+                for (i, beat) in [40.0, 104.0, 168.0, 40.0].enumerated() {
+                    var scene = SceneState.demo(time: beat / 2, playerCount: 1 + i % 2, seed: 7)
+                    scene.isTouring = true
+                    scene.look = look
+                    if i == 3 { scene.place = .spaceStation } else if look != nil { scene.place = picker.world(for: scene, leg: i).place }
+                    try SceneSnapshot.png(of: scene, width: 960, height: 540,
+                                          at: directory.appending(path: "video-\(name)-\(i + 1).png"))
                 }
             }
             // minden helyszín egy és két játékossal

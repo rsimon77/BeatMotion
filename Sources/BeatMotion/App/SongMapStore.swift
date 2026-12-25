@@ -44,6 +44,13 @@ struct SongMapStore: Sendable {
         return result
     }
 
+    /// A videó mintáit a meglévő térképhez teszi; térkép nélkül nincs mihez.
+    func add(look: SongLook?, for id: UUID) {
+        guard let look, var map = load(id) else { return }
+        map.look = SongLook.merged(map.look, look)
+        store(map, for: id)
+    }
+
     /// A játékos által javított ritmus az előkészített zenénél is érvényes.
     func replaceGrid(_ grid: BeatGrid, for id: UUID) {
         guard var map = load(id) else { return }

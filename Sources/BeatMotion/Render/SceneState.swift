@@ -55,6 +55,8 @@ struct SceneState {
     var isWinter = false
     /// Csak ellenőrző képekhez: ezen a helyszínen vagyunk.
     var place: World.Place?
+    /// A zene videójának színei; a helyszínt és az árnyalatot hangolják.
+    var look: SongLook?
     /// Hosszú zenénél új világokba visz az út.
     var isTouring = false
     /// Ezeknél az ütéseknél lépett valaki új fokozatra; ott is új világ jön.

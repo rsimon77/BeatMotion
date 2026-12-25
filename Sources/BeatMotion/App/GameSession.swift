@@ -266,6 +266,7 @@ final class GameSession {
                           section: rounds.first?.section ?? .groove, intro: intro(at: time), loudness: phase == .playing ? loudness : nil)
         // szünetben és várakozásnál a boombox megáll; hallgatás nélkül (`nil`) a ritmus szerint villog
         let isSounding = phase == .playing && !isPaused && player.clock.isRunning
+        scene.look = map?.look
         scene.isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         scene.lights = .at(time: time, grid: grid, hits: map?.hits(in: (time - 1)...(time + 0.5)) ?? recentHits,
                            loudness: isSounding ? loudness : 0,
