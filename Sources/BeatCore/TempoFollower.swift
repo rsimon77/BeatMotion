@@ -16,7 +16,7 @@ public struct TempoFollower: Sendable {
     /// A legutóbbi váltás helye: az előtte szóló rácshoz már nem hasonlítunk.
     private var switched = -Double.infinity
     /// Ennyi idővel előbb nem írjuk át a pályát, mert a játékos már készül rá.
-    static let notice = 2.5
+    public static let notice = 2.5
     /// Legalább ennyi ideje tisztán hallható ritmus kell, különben beszéd vagy zaj is „tempót” adna.
     static let minimumClear = 8.0
 
@@ -80,6 +80,20 @@ public struct TempoFollower: Sendable {
         let recent = (now - 5)...now
         let a = heard.scaled(by: 0.5), b = shifted.scaled(by: 0.5)
         return mismatch(a, current, in: recent) <= mismatch(b, current, in: recent) ? a : b
+    }
+
+    /// Mennyire esnek a hallott ütések a `current` rácsra (mp), a fele és a dupla tempót ugyanannak véve.
+    /// `nil`, ha a mérésből nem dönthető el (másfélszeres ütemköz).
+    static func difference(_ heard: BeatGrid, from current: BeatGrid, now: Double) -> Double? {
+        let recent = (now - 5)...now
+        let ratio = heard.localBPM(at: now - 3) / current.localBPM(at: now - 3)
+        switch ratio {
+        case 0.64...0.69, 1.45...1.55: return nil
+        case 0.49...0.51: return mismatch(heard.scaled(by: 2), current, in: recent)
+        case 1.94...2.06: return mismatch(halved(heard, like: current, now: now), current, in: recent)
+        case 0.97...1.03: return mismatch(halved(heard.scaled(by: 2), like: current, now: now), current, in: recent)
+        default: return mismatch(heard, current, in: recent)
+        }
     }
 
     private mutating func learn(_ heard: BeatGrid, from: Double, now: Double) {

@@ -122,7 +122,7 @@ final class AppModel {
         // Mentett YouTube-zenénél is kell figyelő, hogy játék közben pontosodjon a ritmus.
         var listener = listener
         if listener == nil, player is YouTubePlayer { listener = RhythmListener() }
-        show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library)))
+        show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library, maps: SongMapStore())))
     }
 
     func goHome() {

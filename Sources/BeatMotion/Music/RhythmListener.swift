@@ -101,9 +101,9 @@ final class RhythmListener {
 
     /// Játék közben végig figyel: 2 másodpercenként az utolsó 40 másodpercet elemzi,
     /// így a klipen belüli tempóváltást is észreveszi.
-    /// - Parameter apply: a változás és az eddig megtanult teljes ritmus.
+    /// - Parameter apply: a változás, az eddig megtanult teljes ritmus, a mérés és a meghallgatott szakasz vége.
     func follow(_ player: YouTubePlayer, known: BeatGrid, current: @escaping @MainActor () -> BeatGrid,
-                apply: @escaping @MainActor (TempoFollower.Update, BeatGrid) -> Void) {
+                apply: @escaping @MainActor (TempoFollower.Update, BeatGrid, BeatAnalyzer.Hearing, Double) -> Void) {
         // A még futó első felismerést leváltja; mentett zenénél itt indul a figyelés.
         if tap == nil { tap = try? SystemAudioTap() }
         guard tap != nil else { return }
@@ -129,7 +129,7 @@ final class RhythmListener {
                 guard let (heard, until) = await Self.analyze(tap, player), !Task.isCancelled,
                       let after = player.clock.hostOffset, abs(after - latest) < 0.15 else { continue }
                 let update = follower.hear(heard.grid, clearSince: heard.clearSince, now: until, current: current())
-                apply(update, follower.known)
+                apply(update, follower.known, heard, until)
             }
         }
     }

@@ -10,6 +10,13 @@ import QuartzCore
 final class GameSession {
     enum Phase: Equatable { case calibrating, countdown(Int), playing, finished }
 
+    /// A legutóbb elbírált mozdulat vagy hosszú akadály.
+    struct Feedback: Equatable {
+        var grade: Grade
+        var points: Int
+        var bonus = 0
+    }
+
     struct PlayerState: Identifiable {
         let id: PlayerID
         let name: String
@@ -26,10 +33,12 @@ final class GameSession {
         /// Kalibráció után: látszanak-e a lábak.
         var legsVisible = true
         var judge: Judge
-        var lastJudgement: Judgement?
+        var lastJudgement: Feedback?
         /// Növekszik minden új minősítésnél, animációhoz.
         var judgementCount = 0
         var nextMove: Move?
+        /// Közeledő hosszú akadály.
+        var nextHold: HoldKind?
         /// Az új eredmény jobb-e a korábbi legjobbnál; a `finished` fázisban érvényes.
         var isRecord = false
     }
@@ -63,14 +72,24 @@ final class GameSession {
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let listener: RhythmListener?
     @ObservationIgnored private let settings: Settings
-    @ObservationIgnored private var rounds: [PlayerRound]
+    @ObservationIgnored private(set) var rounds: [PlayerRound]
     @ObservationIgnored private var goals: [LevelGoal]
     @ObservationIgnored private var levelBeats: [Double] = []
     /// Ennek a játéknak a száma; a mozdulatok és a helyszínek sorrendje függ tőle.
     @ObservationIgnored private var play: UInt64 = 0
     /// A bemelegítés vége ütésben; `nil`, ha már túl vagyunk rajta.
     @ObservationIgnored private var warmUpEnd: Double?
-    @ObservationIgnored private var road = Road()
+    @ObservationIgnored private(set) var road = Road()
+    @ObservationIgnored private let maps: SongMapStore
+    /// Az előkészített zene térképe; `nil`, ha nincs, vagy kiderült, hogy nem illik a zenére.
+    @ObservationIgnored private var map: SongMap?
+    @ObservationIgnored private var mapCheck = MapCheck()
+    @ObservationIgnored private var hasDrifted = false
+    /// Térkép mellett kapott ritmusváltás; csak akkor kell, ha a térkép elcsúszott.
+    @ObservationIgnored private var heldUpdate: TempoFollower.Update?
+    /// Térkép nélkül játék közben gyűlik, a végén ebből lesz térkép.
+    @ObservationIgnored private var heard: LiveSongMap?
+    @ObservationIgnored private var heardSection: MusicSection?
     /// A zene dobmintáját tanulja; a két játékos ugyanazt kapja.
     @ObservationIgnored private var accentFollower = AccentFollower()
     /// Itt kezdődik a tánc a zenében.
@@ -80,6 +99,7 @@ final class GameSession {
     @ObservationIgnored private var monitor: MusicMonitor?
     @ObservationIgnored private var sceneTime: SceneTime
     @ObservationIgnored private var sceneEvents: [(revision: Int, events: [SceneState.Event])]
+    @ObservationIgnored private var sceneHolds: [(revision: Int, holds: [SceneState.Hold])]
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
     @ObservationIgnored private var lastFrame = 0.0
@@ -96,9 +116,13 @@ final class GameSession {
     private static let hearingDelay = 0.05
 
     /// `song.grid` nem lehet nil. A `listener` csak YouTube-nál van: játék közben pontosítja a ritmust.
-    init(song: Song, player: any MusicPlayer, camera: CameraController, listener: RhythmListener?, library: Library) {
+    init(song: Song, player: any MusicPlayer, camera: CameraController, listener: RhythmListener?, library: Library,
+         maps: SongMapStore) {
         self.song = song
-        grid = song.grid ?? BeatGrid(bpm: 120, anchors: [0], confidence: 0)
+        self.maps = maps
+        let map = maps.load(song.id).flatMap { $0.isReady && $0.grid.confidence >= 0.5 ? $0 : nil }
+        self.map = map
+        grid = map?.grid ?? song.grid ?? BeatGrid(bpm: 120, anchors: [0], confidence: 0)
         self.player = player
         self.camera = camera
         self.listener = listener
@@ -107,15 +131,19 @@ final class GameSession {
         self.settings = settings
         rounds = settings.players.map { PlayerRound(difficulty: settings.difficulty(of: $0)) }
         goals = settings.players.map { _ in LevelGoal() }
-        danceStart = song.start ?? 0
+        danceStart = song.start ?? map?.danceStart ?? 0
         sceneTime = SceneTime(danceStart - Countdown.length)
         tracker = PlayerTracker(playerCount: settings.players.count)
         sceneEvents = settings.players.map { _ in (0, []) }
+        sceneHolds = settings.players.map { _ in (-1, []) }
         players = settings.players.map {
             PlayerState(id: $0, name: settings.name(of: $0), difficulty: settings.difficulty(of: $0),
                         judge: Judge(events: [], difficulty: settings.difficulty(of: $0)))
         }
     }
+
+    /// Előre ismeri-e az egész zenét.
+    var isPrepared: Bool { map != nil }
 
     private var now: Double { CACurrentMediaTime() }
 
@@ -162,6 +190,7 @@ final class GameSession {
         goals = [LevelGoal()]
         tracker = PlayerTracker(playerCount: 1)
         sceneEvents = [(0, [])]
+        sceneHolds = [(-1, [])]
         players = [PlayerState(id: id, name: settings.name(of: id), difficulty: difficulty,
                                judge: Judge(events: [], difficulty: difficulty))]
     }
@@ -198,6 +227,7 @@ final class GameSession {
         isClosed = true
         // Félbehagyott játéknál se vesszen el, amit a ritmusról megtudtunk.
         if hasLearned, phase != .finished { library.store(song) }
+        saveHeard()
         ticker?.cancel()
         ticker = nil
         camera.onPoses = nil
@@ -224,16 +254,21 @@ final class GameSession {
             if sceneEvents[i].revision != track.revision {
                 sceneEvents[i] = (track.revision, track.items.map(Self.event))
             }
-            return SceneState.Player(id: players[i].id, events: sceneEvents[i].events,
-                                     pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
+            if sceneHolds[i].revision != rounds[i].holdRevision {
+                sceneHolds[i] = (rounds[i].holdRevision, rounds[i].holds.map(Self.hold))
+            }
+            return SceneState.Player(id: players[i].id, holds: sceneHolds[i].holds, events: sceneEvents[i].events,
+                                     pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo, offset: rounds[i].offset)
         }
+        let loudness = map.map { $0.loudness(at: time) } ?? listener?.loudness
         var scene = SceneState(songTime: time, beat: grid.beat(at: time), players: states, road: road,
                           seed: song.seed &+ play, sound: song.sound ?? .neutral, isWinter: song.isWinter, isTouring: true, levelBeats: levelBeats,
-                          section: rounds.first?.section ?? .groove, intro: intro(at: time), loudness: phase == .playing ? listener?.loudness : nil)
+                          section: rounds.first?.section ?? .groove, intro: intro(at: time), loudness: phase == .playing ? loudness : nil)
         // szünetben és várakozásnál a boombox megáll; hallgatás nélkül (`nil`) a ritmus szerint villog
         let isSounding = phase == .playing && !isPaused && player.clock.isRunning
         scene.isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        scene.lights = .at(time: time, grid: grid, hits: recentHits, loudness: isSounding ? listener?.loudness : 0,
+        scene.lights = .at(time: time, grid: grid, hits: map?.hits(in: (time - 1)...(time + 0.5)) ?? recentHits,
+                           loudness: isSounding ? loudness : 0,
                            section: scene.section, isCalm: scene.isCalm)
         return scene
     }
@@ -245,6 +280,11 @@ final class GameSession {
         case .countdown, .playing: min(1, max(0, (danceStart + 1.2 - time) / 2.4))
         case .finished: 0
         }
+    }
+
+    static func hold(_ item: HoldTrackItem) -> SceneState.Hold {
+        SceneState.Hold(id: item.id, kind: item.hold.kind, start: item.start, end: item.end, beat: item.hold.beat,
+                        isGood: item.isGood, isLabelled: item.isLabelled)
     }
 
     static func event(_ item: EventTrack.Item) -> SceneState.Event {
@@ -283,11 +323,18 @@ final class GameSession {
     }
 
     private func startRound() {
-        grid = song.grid ?? grid
+        // más hosszú videóhoz a térkép nem illik
+        if let known = map, player.duration > 0, abs(player.duration - known.duration) > 2 { map = nil }
+        let sections = map?.sections ?? []
+        grid = map?.grid ?? song.grid ?? grid
+        mapCheck = MapCheck()
+        heldUpdate = nil
+        heardSection = nil
         // az egész játékra szól, hogy a ritmus menet közbeni pontosítása se rántson az úton
-        road = Road(origin: danceStart, difficulty: rounds.contains { $0.difficulty == .kids } ? .kids : .normal,
+        road = Road(origin: danceStart, section: map?.section(at: danceStart) ?? .groove,
+                    difficulty: rounds.contains { $0.difficulty == .kids } ? .kids : .normal,
                     isCalm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        levelBeats = []
+        for part in sections where part.start > danceStart { road.change(to: part.section, at: part.start) }
         recentHits = []
         accentFollower = AccentFollower()
         announcement = nil
@@ -295,7 +342,7 @@ final class GameSession {
         play = UInt64.random(in: 0...UInt64(UInt32.max))
         for i in rounds.indices {
             rounds[i].newChart(grid: grid, duration: player.duration, seed: song.seed, play: play,
-                               jumping: settings.jumpingAllowed, start: danceStart, warmUp: true)
+                               jumping: settings.jumpingAllowed, start: danceStart, warmUp: true, sections: sections)
             goals[i] = LevelGoal()
             players[i].difficulty = rounds[i].difficulty
             players[i].levelProgress = settings.levelsUp ? 0 : nil
@@ -303,12 +350,18 @@ final class GameSession {
             players[i].judge = rounds[i].judge
             players[i].lastJudgement = nil
             players[i].nextMove = rounds[i].track.nextMove
+            players[i].nextHold = nil
             players[i].isRecord = false
             publish(i)
         }
         warmUpEnd = rounds.first?.warmUpEnd
         // a bemelegítés után átvezető visz a tánc helyszínére
         levelBeats = warmUpEnd.map { [$0] } ?? []
+        // az ismert zenénél az új részek átvezetői is előre megvannak
+        for part in sections where part.start > danceStart {
+            let beat = grid.beat(at: part.start).rounded()
+            if beat > warmUpEnd ?? 0, WorldTour.hasRoom(atBeat: beat, levels: levelBeats) { levelBeats.append(beat) }
+        }
         countdown = Countdown(start: now)
         monitor = nil
         sceneTime = SceneTime(danceStart - Countdown.length)
@@ -317,7 +370,7 @@ final class GameSession {
         phase = .countdown(Int(Countdown.length))
     }
 
-    private func startPlaying() {
+    func startPlaying() {
         countdown = nil
         monitor = MusicMonitor(start: now)
         lastCommand = now
@@ -335,13 +388,40 @@ final class GameSession {
         guard !isRefining, let listener, let youtube = player as? YouTubePlayer else { return }
         isRefining = true
         listener.follow(youtube, known: grid, current: { [weak self, grid] in self?.grid ?? grid },
-                        apply: { [weak self] in self?.apply($0, known: $1) })
+                        apply: { [weak self] in self?.apply($0, known: $1, hearing: $2, until: $3) })
     }
 
-    private func apply(_ update: TempoFollower.Update, known: BeatGrid) {
+    func apply(_ update: TempoFollower.Update, known: BeatGrid, hearing: BeatAnalyzer.Hearing, until: Double) {
         guard !isClosed else { return }
+        if let map {
+            // a térkép pontosabb az élő mérésnél, amíg egybeesik vele
+            if update != .same { heldUpdate = update }
+            guard phase == .playing, mapCheck.hear(hearing.grid, clearSince: hearing.clearSince, now: until, map: map.grid) else { return }
+            leaveMap(at: until)
+            switch heldUpdate {
+            case .changed(let new, let from): follow(.changed(new, from: max(from, until + TempoFollower.notice)))
+            case .some(let held): follow(held)
+            case nil: break
+            }
+            heldUpdate = nil
+            return
+        }
         if song.grid != known { song.grid = known; hasLearned = true }
         guard phase == .playing else { return }
+        follow(update)
+    }
+
+    /// A térkép elcsúszott a zenéhez képest: innentől a hallott zene számít.
+    private func leaveMap(at time: Double) {
+        map = nil
+        hasDrifted = true
+        for i in rounds.indices { rounds[i].forgetSections() }
+        road.change(to: rounds.first?.section ?? .groove, at: time)
+        let seen = grid.beat(at: time) + Road.previewBeats
+        levelBeats.removeAll { $0 > seen }
+    }
+
+    private func follow(_ update: TempoFollower.Update) {
         switch update {
         case .same:
             break
@@ -359,7 +439,7 @@ final class GameSession {
         }
     }
 
-    private func tick() {
+    func tick() {
         guard !isClosed else { return }
         for i in players.indices { publish(i) }
         if let shown = announcement, now > shown.until { announcement = nil }
@@ -419,13 +499,20 @@ final class GameSession {
             warmUpEnd = nil
             announcement = Announcement(news: .dance, until: host + 3)
         }
+        showHolds(at: time)
+        if let listener { hear(loudness: listener.loudness, section: listener.section, at: time) }
         followDrums(at: time, host: host)
-        guard let section = listener?.section, let current = rounds.first?.section, section != current else { return }
-        road.change(to: section, at: time)
+        guard let section = map?.section(at: time) ?? listener?.section, let current = rounds.first?.section, section != current else { return }
+        if map == nil { road.change(to: section, at: time) }
         for i in rounds.indices {
             rounds[i].follow(section, now: time, grid: grid, duration: player.duration, seed: song.seed, jumping: settings.jumpingAllowed)
             players[i].judge = rounds[i].judge
             players[i].nextMove = rounds[i].track.nextMove
+        }
+        guard map == nil else {
+            // az út és az átvezető előre tudta, csak a hír hiányzik
+            if warmUpEnd == nil, announcement == nil { announcement = Announcement(news: .music(section), until: host + 3) }
+            return
         }
         // bemelegítés közben és egy másik átvezető közelében csak a mozdulatok váltanak
         let next = (beat + 4).rounded()
@@ -434,10 +521,46 @@ final class GameSession {
         if announcement == nil { announcement = Announcement(news: .music(section), until: host + 3) }
     }
 
+    /// A kijelző a hosszú akadály előtt és az elején azt mutatja, hová kell állni.
+    private func showHolds(at time: Double) {
+        for i in rounds.indices {
+            let next = rounds[i].holds.first { $0.outcome == .upcoming && $0.start + 0.8 > time }
+            let kind = next.flatMap { $0.start - time < 2.5 ? $0.hold.kind : nil }
+            if players[i].nextHold != kind { players[i].nextHold = kind }
+        }
+    }
+
+    /// Térkép nélkül megjegyzi, amit a zenéből hallottunk. Csak számok, hang nem.
+    func hear(loudness: Double?, section: MusicSection?, at time: Double) {
+        guard map == nil, let loudness, player.duration > 0 else { return }
+        var heard = heard ?? LiveSongMap(duration: player.duration)
+        heard.add(loudness: loudness, at: time)
+        if let section, section != heardSection {
+            heard.add(section: section, at: time)
+            heardSection = section
+        }
+        self.heard = heard
+    }
+
+    /// Amit játék közben hallottunk, az a következő játéknál már előre ismert.
+    private func saveHeard() {
+        defer { heard = nil }
+        guard map == nil, let grid = song.grid, grid.confidence >= 0.5,
+              let new = heard?.map(grid: grid, sound: song.sound ?? .neutral, danceStart: danceStart),
+              new.heard.reduce(0, { $0 + $1.upperBound - $1.lowerBound }) >= 20 else { return }
+        if !hasDrifted {
+            maps.add(new, for: song.id)
+        } else if new.isReady {
+            // az elcsúszott térkép helyére teljes, új térkép kerül
+            maps.store(new, for: song.id)
+        }
+    }
+
     /// Ha a dobok mintája érezhetően más lett, a még nem látható mozdulatok ahhoz igazodnak, hír nélkül.
     private func followDrums(at time: Double, host: Double) {
         let hits = listener?.takeHits() ?? []
         accentFollower.add(hits, grid: grid)
+        if map == nil { heard?.add(hits: hits) }
         remember(hits, at: time + settings.screenDelay)
         guard let accents = accentFollower.change(from: rounds.first?.accents, at: host) else { return }
         for i in rounds.indices {
@@ -467,6 +590,7 @@ final class GameSession {
         }
         song.lastPlayed = .now
         library.store(song)
+        saveHeard()
         setWaiting(false)
         phase = .finished
     }
@@ -493,29 +617,35 @@ final class GameSession {
     }
 
     private func judge(_ i: Int, pose: BodyPose?, time: Double) {
-        let revision = rounds[i].track.revision
+        let revision = rounds[i].track.revision, lastHold = rounds[i].lastHoldJudgement
         let results = rounds[i].play(pose: pose, songTime: time, grid: grid)
-        guard rounds[i].track.revision != revision else { return }
+        let hold = rounds[i].lastHoldJudgement.flatMap { $0 != lastHold ? $0 : nil }
+        guard rounds[i].track.revision != revision || hold != nil else { return }
         players[i].judge = rounds[i].judge
+        var grades = results.map { (beat: $0.event.beat, grade: $0.grade) }
         if let last = results.last {
-            players[i].lastJudgement = last
-            players[i].judgementCount += results.count
+            players[i].lastJudgement = Feedback(grade: last.grade, points: last.points, bonus: last.bonus)
         }
-        advanceLevel(i, results, time: time)
+        if let hold, let grade = hold.grade {
+            players[i].lastJudgement = Feedback(grade: grade, points: hold.points)
+            grades.append((hold.hold.beat, grade))
+        }
+        players[i].judgementCount += grades.count
+        advanceLevel(i, grades, time: time)
         players[i].nextMove = rounds[i].track.nextMove
     }
 
     /// Ha a fokozat célja teljesült, a zene megállása nélkül jön a következő.
-    private func advanceLevel(_ i: Int, _ results: [Judgement], time: Double) {
+    private func advanceLevel(_ i: Int, _ results: [(beat: Double, grade: Grade)], time: Double) {
         // a bemelegítés pontot ér, de a fokozat célja csak utána számít
-        let results = results.filter { result in rounds[i].warmUpEnd.map { result.event.beat >= $0 } ?? true }
+        let results = results.filter { result in rounds[i].warmUpEnd.map { result.beat >= $0 } ?? true }
         guard settings.levelsUp, !results.isEmpty, !players[i].hasFinishedLevels else { return }
         for result in results { goals[i].add(result.grade) }
         if goals[i].isReached {
             let next = rounds[i].difficulty.next
             announcement = Announcement(news: .level(players[i].id, next: next), until: now + 3.5)
             if let next {
-                levelBeats.append((grid.beat(at: time) + 4).rounded())
+                addLevel(after: grid.beat(at: time))
                 rounds[i].levelUp(to: next, now: time, grid: grid, duration: player.duration, seed: song.seed,
                                   jumping: settings.jumpingAllowed)
                 players[i].difficulty = next
@@ -525,6 +655,14 @@ final class GameSession {
             }
         }
         players[i].levelProgress = goals[i].progress
+    }
+
+    /// Átvezető az új fokozathoz. A már eltervezettek közül ami túl közel van, elmarad; ha egy épp jön, az elég.
+    private func addLevel(after beat: Double) {
+        guard !levelBeats.contains(where: { $0 > beat && $0 < beat + 8 }) else { return }
+        let next = (beat + 4).rounded()
+        levelBeats.removeAll { $0 > next && $0 < next + 24 }
+        levelBeats.append(next)
     }
 
     /// Csak valódi változásnál ír, hogy a felület ne frissüljön képkockánként.

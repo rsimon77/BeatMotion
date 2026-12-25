@@ -41,6 +41,9 @@ public struct PlayerRound: Sendable {
     /// Eddig az ütésig tart a bemelegítés; `nil`, ha nincs.
     public private(set) var warmUpEnd: Double?
 
+    /// Mennyivel áll odébb a kezdőhelyétől, törzshosszban; jobbra pozitív.
+    public private(set) var offset = 0.0
+
     public init(difficulty: Difficulty) {
         self.difficulty = difficulty
         firstDifficulty = difficulty
@@ -83,6 +86,7 @@ public struct PlayerRound: Sendable {
                                   start: Double = 0, warmUp: Bool = false, sections: [SectionSpan] = []) {
         self.sections = sections
         self.play = play
+        offset = 0
         section = .groove
         accents = nil
         let from = start > 0 ? start + Chart.leadIn : nil
@@ -142,6 +146,7 @@ public struct PlayerRound: Sendable {
     private mutating func judgeHolds(pose: BodyPose?, songTime: Double, grid: BeatGrid) {
         let isFrozen = holdJudge.isHomeFrozen(at: songTime, grid: grid)
         let stance = pose.flatMap { stanceTracker?.stance(of: $0, isFrozen: isFrozen) }
+        if let stance { offset = stance.offset }
         let first = holdJudge.resolvedCount
         for (i, result) in holdJudge.observe(time: songTime, stance: stance, grid: grid).enumerated() {
             var result = result
@@ -169,6 +174,9 @@ public struct PlayerRound: Sendable {
         }
         holdRevision += 1
     }
+
+    /// Az előre ismert részek nem illenek a zenére: innentől a hallott rész számít.
+    public mutating func forgetSections() { sections = [] }
 
     /// A következő fokozat pályája a már látható akadályok után.
     public mutating func levelUp(to next: Difficulty, now: Double, grid: BeatGrid, duration: Double, seed: UInt64, jumping: Bool) {

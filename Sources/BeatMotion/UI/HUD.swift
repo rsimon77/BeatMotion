@@ -40,6 +40,7 @@ struct HUDData: Identifiable {
         bonus = state.lastJudgement?.bonus ?? 0
         judgementCount = state.judgementCount
         nextMove = state.nextMove
+        nextHold = state.nextHold
         isVisible = state.isVisible
         calibration = state.calibration
         legsVisible = state.legsVisible

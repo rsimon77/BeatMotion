@@ -47,6 +47,22 @@ public struct SongMap: Codable, Equatable, Sendable {
         (sections.last { $0.start <= time } ?? sections.first)?.section ?? .groove
     }
 
+    /// Hangerő 0…1; `nil`, ahol nem hallottuk a zenét.
+    public func loudness(at time: Double) -> Double? {
+        let i = Int((time * Self.levelRate).rounded(.down))
+        return time >= 0 && levels.indices.contains(i) && hasHeard(time) ? levels[i] : nil
+    }
+
+    /// Az időszak dobütései; a `hits` időrendben van.
+    public func hits(in range: ClosedRange<Double>) -> [SectionFollower.Hit] {
+        var low = 0, high = hits.count
+        while low < high {
+            let middle = (low + high) / 2
+            if hits[middle].time < range.lowerBound { low = middle + 1 } else { high = middle }
+        }
+        return Array(hits[low...].prefix { $0.time <= range.upperBound })
+    }
+
     private func hasHeard(_ time: Double) -> Bool { heard.contains { $0.contains(time) } }
 
     // MARK: Tartományok
