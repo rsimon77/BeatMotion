@@ -7,13 +7,42 @@ import SwiftUI
 /// Mintaképek a Gyümölcsviharról, kamera és ablak nélkül.
 @MainActor
 package enum FruitSnapshots {
-    package static func write(to directory: URL) throws {
+    /// A képek két mérete; a fájlnév végén az első elem áll.
+    static let fullSizes = [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 720))]
+
+    package static func write(to directory: URL) throws { try write(to: directory, sizes: fullSizes) }
+
+    /// A teszt kisebb méretekkel és gyorsabb képíróval is elkészítheti ugyanezeket a képeket
+    /// (a `SnapshotImage` képenként 0,3 mp-et vár az elrendezésre, ami a vászonnak nem kell).
+    static func write(to directory: URL, sizes: [(String, CGSize)],
+                      image write: @MainActor (AnyView, CGSize, URL) throws -> Void = SnapshotImage.write) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for (suffix, size) in [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 720))] {
-            for (name, scene, reduceMotion) in screens() {
+        // A jelenetek (a testkörvonalakkal) egyszer készülnek el.
+        let screens = screens(), prickly = prickly
+        for (suffix, size) in sizes {
+            for (name, scene, reduceMotion) in screens {
                 let view = AnyView(FruitStage(scene: scene, players: 2, isSnapshot: true, reduceMotion: reduceMotion))
-                try SnapshotImage.write(view, size: size, to: directory.appending(path: "gyumolcs-\(name)-\(suffix).png"))
+                try write(view, size, directory.appending(path: "gyumolcs-\(name)-\(suffix).png"))
+            }
+            // Minden helyszínen kaktusz és szétszelt, világos levű gyümölcs.
+            if suffix == "1920" {
+                for place in FruitPlace.allCases {
+                    var scene = prickly
+                    scene.place = place
+                    let view = AnyView(FruitStage(scene: scene, players: 2, isSnapshot: true, reduceMotion: false))
+                    try write(view, size, directory.appending(path: "gyumolcs-hely-\(place.rawValue)-kaktusz.png"))
+                }
+            }
+            // A többi helyszín: ugyanaz a jelenet, más háttérrel.
+            var scene = screens[0].1
+            for place in FruitPlace.allCases where place != .beach {
+                scene.place = place
+                for (name, reduceMotion) in [(suffix, false), ("nyugodt", true)]
+                where !reduceMotion || suffix == "1920" {
+                    let view = AnyView(FruitStage(scene: scene, players: 2, isSnapshot: true, reduceMotion: reduceMotion))
+                    try write(view, size, directory.appending(path: "gyumolcs-hely-\(place.rawValue)-\(name).png"))
+                }
             }
         }
     }
@@ -51,6 +80,18 @@ package enum FruitSnapshots {
                               giantHits: [Int] = []) -> FruitScene {
         FruitScene(fruits: fruits, outlines: [outline(moves.0, x: -1.4), outline(moves.1, x: 1.4)], trails: trails,
                    time: now, wave: wave, giantHits: giantHits)
+    }
+
+    /// Kaktusz, frissen szétszelt alma és elrúgott kókusz: ezek leve a legvilágosabb.
+    private static var prickly: FruitScene {
+        scene(2, (.leftHandUp, .stepLeft), [
+            fruit(51, .cactus, player: 0, at: [-0.7, 1.9]),
+            fruit(52, .cactus, player: 1, at: [0.55, 1.35]),
+            fruit(53, .apple, player: 1, at: [0.4, 2.2], hit: (0.2, [1, 0.5])),
+            fruit(54, .apple, player: 0, at: [-2.0, 1.6], hit: (0.12, [0.4, 1])),
+            melon(55, .coconut, player: 1, x: 2.1, hit: (0.2, [-0.2, 1])),
+            melon(56, .melon, player: 0, x: -2.1),
+        ])
     }
 
     private static func screens() -> [(String, FruitScene, Bool)] {

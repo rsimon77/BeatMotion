@@ -7,10 +7,10 @@ enum Beach {
 
     /// - Parameters:
     ///   - floor: a játékosok talpa a képernyőn.
-    ///   - wave: 1…3, egyre sötétebb felhők.
+    ///   - mood: 0…2, egyre sötétebb felhők.
     ///   - still: álló pálmák és lassabb víz.
-    static func draw(_ context: GraphicsContext, _ size: CGSize, floor: Double, clock: Double, wave: Int, still: Bool) {
-        let storm = Double(min(3, max(1, wave)) - 1) / 2
+    static func draw(_ context: GraphicsContext, _ size: CGSize, floor: Double, clock: Double, mood: Double, still: Bool) {
+        let storm = Scenery.share(mood)
         let w = size.width, h = size.height, horizon = h * 0.57, shore = h * 0.74
         sky(context, w, horizon, storm)
         sun(context, w, h, horizon)
@@ -25,13 +25,13 @@ enum Beach {
         palm(context, root: CGPoint(x: w * 0.97, y: h * 0.86), height: h * 0.55, lean: -w * 0.05, sway: sway, seed: 4)
     }
 
-    private static func rgb(_ hex: Int) -> Color { FruitArt.rgb(hex) }
+    static func rgb(_ hex: Int) -> Color { FruitArt.rgb(hex) }
 
-    private static func disc(_ c: CGPoint, _ rx: Double, _ ry: Double) -> Path {
+    static func disc(_ c: CGPoint, _ rx: Double, _ ry: Double) -> Path {
         Path(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: rx * 2, height: ry * 2))
     }
 
-    private static func random(_ k: Int) -> Double {
+    static func random(_ k: Int) -> Double {
         let v = sin(Double(k) * 12.9898) * 43758.5453
         return v - v.rounded(.down)
     }
@@ -62,8 +62,7 @@ enum Beach {
     private static func clouds(_ context: GraphicsContext, _ w: Double, _ h: Double, _ clock: Double, _ storm: Double, _ still: Bool) {
         for i in 0..<7 {
             let size = h * (0.11 + 0.07 * random(i + 3)), y = h * (0.04 + 0.27 * random(i + 11))
-            let drift = still ? 0 : clock * (6 + 6 * random(i + 17))
-            let x = (random(i + 23) * w * 1.4 + drift).truncatingRemainder(dividingBy: w * 1.4) - w * 0.2
+            let x = cloudCycle(i, CGSize(width: w, height: h)).phase(still ? 0 : clock) * w * 1.4 - w * 0.2
             var cloud = Path()
             for (dx, dy, rx, ry) in [(0.0, 0.0, 1.5, 0.42), (-0.55, -0.2, 0.62, 0.45), (0.2, -0.34, 0.72, 0.55), (0.85, -0.1, 0.6, 0.38)] {
                 cloud = cloud.union(disc(CGPoint(x: x + dx * size, y: y + dy * size), rx * size, ry * size))
@@ -72,6 +71,11 @@ enum Beach {
                 Gradient(colors: [rgb(0x2B1B4C).opacity(0.55 + 0.35 * storm), rgb(0x7A3570).opacity(0.45 + 0.3 * storm), rgb(0xF08A6A).opacity(0.5)]),
                 startPoint: CGPoint(x: 0, y: y - size * 0.85), endPoint: CGPoint(x: 0, y: y + size * 0.45)))
         }
+    }
+
+    /// A felhő a kép bal szélén túlról a jobb szélén túlra sodródik.
+    static func cloudCycle(_ i: Int, _ size: CGSize) -> Cycle {
+        Cycle(offset: random(i + 23), rate: (6 + 6 * random(i + 17)) / (size.width * 1.4))
     }
 
     private static func island(_ context: GraphicsContext, _ w: Double, _ horizon: Double) {

@@ -14,17 +14,36 @@ package struct FruitScene {
     package var time: Double
     /// 1…3.
     package var wave: Int
+    package var place: FruitPlace
     /// Játékosonként, hányszor ütötte már meg a lebegő óriásdinnyét.
     package var giantHits: [Int]
+    private var blend: Double?
+    /// A háttér folytonos hullámértéke, 0…2 (0 = 1. hullám). Ha nincs megadva, a `wave` adja.
+    package var mood: Double {
+        get { blend ?? Double(min(3, max(1, wave)) - 1) }
+        set { blend = newValue }
+    }
 
     package init(fruits: [Fruit] = [], outlines: [Outline?] = [], trails: [[SIMD2<Double>]] = [], time: Double = 0, wave: Int = 1,
-                 giantHits: [Int] = []) {
+                 giantHits: [Int] = [], place: FruitPlace = .beach, mood: Double? = nil) {
         self.fruits = fruits
         self.outlines = outlines
         self.trails = trails
         self.time = time
         self.wave = wave
+        self.place = place
         self.giantHits = giantHits
+        blend = mood
+    }
+
+    /// Ennyi idő alatt vált át a háttér a következő hullámra.
+    static let moodTime = 3.0
+
+    /// A háttér `mood` értéke `elapsed` másodperccel a `from` → `to` hullámváltás után, lágy indulással és érkezéssel.
+    package static func mood(from: Int, to: Int, elapsed: Double) -> Double {
+        let t = min(1, max(0, elapsed / moodTime))
+        let start = Double(min(3, max(1, from)) - 1), end = Double(min(3, max(1, to)) - 1)
+        return start + (end - start) * t * t * (3 - 2 * t)
     }
 }
 
@@ -45,7 +64,7 @@ struct FruitViewport {
     func point(_ p: SIMD2<Double>) -> CGPoint { CGPoint(x: size.width / 2 + p.x * scale, y: floor - p.y * scale) }
 }
 
-/// A tengerpart a játékosok sziluettjével és a repülő gyümölcsökkel.
+/// A helyszín a játékosok sziluettjével és a repülő gyümölcsökkel.
 package struct FruitStage: View {
     private static let colors = [Theme.violet, Theme.turquoise]
     /// Ennyi ideig látszik egy találat nyoma, és ennyi ideig remeg a kép.
@@ -88,7 +107,7 @@ package struct FruitStage: View {
         var context = context
         let shake = shake(size.height)
         context.translateBy(x: shake.width, y: shake.height)
-        Beach.draw(context, size, floor: view.floor, clock: clock, wave: scene.wave, still: reduceMotion)
+        scene.place.draw(context, size, floor: view.floor, clock: clock, mood: scene.mood, still: reduceMotion)
 
         let shown = scene.fruits.filter { $0.state != .gone }
         // A foltok és az árnyékok a játékosok mögött, a gyümölcsök előttük.

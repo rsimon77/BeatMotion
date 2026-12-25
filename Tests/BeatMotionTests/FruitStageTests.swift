@@ -1,3 +1,4 @@
+import AppKit
 import BeatCore
 import CoreGraphics
 import FruitCore
@@ -46,18 +47,43 @@ struct FruitStageTests {
     @Test func aKepekElkeszulnek() throws {
         let directory = kept ?? FileManager.default.temporaryDirectory.appending(path: "fruit-\(UUID().uuidString)")
         defer { if kept == nil { try? FileManager.default.removeItem(at: directory) } }
-        try FruitSnapshots.write(to: directory)
+        // Megnézésre teljes méretben, különben kicsiben, hogy a teszt gyors legyen.
+        let small = [("1920", CGSize(width: 480, height: 270)), ("1280", CGSize(width: 320, height: 180))]
+        if kept == nil {
+            try FruitSnapshots.write(to: directory, sizes: small, image: quickly)
+        } else {
+            try FruitSnapshots.write(to: directory)
+        }
+        let least = kept == nil ? 5_000 : 50_000
         for width in [1920, 1280] {
             for name in ["hullam-1", "hullam-2", "hullam-3", "kaktusz", "oriasdinnye", "nyugodt"] {
                 let file = directory.appending(path: "gyumolcs-\(name)-\(width).png")
                 let size = try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, "\(name)")
-                #expect(size > 50_000)
+                #expect(size > least)
             }
+        }
+        for place in FruitPlace.allCases where place != .beach {
+            for name in ["\(place.rawValue)-1920", "\(place.rawValue)-1280", "\(place.rawValue)-nyugodt"] {
+                let file = directory.appending(path: "gyumolcs-hely-\(name).png")
+                let size = try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, "\(name)")
+                #expect(size > least)
+            }
+        }
+        for place in FruitPlace.allCases {
+            let file = directory.appending(path: "gyumolcs-hely-\(place.rawValue)-kaktusz.png")
+            #expect(try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize) > least, "\(place)")
         }
         if let kept {
             try catalog(kept)
             try extras(kept)
         }
+    }
+
+    /// Ablak és várakozás nélküli képírás.
+    private func quickly(_ view: AnyView, _ size: CGSize, _ url: URL) throws {
+        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
+        let image = try #require(renderer.cgImage)
+        try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: url)
     }
 
     private func box(_ x: Double) -> Outline { Outline(loops: [[[x - 0.2, 0], [x + 0.2, 0], [x, 1.8]]]) }
