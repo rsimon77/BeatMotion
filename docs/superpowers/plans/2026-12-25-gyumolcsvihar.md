@@ -170,6 +170,6 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - Eredmény végtagonként: kért, felismert, legnagyobb sebesség, leghosszabb kiesés; továbbá a téves ütések száma. Mentés: `~/Library/Application Support/Gyumolcsvihar/proba.json`, csak számok.
   - Tesztek: `aJoProbaAtmegy` (≥ 85%, ≤ 1 téves), `aSetaKozbeniUtesTeves`, `aNagySebessegBekerulAzEredmenybe`, `azEredmenybenCsakSzamVan`.
 
-- [ ] **10. Ellenőrzés.** Független átnézés a terv alapján, a hibák javítása, minden teszt, mintaképek és demókockák megnézése, `scripts/build-app.sh`. A játék nem indul el.
+- [x] **10. Ellenőrzés.** Független átnézés a terv alapján, a hibák javítása, minden teszt, mintaképek és demókockák megnézése, `scripts/build-app.sh`. A játék nem indul el.
 
 **Utána, veletek:** kamerapróba a tévé előtt. Abból állnak be a küszöbök, és akkor döntünk a betanított modellről.
