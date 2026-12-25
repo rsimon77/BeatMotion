@@ -52,8 +52,11 @@ struct FruitLayout: View {
     @Environment(\.isSnapshot) private var isSnapshot
 
     private var isPlaying: Bool { if case .playing = phase { true } else { false } }
+    private var isTrying: Bool { if case .trial = phase { true } else { false } }
+    /// Mozog-e a színpad a kamera képeivel.
+    private var isLive: Bool { isPlaying || isTrying }
     private var isCameraNeeded: Bool {
-        if case .standing = phase { true } else { isPlaying }
+        if case .standing = phase { true } else { isLive }
     }
 
     var body: some View {
@@ -71,7 +74,9 @@ struct FruitLayout: View {
                     }
                 case .playing(let game): Fitted { playing(game) }
                 case .result(let game): Fitted { result(game) }
-                case .trial, .trialDone: Button("Vissza", action: model.backToStart).buttonStyle(.big)
+                case .trial(let trial): Fitted { trying(trial) }
+                case .trialDone(let result):
+                    Fitted { TrialCard(result: result, again: { model.start(isTrial: true) }, back: model.backToStart) }
                 }
             }
         }
@@ -80,13 +85,13 @@ struct FruitLayout: View {
     }
 
     @ViewBuilder private var stage: some View {
-        if isPlaying, !isSnapshot {
+        if isLive, !isSnapshot {
             // A gyümölcsök a kameraképkockák között is haladnak.
-            TimelineView(.animation) { _ in FruitStage(scene: scene(), players: model.playerCount) }.ignoresSafeArea()
+            TimelineView(.animation) { _ in FruitStage(scene: scene(), players: model.seats) }.ignoresSafeArea()
         } else {
-            FruitStage(scene: isPlaying ? scene() : FruitScene(place: model.place), players: model.playerCount, isSnapshot: isSnapshot)
+            FruitStage(scene: isLive ? scene() : FruitScene(place: model.place), players: model.seats, isSnapshot: isSnapshot)
             // A menük mögött sötétebb, hogy a szöveg kiváljon.
-            if !isPlaying { Self.ink.opacity(0.3).ignoresSafeArea() }
+            if !isLive { Self.ink.opacity(0.3).ignoresSafeArea() }
         }
     }
 
@@ -156,7 +161,11 @@ struct FruitLayout: View {
             .frame(width: 1720)
             Button("Indulás!") { model.start() }
                 .buttonStyle(BigButtonStyle(kind: .primary, size: 48)).keyboardShortcut(.defaultAction)
-            Button("Játékválasztó", action: leave).buttonStyle(.big)
+            HStack(spacing: 24) {
+                Button("Játékválasztó", action: leave)
+                Button("Kamerapróba") { model.start(isTrial: true) }
+            }
+            .buttonStyle(.big)
         }
     }
 
@@ -312,6 +321,92 @@ struct FruitLayout: View {
 
     private func number(_ value: Int) -> String { value.formatted(.number.locale(Locale(identifier: "hu_HU"))) }
 
+    // MARK: Kamerapróba
+
+    private func trying(_ trial: FruitTrial) -> some View {
+        ZStack {
+            VStack {
+                HStack {
+                    Spacer()
+                    trialProgress(trial).plate(Self.ink, border: Theme.gold)
+                    Spacer()
+                }
+                .padding(.top, 24)
+                Spacer()
+                HStack {
+                    Button("Vissza", action: model.backToStart).buttonStyle(BigButtonStyle(size: 30)).keyboardShortcut(.cancelAction)
+                    Spacer()
+                }
+                .padding(.horizontal, 24).padding(.bottom, 8)
+            }
+            if trial.unseen > 0.6 {
+                Text("Gyere vissza a kamera elé!").font(Theme.display(58)).foregroundStyle(.white).panel(padding: 44, border: Theme.gold)
+            } else {
+                switch trial.step {
+                case .ready(let request): requestCard(request.limb, isReady: true)
+                case .request(let request): requestCard(request.limb, isReady: false)
+                case .walk(let walk): walkCard(walk)
+                case .done: EmptyView()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func trialProgress(_ trial: FruitTrial) -> some View {
+        switch trial.step {
+        case .ready(let request), .request(let request):
+            stat("\(request.index + 1)/\(FruitTrial.requestCount)", "kamerapróba")
+        case .walk(let walk) where !walk.isSettling:
+            stat("\(Int(walk.remaining.rounded(.up)))", "másodperc")
+        default:
+            Text("Kamerapróba").font(Theme.display(40))
+        }
+    }
+
+    /// Nagy tábla a kért végtag oldalán, hogy a célt és a játékost ne takarja.
+    private func requestCard(_ limb: Limb, isReady: Bool) -> some View {
+        let isLeft = limb == .leftHand || limb == .leftFoot
+        let color = limb.isFoot ? Theme.turquoise : Theme.gold
+        return VStack(spacing: 18) {
+            if isReady { Text("Készülj!").font(Theme.display(48)).foregroundStyle(.white) }
+            HStack(spacing: 26) {
+                if isLeft { Image(systemName: "arrow.left").font(.system(size: 90, weight: .black)) }
+                Image(systemName: limb.isFoot ? "shoe.fill" : "hand.raised.fill").font(.system(size: 160, weight: .bold))
+                    // Tükörkép: a bal kéz hüvelyke belül (jobbra) van, a cipő orra kifelé néz.
+                    .scaleEffect(x: isLeft == limb.isFoot ? -1 : 1)
+                if !isLeft { Image(systemName: "arrow.right").font(.system(size: 90, weight: .black)) }
+            }
+            .foregroundStyle(color)
+            .frame(height: 190)
+            .accessibilityHidden(true)
+            Text("\(isLeft ? "BAL" : "JOBB") \(limb.isFoot ? "LÁB" : "KÉZ")").font(Theme.display(90)).foregroundStyle(.white)
+            Text(limb.isFoot ? "Rúgd el a dinnyét!" : "Szeld át az almát!").font(Theme.body(40, .bold))
+        }
+        .frame(width: 480)
+        .padding(.vertical, 20)
+        .plate(Self.ink, border: color)
+        .frame(maxWidth: .infinity, alignment: isLeft ? .leading : .trailing)
+        .padding(.horizontal, 40)
+    }
+
+    private func walkCard(_ walk: FruitTrial.Walk) -> some View {
+        // Az utolsó négy másodpercben már állni kell.
+        let isStanding = !walk.isSettling && walk.remaining <= 4
+        let title = walk.isSettling ? "Ügyes vagy!" : isStanding ? "Most állj!" : "Sétálj!"
+        let text = walk.isSettling ? "Most jön egy kis séta." : isStanding ? "Maradj nyugodtan." : "Lassan jobbra-balra,\nmaradj a képen."
+        return VStack(spacing: 14) {
+            Image(systemName: isStanding ? "pause.circle.fill" : "shoeprints.fill").font(.system(size: 140, weight: .bold))
+                .foregroundStyle(Theme.gold).frame(height: 170).accessibilityHidden(true)
+            Text(title).font(Theme.display(72)).foregroundStyle(.white)
+            Text(text).font(Theme.body(34, .bold)).multilineTextAlignment(.center)
+        }
+        .frame(width: 480)
+        .padding(.vertical, 20)
+        .plate(Self.ink, border: Theme.gold)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 40)
+    }
+
     // MARK: Eredmény
 
     private func result(_ game: FruitGame) -> some View {
@@ -339,6 +434,96 @@ struct FruitLayout: View {
         }
         .padding(.horizontal, 60)
         .panel(padding: 50, border: Theme.gold.opacity(0.6))
+    }
+}
+
+/// A kamerapróba eredménye a felnőttnek.
+struct TrialCard: View {
+    let result: FruitTrialResult
+    let again: () -> Void
+    let back: () -> Void
+
+    /// Legfeljebb két tanács; minden elbukott részről szól legalább az egyik.
+    static func advice(_ result: FruitTrialResult) -> [String] {
+        var advice: [String] = []
+        if !result.areSlicesGood { advice.append("Szelj lendületesen, nagy mozdulattal!") }
+        if !result.areKicksGood { advice.append("Állj messzebb a kamerától, hogy a lábfejed végig látsszon.") }
+        if !result.areFalseHitsGood {
+            // Három baj nem fér két sorba: a szelés és a rúgás tanácsa egybe kerül.
+            if advice.count == 2 { advice = ["Állj messzebb, hogy a lábfejed is látsszon. Szelj és rúgj lendületesen!"] }
+            advice.append("Ne álljon más a kamera elé, és legyen nyugodt mögötted a háttér.")
+        }
+        // Ha csak a mozdulatok egyik fajtája gyenge, a fény is gyakori ok.
+        if advice.count == 1, result.areFalseHitsGood { advice.append("Gyújts több fényt: sötétben a gyors mozdulat elmosódik.") }
+        return advice
+    }
+
+    var body: some View {
+        VStack(spacing: 26) {
+            Text(result.isGood ? "Mehet a játék!" : "Ezen még igazítani kell")
+                .font(Theme.display(60)).foregroundStyle(result.isGood ? Theme.turquoise : Theme.sun)
+            Grid(alignment: .leading, horizontalSpacing: 40, verticalSpacing: 14) {
+                total(result.areSlicesGood, "Felismert szelés", score(result.hands), "legalább 85%")
+                total(result.areKicksGood, "Felismert rúgás", score(result.feet), "legalább 85%")
+                total(result.areFalseHitsGood, "Téves ütés séta közben", "\(result.falseHits)", "legfeljebb \(FruitTrialResult.allowedFalseHits)")
+            }
+            Grid(alignment: .trailing, horizontalSpacing: 56, verticalSpacing: 8) {
+                GridRow {
+                    Text("")
+                    Text("felismert")
+                    Text("leggyorsabb")
+                    Text("leghosszabb eltűnés")
+                }
+                .foregroundStyle(Theme.soft)
+                ForEach(Limb.allCases, id: \.self) { limb in
+                    let score = result[limb]
+                    GridRow {
+                        Text(Self.name(limb)).gridColumnAlignment(.leading)
+                        Text("\(score.found)/\(score.asked)")
+                        Text("\(number(score.maxSpeed)) m/s")
+                        Text("\(number(score.longestGap)) mp")
+                    }
+                }
+            }
+            .font(Theme.body(28)).monospacedDigit()
+            ForEach(Self.advice(result), id: \.self) { text in
+                Label(text, systemImage: "lightbulb.fill").font(Theme.body(30, .bold)).foregroundStyle(Theme.gold)
+            }
+            HStack(spacing: 28) {
+                Button("Újra", action: again).buttonStyle(BigButtonStyle(kind: .primary, size: 32)).keyboardShortcut(.defaultAction)
+                Button("Vissza", action: back).buttonStyle(BigButtonStyle(size: 32)).keyboardShortcut(.cancelAction)
+            }
+        }
+        .panel(padding: 44, border: Theme.gold.opacity(0.6))
+    }
+
+    private static func name(_ limb: Limb) -> String {
+        switch limb {
+        case .leftHand: "Bal kéz"
+        case .rightHand: "Jobb kéz"
+        case .leftFoot: "Bal láb"
+        case .rightFoot: "Jobb láb"
+        }
+    }
+
+    private func total(_ isGood: Bool, _ name: String, _ value: String, _ limit: String) -> some View {
+        GridRow {
+            Image(systemName: isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(isGood ? Theme.turquoise : Theme.sun)
+                .accessibilityLabel(isGood ? "rendben" : "gyenge")
+            Text(name)
+            Text(value).font(Theme.body(34, .black)).monospacedDigit()
+            Text(limit).foregroundStyle(Theme.soft).font(Theme.body(24))
+        }
+        .font(Theme.body(32))
+    }
+
+    private func score(_ score: FruitTrialResult.Score) -> String {
+        "\(Int((score.share * 100).rounded()))% (\(score.found)/\(score.asked))"
+    }
+
+    private func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "hu_HU")))
     }
 }
 

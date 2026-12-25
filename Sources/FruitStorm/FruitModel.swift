@@ -22,7 +22,7 @@ package enum FruitPlaceChoice: Hashable, Sendable {
     }
 }
 
-/// Egy Gyümölcsvihar menete: kezdőképernyő → beállás → játék → eredmény.
+/// Egy Gyümölcsvihar menete vagy kamerapróbája: kezdőképernyő → beállás → játék → eredmény.
 @MainActor @Observable
 package final class FruitModel {
     enum Phase {
@@ -31,8 +31,8 @@ package final class FruitModel {
         case standing([Double])
         case playing(FruitGame)
         case result(FruitGame)
-        /// A kamerapróba még készül.
-        case trial, trialDone
+        case trial(FruitTrial)
+        case trialDone(FruitTrialResult)
     }
 
     private(set) var phase = Phase.start { didSet { updateMusic() } }
@@ -46,6 +46,10 @@ package final class FruitModel {
             if case .fixed(let chosen) = choice { place = chosen }
         }
     }
+    /// Kamerapróba megy, nem játék.
+    private(set) var isTrial = false
+    /// Ennyien állnak a kamera elé; a próba mindig egy játékosé.
+    var seats: Int { isTrial ? 1 : playerCount }
     /// A most látszó helyszín.
     private(set) var place: FruitPlace
     /// A beállásnál látszik-e mindenki lába.
@@ -74,6 +78,8 @@ package final class FruitModel {
     @ObservationIgnored private let cameraID: String?
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let store: ProfileStore
+    @ObservationIgnored private let trialFile: URL
+    @ObservationIgnored private var trialStage = StageMap(spaces: [])
     /// A most játszók profiljának kulcsai.
     @ObservationIgnored private var keys: [String] = []
     @ObservationIgnored private var show = FruitShow()
@@ -84,13 +90,14 @@ package final class FruitModel {
 
     /// - Parameter names: a táncjátékban megadott nevek, balról jobbra; üres is lehet.
     package init(camera: CameraController, cameraID: String? = nil, names: [String] = [], defaults: UserDefaults? = .standard,
-                 store: ProfileStore = ProfileStore(file: ProfileStore.defaultFile),
+                 store: ProfileStore = ProfileStore(file: ProfileStore.defaultFile), trialFile: URL = FruitTrialLog.defaultFile,
                  makeAudio: @escaping @MainActor () -> any FruitAudio = { FruitSound() }) {
         self.camera = camera
         self.cameraID = cameraID
         self.names = names
         self.defaults = defaults
         self.store = store
+        self.trialFile = trialFile
         self.makeAudio = makeAudio
         pickedName = defaults?.string(forKey: "gyumolcs.jatekos")
         let saved = defaults?.integer(forKey: "gyumolcs.jatekosok") ?? 0
@@ -107,6 +114,8 @@ package final class FruitModel {
 
     /// Kettőnél csak két névvel írunk nevet: különben a kamera nem tudja, ki kicsoda.
     func name(_ player: Int) -> String? {
+        // A próbán nincs név: bárki beállhat.
+        if isTrial { return nil }
         if playerCount == 1 { return soloName }
         return names.count == 2 && names.indices.contains(player) ? names[player] : nil
     }
@@ -128,27 +137,29 @@ package final class FruitModel {
         }
     }
 
-    func start() {
-        prepare()
+    func start(isTrial: Bool = false) {
+        prepare(isTrial: isTrial)
         camera.watchPlayers(deviceID: cameraID) { [weak self] poses, time in self?.frame(poses, time) }
     }
 
     /// Tiszta lap a beálláshoz; a kamerát a `start` indítja.
-    func prepare() {
-        lineup = Lineup(players: playerCount)
+    func prepare(isTrial: Bool = false) {
+        self.isTrial = isTrial
+        lineup = Lineup(players: seats)
         needsStepBack = false
         isAway = false
         isAskingDeletion = false
-        if choice == .surprise {
+        if choice == .surprise, !isTrial {
             place = FruitPlace.allCases.filter { $0 != place }.randomElement() ?? place
             defaults?.set(place.rawValue, forKey: "gyumolcs.utolso")
         }
-        phase = .standing(Array(repeating: 0, count: playerCount))
+        phase = .standing(Array(repeating: 0, count: seats))
     }
 
     func backToStart() {
         camera.stopWatching()
         isAway = false
+        isTrial = false
         phase = .start
     }
 
@@ -192,8 +203,24 @@ package final class FruitModel {
                 phase = .playing(game)
                 cues.forEach { audio?.play($0) }
             }
-        case .start, .result, .trial, .trialDone: break
+        case .trial(var trial): follow(&trial, time)
+        case .start, .result, .trialDone: break
         }
+    }
+
+    private func follow(_ trial: inout FruitTrial, _ time: Double) {
+        let hit = trial.lastHit
+        trial.add(lineup.poses, time: time)
+        frameArrived = CACurrentMediaTime()
+        if let new = trial.lastHit, new != hit { audio?.play(new.limb.isFoot ? .kick : .slice) }
+        guard let result = trial.result else {
+            phase = .trial(trial)
+            return
+        }
+        audio?.play(.finish)
+        phase = .trialDone(result)
+        camera.stopWatching()
+        do { try FruitTrialLog.append(result, to: trialFile) } catch { NSLog("BeatMotion: a kamerapróba nem menthető: \(error)") }
     }
 
     private func stand(_ time: Double) {
@@ -201,6 +228,12 @@ package final class FruitModel {
         phase = .standing(lineup.progress)
         needsStepBack = lineup.needsStepBack
         guard let ready else { return }
+        if isTrial {
+            trialStage = StageMap(spaces: ready)
+            frameArrived = CACurrentMediaTime()
+            phase = .trial(FruitTrial(stage: trialStage))
+            return
+        }
         keys = []
         for player in ready.indices {
             var key = ProfileStore.key(name: name(player), player: player + 1)
@@ -228,9 +261,36 @@ package final class FruitModel {
 
     /// Amit most ki kell rajzolni. A játék órája két képkocka között is halad, és sosem megy vissza.
     func scene(now: Double = CACurrentMediaTime()) -> FruitScene {
+        if case .trial(let trial) = phase {
+            let pose = lineup.poses.first.flatMap { $0 }
+            let outline = pose.flatMap { pose in lineup.outlines.first.flatMap { $0 }.map { trialStage.outline($0, of: pose, player: 0) } }
+            return FruitScene(trial: trial, outline: outline, time: trial.time + min(Self.maxAhead, max(0, now - frameArrived)), place: place)
+        }
         guard case .playing(let game) = phase else { return FruitScene(place: place) }
         shownTime = max(shownTime, game.time + min(Self.maxAhead, max(0, now - frameArrived)))
         return show.scene(game, poses: lineup.poses, outlines: lineup.outlines, time: shownTime, place: place)
+    }
+}
+
+extension FruitScene {
+    /// A kamerapróba képe: a kért gyümölcs a célon áll, a legutóbb felismert pedig szétesik, illetve elrepül.
+    @MainActor init(trial: FruitTrial, outline: Outline?, time: Double, place: FruitPlace) {
+        /// Olyan pályapontra állítjuk, ahol a gyümölcs éppen a célon van.
+        func fruit(_ id: Int, _ limb: Limb, _ target: SIMD2<Double>, at moment: Double, state: Fruit.State = .flying) -> Fruit {
+            let flight = 3.0, kind: FruitKind = limb.isFoot ? .melon : .apple
+            return Fruit(id: id, kind: kind, player: 0, move: nil, start: moment - flight * (limb.isFoot ? 0.7 : 0.5), flight: flight,
+                         radius: FruitTrial.radius, target: target,
+                         enterX: limb.isFoot ? (target.x < 0 ? -2.4 : 2.4) : target.x, state: state)
+        }
+        var fruits: [Fruit] = []
+        switch trial.step {
+        case .ready(let request), .request(let request): fruits.append(fruit(request.index * 2, request.limb, request.target, at: time))
+        case .walk, .done: break
+        }
+        if let hit = trial.lastHit, time - hit.time < FruitStage.effectTime {
+            fruits.append(fruit(1, hit.limb, hit.target, at: hit.time, state: .hit(time: hit.time, direction: hit.direction, player: 0)))
+        }
+        self.init(fruits: fruits, outlines: [outline], time: time, place: place)
     }
 }
 

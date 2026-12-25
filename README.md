@@ -82,6 +82,9 @@ közül választhattok (tengerpart, őserdei vízesés, gyümölcsöskert, havas
 Ha egyedül játszol és két név van megadva, a **Ki játszik?** sorban választhatod ki, kié legyen a kör. Ketten a
 táncjáték „Helycsere” utáni sorrendje szerint kapjátok a neveteket.
 
+A kezdőlapi **Kamerapróba** egy játékossal megméri, mennyire ismeri fel a kamera a szeléseket és a rúgásokat; csak számokat
+ment, ide: `~/Library/Application Support/Gyumolcsvihar/proba.json`.
+
 Bekapcsolt **Egyéni igazítás** mellett a játék megjegyzi, ki meddig ér el, milyen gyorsan reagál és melyik mozdulat
 megy neki, és ehhez igazítja a feladatokat. Ez csak néhány szám a
 `~/Library/Application Support/BeatMotion/profilok.json` fájlban; a **Profilok törlése** gombbal eltüntethető.

@@ -45,6 +45,16 @@ package enum FruitSnapshots {
             return layout(.playing(frame.game), players: frame.game.stage.homes.count, choice: .fixed(place), away: away,
                           scene: frame.scene(place))
         }
+        /// A kamerapróba ennyi másodperccel az indulás után, mozdulatlan játékossal.
+        func trying(after seconds: Double) -> AnyView {
+            var trial = FruitTrial(stage: StageMap(spaces: [BodySpace(torso: 0.72, hipHeight: 1.12, homeX: 0)]))
+            for i in 0...Int(seconds * 30) {
+                let time = Double(i) / 30
+                trial.add([BodyPose(time: time, points: [.root: [0, 1.12], .neck: [0, 1.84]])], time: time)
+            }
+            let scene = FruitScene(trial: trial, outline: outline(.wideStance, x: 0), time: trial.time, place: .beach)
+            return layout(.trial(trial), players: 1, scene: scene)
+        }
         return [
             ("kezdolap", layout(.start)),
             ("kezdolap-meglepetes", layout(.start, players: 1, choice: .surprise)),
@@ -60,8 +70,22 @@ package enum FruitSnapshots {
             ("jatek-tavol", game(two, .snow, at: 12, away: true)),
             ("eredmeny", layout(.result(two[two.count - 1].game))),
             ("eredmeny-egyedul", layout(.result(one[one.count - 1].game), players: 1)),
+            ("proba-keszulj", trying(after: 0.5)),
+            ("proba-kez", trying(after: 3)),
+            ("proba-lab", trying(after: 53)),
+            ("proba-seta", trying(after: 92)),
+            ("proba-jo", layout(.trialDone(goodTrial))),
+            ("proba-gyenge", layout(.trialDone(weakTrial))),
         ]
     }
+
+    private static let goodTrial = FruitTrialResult(
+        leftHand: .init(asked: 8, found: 8, maxSpeed: 4.6, longestGap: 0.1), rightHand: .init(asked: 8, found: 7, maxSpeed: 5.2, longestGap: 0.17),
+        leftFoot: .init(asked: 6, found: 6, maxSpeed: 3.1), rightFoot: .init(asked: 6, found: 5, maxSpeed: 2.9, longestGap: 0.2), falseHits: 0)
+    private static let weakTrial = FruitTrialResult(
+        leftHand: .init(asked: 8, found: 6, maxSpeed: 3.8, longestGap: 0.4), rightHand: .init(asked: 8, found: 7, maxSpeed: 4.1, longestGap: 0.2),
+        leftFoot: .init(asked: 6, found: 3, maxSpeed: 1.6, longestGap: 1.2), rightFoot: .init(asked: 6, found: 4, maxSpeed: 2.2, longestGap: 0.8),
+        falseHits: 3)
 
     /// A teszt kisebb méretekkel és gyorsabb képíróval is elkészítheti ugyanezeket a képeket
     /// (a `SnapshotImage` képenként 0,3 mp-et vár az elrendezésre, ami a vászonnak nem kell).

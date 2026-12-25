@@ -165,7 +165,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - Új kapcsoló: `--fruit-snapshots <mappa>`; a demóvideó új neve `fruit`, 30 másodperc, Annával és Bencével.
   - Tesztek: `aHarmasGombAGyumolcsotNyitja`, `aBeallitasokMegmaradnak`, `aProfilAJatekVegenMentodik` (ideiglenes fájlba), `kikapcsoltIgazitasNemMent`, `kilepeskorLeallAKameraEsAHang`, `aHianyosKapcsoloKettessel`.
 
-- [ ] **9. Kamerapróba.** `Sources/FruitCore/FruitTrial.swift`, a nézet a `FruitView`-ban, `Tests/FruitCoreTests/FruitTrialTests.swift`.
+- [x] **9. Kamerapróba.** `Sources/FruitCore/FruitTrial.swift`, a nézet a `FruitView`-ban, `Tests/FruitCoreTests/FruitTrialTests.swift`.
   - `public struct FruitTrial { init(stage: StageMap); mutating add(_ poses: [BodyPose?], time: Double); var step; var result: FruitTrialResult? }`. Lépések: 8 szelés kezenként, 6 rúgás lábanként, 10 mp séta és állás. Egy kérés 3 mp-ig él.
   - Eredmény végtagonként: kért, felismert, legnagyobb sebesség, leghosszabb kiesés; továbbá a téves ütések száma. Mentés: `~/Library/Application Support/Gyumolcsvihar/proba.json`, csak számok.
   - Tesztek: `aJoProbaAtmegy` (≥ 85%, ≤ 1 téves), `aSetaKozbeniUtesTeves`, `aNagySebessegBekerulAzEredmenybe`, `azEredmenybenCsakSzamVan`.

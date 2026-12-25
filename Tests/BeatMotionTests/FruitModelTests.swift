@@ -283,6 +283,77 @@ struct FruitModelTests {
         #expect(FruitLayout.title(stars: 1, isFlawless: false) == "Jó kezdés!")
     }
 
+    private func trialModel(_ file: URL, camera: CameraController = CameraController()) -> FruitModel {
+        FruitModel(camera: camera, names: ["Anna", "Bence"], defaults: nil, store: temporaryStore().0, trialFile: file,
+                   makeAudio: { SilentAudio() })
+    }
+
+    @Test func aKameraprobaEgyJatekossalMegyEsMent() {
+        let file = FileManager.default.temporaryDirectory.appending(path: "proba-\(UUID().uuidString)/proba.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let model = trialModel(file)
+        model.playerCount = 2
+        model.prepare(isTrial: true)
+        #expect(model.seats == 1 && model.playerCount == 2 && model.name(0) == nil)
+        for step in 1...4000 {
+            let time = Double(step) / 30
+            model.frame([body(x: 0.9, time)], time)
+            if case .trialDone = model.phase { break }
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+        guard case .trialDone(let result) = model.phase else { return #expect(Bool(false), "nem ért véget a próba") }
+        #expect(result.hands.asked == 16 && result.feet.asked == 12 && !result.isGood)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        // A játék utána ismét a beállított létszámmal indul.
+        model.prepare()
+        #expect(model.seats == 2)
+    }
+
+    @Test func aFelbehagyottProbaNemMent() {
+        let file = FileManager.default.temporaryDirectory.appending(path: "proba-\(UUID().uuidString)/proba.json")
+        let model = trialModel(file)
+        model.prepare(isTrial: true)
+        for step in 1...300 { model.frame([body(x: 0.9, Double(step) / 30)], Double(step) / 30) }
+        guard case .trial = model.phase else { return #expect(Bool(false), "nem indult el a próba") }
+        #expect(model.scene().fruits.count == 1 && model.scene().outlines.count == 1)
+        model.backToStart()
+        guard case .start = model.phase else { return #expect(Bool(false), "nem lépett vissza") }
+        #expect(model.seats == model.playerCount)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func kilepeskorAProbaKamerajaIsLeall() async {
+        let camera = CameraController(opening: { _ in })
+        let model = trialModel(FileManager.default.temporaryDirectory.appending(path: "nem-jon-letre.json"), camera: camera)
+        model.start(isTrial: true)
+        try? await Task.sleep(for: .milliseconds(100))
+        model.close()
+        #expect(camera.onPoses == nil && !camera.silhouettesEnabled && camera.status == .off)
+    }
+
+    @Test func aTanacsABukottReszhezSzol() {
+        func advice(slices: Bool = true, kicks: Bool = true, steady: Bool = true) -> [String] {
+            let hand = FruitTrialResult.Score(asked: 8, found: slices ? 8 : 4), foot = FruitTrialResult.Score(asked: 6, found: kicks ? 6 : 3)
+            let result = TrialCard.advice(FruitTrialResult(leftHand: hand, rightHand: hand, leftFoot: foot, rightFoot: foot,
+                                                           falseHits: steady ? 0 : 3))
+            #expect(result.count <= 2)
+            #expect(result.filter { $0.contains("fény") }.count <= 1)
+            return result
+        }
+        /// Melyik részről beszélnek a tanácsok: szelés, rúgás, téves ütés.
+        func topics(_ advice: [String]) -> [Bool] {
+            ["Szelj", "lábfej", "háttér"].map { word in advice.contains { $0.contains(word) } }
+        }
+        #expect(advice().isEmpty)
+        #expect(topics(advice(slices: false)) == [true, false, false])
+        #expect(topics(advice(kicks: false)) == [false, true, false])
+        #expect(topics(advice(steady: false)) == [false, false, true])
+        #expect(topics(advice(slices: false, steady: false)) == [true, false, true])
+        #expect(topics(advice(kicks: false, steady: false)) == [false, true, true])
+        #expect(topics(advice(slices: false, kicks: false)) == [true, true, false])
+        #expect(topics(advice(slices: false, kicks: false, steady: false)) == [true, true, true])
+    }
+
     @Test func aDemoVegigjatszhato() throws {
         let demo = try #require(FruitDemo())
         #expect(demo.highlights.sliced > 10 && demo.highlights.kicked > 4 && demo.highlights.burst)
