@@ -155,7 +155,9 @@ enum Creatures {
         let width = Profile([(0, 0.02), (0.05, 0.05), (0.15, 0.075), (0.3, 0.092), (0.45, 0.086), (0.62, 0.055), (0.8, 0.024), (0.92, 0.012), (1, 0.006)])
         mesh.grid(44, 24, wrap: true) { r, c in
             let u = Float(r) / 43, a = Float(c) / 24 * 2 * .pi
-            return ([0.5 - u, cos(a) * (cos(a) > 0 ? top(u) : bottom(u)), sin(a) * width(u)], V4(u, cos(a), 0, 0))
+            // Az orra zárt: az üvegnél közelről látszik.
+            let closed: Float = r == 0 ? 0 : 1
+            return ([0.5 - u, cos(a) * (cos(a) > 0 ? top(u) : bottom(u)) * closed, sin(a) * width(u) * closed], V4(u, cos(a), 0, 0))
         }
         mesh.fin(root: [-0.1, 0.066, 0], span: [-0.05, 0.03, 0], chord: [-0.08, 0, 0], thickness: 0.008, part: 3) { s in (0.1 * s, 1 - 0.9 * s) }
         for side in [Float(1), -1] {

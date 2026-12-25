@@ -185,11 +185,10 @@ final class OceanRenderer {
     }
 
     private static func frame(time: Double, width: Int, height: Int, light: Float) -> OceanFrame {
-        let t = Float(time.truncatingRemainder(dividingBy: 7200)), aspect = Float(width) / Float(max(1, height))
-        // Alig érezhető lebegés, mintha a kamera is a vízben lenne.
-        let eye = V3(0.16 * sin(t * 0.13), 2.55 + 0.07 * sin(t * 0.21), 4), target = V3(0.25 * sin(t * 0.09), 3.6 + 0.08 * sin(t * 0.17), -10)
-        let forward = normalize(target - eye), right = normalize(cross(forward, [0, 1, 0])), up = cross(right, forward)
-        let tall: Float = tan(0.44), wide = tall * aspect, near: Float = 0.2, far: Float = 140
+        let t = Float(time.truncatingRemainder(dividingBy: 7200))
+        let camera = OceanCamera(time: time, aspect: Float(width) / Float(max(1, height)))
+        let eye = camera.eye, forward = camera.forward, right = camera.right, up = camera.up
+        let tall = camera.tall, wide = camera.wide, near = OceanCamera.near, far: Float = 140
         let view = simd_float4x4(columns: (V4(right.x, up.x, -forward.x, 0), V4(right.y, up.y, -forward.y, 0), V4(right.z, up.z, -forward.z, 0),
                                            V4(-dot(right, eye), -dot(up, eye), dot(forward, eye), 1)))
         let projection = simd_float4x4(columns: ([1 / wide, 0, 0, 0], [0, 1 / tall, 0, 0], [0, 0, far / (near - far), -1], [0, 0, near * far / (near - far), 0]))
@@ -198,7 +197,11 @@ final class OceanRenderer {
     }
 
     /// - Parameter light: 1 a teljes fényerő; játék közben kicsit sötétebb, hogy a lékek kiemelkedjenek.
-    func encode(time: Double, light: Float, into output: any MTLTexture) -> (any MTLCommandBuffer)? {
+    /// - Parameters:
+    ///   - visitor: az üvegnek úszó nagy állat.
+    ///   - tau: most − a vendég `hitsAt` ideje.
+    func encode(time: Double, light: Float, visitor: OceanVisitor? = nil, tau: Double = 0, calm: Bool = false,
+                into output: any MTLTexture) -> (any MTLCommandBuffer)? {
         guard makeTargets(output.width, output.height), let targets, let command = pipeline.queue.makeCommandBuffer() else { return nil }
         inFlight.wait()
         let semaphore = inFlight, gpu = gpuTime
@@ -208,7 +211,8 @@ final class OceanRenderer {
             semaphore.signal()
         }
         index = (index + 1) % buffers.count
-        let buffer = buffers[index], flat = Self.flatten(OceanScene.creatures(at: time))
+        let aspect = Float(output.width) / Float(max(1, output.height))
+        let buffer = buffers[index], flat = Self.flatten(OceanScene.creatures(at: time, visitor: visitor, tau: tau, aspect: aspect, calm: calm))
         precondition(flat.instances.count <= Self.capacity)
         flat.instances.withUnsafeBytes { buffer.contents().copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
 
@@ -271,12 +275,13 @@ final class OceanRenderer {
     }
 
     /// Képernyőn kívüli kép szemrevételezéshez, a GPU-idővel együtt.
-    static func image(time: Double, width: Int, height: Int, light: Float) -> (image: CGImage, gpu: Double)? {
+    static func image(time: Double, width: Int, height: Int, light: Float,
+                      visitor: OceanVisitor? = nil, tau: Double = 0, calm: Bool = false) -> (image: CGImage, gpu: Double)? {
         guard let pipeline = OceanPipeline.shared, let renderer = OceanRenderer(pipeline: pipeline) else { return nil }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: OceanPipeline.output, width: width, height: height, mipmapped: false)
         d.usage = .renderTarget
         d.storageMode = .shared
-        guard let texture = pipeline.device.makeTexture(descriptor: d), let command = renderer.encode(time: time, light: light, into: texture) else { return nil }
+        guard let texture = pipeline.device.makeTexture(descriptor: d), let command = renderer.encode(time: time, light: light, visitor: visitor, tau: tau, calm: calm, into: texture) else { return nil }
         command.commit()
         command.waitUntilCompleted()
         var pixels = [UInt8](repeating: 0, count: width * height * 4)

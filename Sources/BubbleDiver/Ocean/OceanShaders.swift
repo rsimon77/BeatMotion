@@ -9,7 +9,7 @@ struct Instance {
     float4 color, color2;
     // fázis, kilengés, mozgásfajta, anyag
     float4 anim;
-    float4 extra; // egyedi szám 0…1, többi tartalék
+    float4 extra; // egyedi szám 0…1, a vízbe veszés mértéke, többi tartalék
 };
 struct Frame {
     float4x4 viewProj;
@@ -25,7 +25,7 @@ struct Varying {
     float4 aux;
     float4 color [[flat]];
     float4 color2 [[flat]];
-    float2 kind [[flat]];   // anyag, egyedi szám
+    float3 kind [[flat]];   // anyag, egyedi szám, vízbe veszés
 };
 
 constant float surfaceY = 15.0;
@@ -179,7 +179,7 @@ vertex Varying bodyVertex(uint id [[vertex_id]], uint which [[instance_id]], con
     o.aux = v.aux;
     o.color = i.color;
     o.color2 = i.color2;
-    o.kind = float2(i.anim.w, i.extra.x);
+    o.kind = float3(i.anim.w, i.extra.x, i.extra.y);
     return o;
 }
 
@@ -321,6 +321,13 @@ static Skin skinOf(Varying in, float3 n, texture2d<float> noise) {
         s.albedo = mix(float3(0.022, 0.032, 0.045), float3(0.55, 0.6, 0.62), shoulder * 0.7);
         if (part == 4) s.albedo = mix(float3(0.78, 0.82, 0.83), float3(0.08), smoothstep(0.52, 0.75, abs(p.z) + n1 * 0.2));
         s.shine = 0.4;
+        // Az üveghez érő rája hasa dereng, hogy árnyékban se vesszen el; közelről szája és kopoltyúi is látszanak.
+        if (part == 4 && in.color.r < 1) {
+            float slits = smoothstep(0.55, 0.9, sin((p.x - 0.07) * 190)) * band(p.x, 0.13, 0.065, 0.01) * band(abs(p.z), 0.085, 0.04, 0.015);
+            float mouth = 1 - smoothstep(0.8, 1.0, length(float2((p.x - 0.262 + 1.2 * p.z * p.z) / 0.018, p.z / 0.085)));
+            s.albedo *= 1 - 0.85 * max(slits, mouth);
+            s.glow = 2.2 * (1 - in.color.r);
+        }
     } else if (m == 20 || m == 30) {   // kő és tengerfenék
         float big = noise.sample(tiled, w.xz * 0.045).r;
         float4 wide = around(noise, w * 0.075 + 0.3, n), middle = around(noise, w * 0.27, n), close = around(noise, w * 0.95, n);
@@ -398,7 +405,8 @@ fragment float4 bodyFragment(Varying in [[stage_in]], constant Frame &f [[buffer
     }
     Skin s = skinOf(in, n, noise);
     float3 c = lit(s, n, v, in.world, f.eye.xyz, f.eye.w, caustics);
-    return float4(throughWater(c, in.world, f.eye.xyz), 1);
+    c = throughWater(c, in.world, f.eye.xyz);
+    return float4(mix(c, waterColor(-v), in.kind.z), 1);
 }
 
 fragment float4 jellyFragment(Varying in [[stage_in]], constant Frame &f [[buffer(0)]]) {

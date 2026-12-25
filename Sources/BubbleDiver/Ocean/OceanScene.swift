@@ -157,6 +157,13 @@ enum OceanScene {
         return Double(g.next() >> 11) * 0x1p-53
     }
 
+    /// Az állatok a vendéggel együtt, ha épp úton van.
+    static func creatures(at t: Double, visitor: OceanVisitor?, tau: Double, aspect: Float, calm: Bool = false) -> [Group] {
+        var groups = creatures(at: t)
+        if let guest = visitor?.group(tau: tau, camera: OceanCamera(time: t, aspect: aspect), calm: calm) { groups.append(guest) }
+        return groups
+    }
+
     static func creatures(at t: Double) -> [Group] {
         var groups: [OceanModel: [OceanInstance]] = [:]
         func add(_ model: OceanModel, _ matrix: simd_float4x4, phase: Double, amount: Float, kind: Float, material: Float, _ color: V3 = .one,
