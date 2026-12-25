@@ -174,8 +174,11 @@ extension NeonComposer {
             // terpesznél a lábak sávja is végigfut a tömb két oldalán
             if kind == .block {
                 let a = max(front, HoldShape.nearZ), b = min(back, Highway.hitZ + Float(Road.visibleDistance))
+                // rövid darabokból, hogy kövesse az út kanyarját
+                let count = max(1, Int(((b - a) / 2.5).rounded(.up)))
                 for dx: Float in [-0.24, 0.24] where b > a {
-                    line([fx + dx, 0.02, a], [fx + dx, 0.02, b], 0.035, NeonPalette.side(foot), alpha: alpha, glow: 0.6)
+                    let points = (0...count).map { SIMD3<Float>(fx + dx, 0.02, a + (b - a) * Float($0) / Float(count)) }
+                    polyline(points, 0.035, NeonPalette.side(foot), alpha: alpha, glow: 0.6)
                 }
             }
             sprites += limbSprites(foot == .left ? .shoeLeft : .shoeRight, at: [fx, 0.45, z], half: 0.4,

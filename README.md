@@ -5,7 +5,7 @@ Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáté
 
 A táncjátékban bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
-(az egyik lila, a másik türkiz), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
+(az egyik arany, a másik zöld), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
 a kezdésnél választott fokozat marad. A beállításokban bekapcsolható az automatikus szintváltás: ekkor, ha egy
 fokozat teljesül (az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
 A táncjáték első indításakor a játék megkérdezi, hányan vagytok és hogy hívnak titeket; később a főképernyőn, a „Ki táncol?”
@@ -21,11 +21,26 @@ véletlenül összerakott neon-retró világok. A sorrend minden játéknál má
 Minden tánc egy fényalagúttal és könnyű bemelegítéssel indul (32 ütés, ugrás és guggolás nélkül), utána jön az igazi
 tánc. YouTube-zenénél a játék élőben követi, hogy nyugodt, lendületes vagy csúcsponti részhez ért-e a zene: ehhez
 igazítja a mozdulatokat, és rövid átvezetővel új helyszínre visz. Közben sem kell várni, a mozdulatok végig jönnek.
-A pálya végig egyenletes sebességgel gördül.
+A pálya a zene részeihez igazítja a sebességét: nyugodt résznél lassabb, a refrénnél gyorsabb, és mindig simán vált.
 A dobok mintáját is élőben tanulja: mély ütésre inkább láb-, pergőre inkább kézmozdulat jön, és ahol van hely
 sűríteni, ott a hangsúlyos ütésekre kerülnek a mozdulatok.
 
-A pályán alakzatok jönnek szembe, oda, ahová a testrésznek kerülnie kell: a kerek a kézé, a szögletes a lábé, a nagy
+Egy zenét **elő is lehet készíteni**: a zene melletti **Előkészítés** gombbal (vagy az **Összes előkészítése** gombbal) a
+játék egyszer, halkan végighallgatja a YouTube-klipet, a saját fájlt pedig pár másodperc alatt elemzi. Ezután már a tánc
+elején tudja, hol jön a refrén, ezért a falak, a sebesség és az átvezetők pontosan a zenére esnek. Megszakításkor a már kész
+rész megmarad. Előkészítés nélkül is lehet játszani: ilyenkor élőben figyel, és a végén megjegyzi, amit hallott. Ha az
+előkészített ritmus elcsúszna a zenétől, játék közben magától élő figyelésre vált. Hang és kép soha nem kerül lemezre, csak
+számok, ide: `~/Library/Application Support/BeatMotion/terkepek`.
+
+Az út mellett **boombox** hangfalak lüktetnek az ütemre. Másodpercenként legfeljebb háromszor villannak, kis felületen; a macOS
+„Mozgás csökkentése” beállításánál csak lágyan.
+
+A pályán **hosszú akadályok** suhannak be: fal az egyik oldalon (állj a másikra, közben a szabad oldalon jönnek a feladatok), falak
+kétoldalt (állj középre), alacsony tömb (terpesz), gerenda (guggolj) és padlócsík (tartsd rajta a lábad). Az első néhánynál
+felirat és nyíl is mutatja, mit kell tenni. A türkiz mindig a bal, a rózsaszín mindig a jobb oldal; a kesztyűkön és a
+cipőkön B és J betű van.
+
+A pályán alakzatok is jönnek szembe, oda, ahová a testrésznek kerülnie kell: a kerek a kézé, a szögletes a lábé, a nagy
 dupla gyűrű a felsőtesté. Ugrani gát fölött, guggolni gerenda alatt, tappantani padlókockára kell. A játékos kezét és
 lábát világító kesztyű és cipő mutatja. Néha vicces alakzat (kacsa, fánk, polip…) érkezik, eltalálva 500 plusz pontot ér.
 
@@ -56,6 +71,9 @@ megmaradnak. Ha nincs, helyi (ad hoc) aláírás készül, és a macOS újra rá
 A kamerakép (a felismert drótvázzal) és a zene videója játék közben a fenti **Kamera** és **Videó** gombbal,
 a **K** és **V** billentyűvel vagy a beállításokban kapcsolható ki-be; a játék megjegyzi a választást.
 A kikapcsolt kamerakép mellett is figyeli a mozdulatokat, és a beálláskor mindig látszik.
+
+A beállítások **Kézpróba** gombja egy perc alatt megméri, hogyan ismeri fel a kamera a táncos mozdulatokat. Csak számokat ment, ide:
+`~/Library/Application Support/BeatMotion/tancproba.json`.
 
 ## Buborékbúvár
 
