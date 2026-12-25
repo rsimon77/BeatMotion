@@ -33,21 +33,12 @@ enum ClipAnalysis {
         while player.status == .loading { try? await Task.sleep(for: .milliseconds(100)) }
         guard player.status == .ready else { return log("Nem indult: \(player.status)") }
         log("\(player.title ?? "?"), \(Int(player.duration)) mp")
-        player.setVolume(6)
-        player.play()
-        if start > 0 {
-            // A YouTube csak elindított videóban tud megbízhatóan tekerni.
-            while !player.clock.isRunning { try? await Task.sleep(for: .milliseconds(100)) }
-            player.seek(to: start)
-            while (player.songTime ?? 0) < start || !player.clock.isRunning { try? await Task.sleep(for: .milliseconds(100)) }
-        }
+        _ = await ClipListener.start(player, at: start)
         guard let tap = try? SystemAudioTap(capacity: 1200) else { return log("Nem hallom a hangot.") }
 
         var grid: BeatGrid?, sound: SoundProfile?
         /// Reklám vagy pufferelés szakaszokra vágja a zenét; mindegyiket külön elemezzük.
-        func finishSegment() async {
-            guard let offset = lastOffset, let start = tap.snapshot().startHost, tap.duration > 12 else { return }
-            let buffer = tap.snapshot(), from = start + offset
+        func finishSegment(_ buffer: ListeningBuffer, from: Double) async {
             let found = await Task.detached {
                 (BeatAnalyzer.hear(samples: buffer.samples, sampleRate: buffer.sampleRate, startTime: from),
                  SoundProfile.analyze(samples: buffer.samples, sampleRate: buffer.sampleRate, bpm: 120))
@@ -61,21 +52,11 @@ enum ClipAnalysis {
             grid = grid.map { $0.spliced(with: part.grid, from: from) } ?? part.grid
             sound = sound ?? found.1
         }
-        var lastOffset: Double?, idle = 0
-        while player.status != .ended, (player.songTime ?? 0) < end ?? .infinity {
-            try? await Task.sleep(for: .milliseconds(200))
-            if case .failed(let message) = player.status { return log(message) }
-            guard player.clock.isRunning, let offset = player.clock.hostOffset else {
-                if lastOffset != nil { await finishSegment(); lastOffset = nil }
-                tap.reset()
-                idle += 1
-                if idle > 900 { return log("Három perce nem szól a zene, feladom.") }
-                continue
-            }
-            idle = 0
-            lastOffset = offset
-        }
-        if lastOffset != nil { await finishSegment() }
+        let outcome = await ClipListener.listen(to: player, tap: tap, until: end,
+                                                offset: { player.clock.isRunning ? player.clock.hostOffset : nil },
+                                                segment: { await finishSegment($0, from: $1) })
+        if case .failed(let message) = outcome { return log(message) }
+        if outcome == .gaveUp { return log("Három perce nem szól a zene, feladom.") }
 
         guard let grid = grid?.steadied() else { return log("Nem találtam ritmust.") }
         let library = Library()
