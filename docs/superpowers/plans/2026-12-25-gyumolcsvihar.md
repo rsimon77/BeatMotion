@@ -134,7 +134,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - `FruitMusic.loop(wave: Int) -> SoundCanvas` (112 BPM, 8 ütem, varrat nélkül ismételhető), `FruitEffects.canvas(for: FruitCue) -> SoundCanvas`, `@MainActor package final class FruitSound { init(); play(_ cue: FruitCue); wave(_ index: Int); stop() }`.
   - Tesztek: `mindenJelnekVanHangja`, `semmiNemTorzit` (csúcs ≤ 1,0), `aZeneVarratNelkulIsmetlodik`, `aHullamokZenejeKulonbozik`.
 
-- [ ] **7. Játékszabályok** *(a 3. és 4. után)*. `Sources/FruitCore/FruitGame.swift`, `Tests/FruitCoreTests/FruitGameTests.swift`.
+- [x] **7. Játékszabályok** *(a 3. és 4. után)*. `Sources/FruitCore/FruitGame.swift`, `Tests/FruitCoreTests/FruitGameTests.swift`.
   ```swift
   public enum FruitDifficulty: String, CaseIterable, Sendable { case easy, normal, hard } // interval, flight, radius
   public enum FruitEvent: Equatable, Sendable {
