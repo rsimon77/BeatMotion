@@ -173,12 +173,24 @@ extension DiveScene {
             return Diver(color: DiverColor.players[i], name: name(i), home: game.map.homes[i],
                          joints: pose.map { game.map.joints(of: $0, player: i) } ?? [:], limbs: pose.map { game.map.limbs(of: $0, player: i) } ?? [:])
         }
+        // A betömött meglepetés és ütésnyom pontja közös, ezért arany.
         targets = game.leaks.map {
-            Target(id: $0.id, center: $0.center, radius: game.radius, color: DiverColor.players[$0.player], isFoot: $0.isFoot,
-                   progress: $0.progress, age: game.now - $0.openedAt, limit: game.difficulty.groupTime)
+            Target(id: $0.id, center: $0.center, radius: $0.radius, color: $0.kind == .crack ? DiverColor.players[$0.player] : Theme.gold,
+                   isFoot: $0.isFoot, progress: $0.progress, age: game.now - $0.openedAt, limit: $0.limit, kind: $0.kind)
         }
         bursts = game.seals.map {
-            Burst(center: $0.leak.center, radius: game.radius, color: DiverColor.players[$0.leak.player], age: game.now - $0.time, points: $0.points)
+            Burst(center: $0.leak.center, radius: $0.leak.radius, color: $0.leak.kind == .crack ? DiverColor.players[$0.leak.player] : Theme.gold,
+                  age: game.now - $0.time, points: $0.points)
+        }
+        floods = game.floods.map {
+            Flood(id: $0.leak.id, center: $0.leak.center, radius: $0.leak.radius, age: game.now - $0.time)
+        }
+        if let attack = game.attack, !game.isLost {
+            if game.now < attack.hitsAt, game.isWaveRunning {
+                approach = Approach(spot: attack.spot, radius: game.radius * 1.5, progress: max(0, (game.now - attack.startedAt) / Dive.approach))
+            } else if game.now >= attack.hitsAt, game.now - attack.hitsAt < Self.shakeTime {
+                hitAge = game.now - attack.hitsAt
+            }
         }
         water = game.water
     }
