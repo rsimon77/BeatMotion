@@ -60,7 +60,7 @@ enum HoldPlanner {
         }
     }
 
-    /// A most jöhető fajták; a falak kétszer szerepelnek, mert gyakoribbak.
+    /// A most jöhető fajták; az oldalfalak többször szerepelnek, mert azoknál lépni is kell.
     private static func kinds(_ allowed: Set<Move>, after holds: [Hold], isWarmUp: Bool) -> [HoldKind] {
         let lastWall = holds.last { [.wallLeft, .wallRight, .wallBoth].contains($0.kind) }?.kind
         let walls: [HoldKind] = [.wallLeft, .wallRight, .wallBoth].filter { kind in
@@ -70,11 +70,12 @@ enum HoldPlanner {
             default: [.stepLeft, .stepRight]
             }
             // egy oldalfal után nem jöhet ugyanarra az oldalra
-            return needs.allSatisfy(allowed.contains) && (kind == .wallBoth || kind != lastWall)
+            return needs.allSatisfy(allowed.contains) && kind != lastWall && (kind != .wallBoth || lastWall != nil)
         }
         if isWarmUp { return walls.filter { $0 != .wallBoth } }
         let legs: [(HoldKind, Move)] = [(.block, .wideStance), (.beam, .squat), (.stripLeft, .stompLeft), (.stripRight, .stompRight)]
-        return walls + walls + legs.filter { allowed.contains($0.1) }.map(\.0)
+        let sides = walls.filter { $0 != .wallBoth }
+        return walls + sides + sides + legs.filter { allowed.contains($0.1) }.map(\.0)
     }
 
     private static let hands: Set<Move> = [.leftHandUp, .rightHandUp, .bothHandsUp, .clap, .clapUp, .punchLeft, .punchRight,
