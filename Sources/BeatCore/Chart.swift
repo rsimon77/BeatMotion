@@ -12,6 +12,8 @@ public struct Chart: Codable, Equatable, Sendable {
     public var difficulty: Difficulty
     public var seed: UInt64
     public var events: [ChartEvent]
+    /// Hosszú akadályok, kezdet szerint.
+    public var holds: [Hold] = []
 
     static let phraseBeats = 16.0
     /// A bemelegítés hossza: két frázis.

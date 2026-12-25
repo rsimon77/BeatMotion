@@ -15,8 +15,24 @@ struct SceneState {
         var isFunny = false
     }
 
+    /// Hosszú akadály a pályán.
+    struct Hold {
+        var id: Int
+        var kind: HoldKind
+        /// Zenei idő: az eleje és a vége ekkor ér a játékoshoz.
+        var start, end: Double
+        /// Kezdet ütésben.
+        var beat: Double
+        /// Éppen jó helyen áll a játékos.
+        var isGood = false
+        /// Az első alkalmakkor felirat és nyíl is mutatja.
+        var isLabelled = false
+    }
+
     struct Player {
         var id: PlayerID
+        /// Hosszú akadályok, időrendben.
+        var holds: [Hold] = []
         /// Időrendben; a renderelő maga szűr a látható tartományra.
         var events: [Event]
         /// Élő testhelyzet, `nil`, ha nem látszik.

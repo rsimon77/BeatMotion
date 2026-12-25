@@ -12,7 +12,7 @@ public struct SectionFollower: Sendable {
     }
 
     /// Egy dobütés: hirtelen erősödés a mély vagy a magas sávban.
-    public struct Hit: Equatable, Sendable {
+    public struct Hit: Codable, Equatable, Sendable {
         /// Zenei idő.
         public var time: Double
         public var isLow: Bool

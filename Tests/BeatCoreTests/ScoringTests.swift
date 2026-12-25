@@ -203,26 +203,3 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         #expect(Praise.streak(10) != nil && Praise.streak(11) == nil && Praise.streak(0) == nil)
     }
 }
-
-@Suite struct RoadTests {
-    /// Az út végig ugyanakkora sebességgel gördül, akkor is, ha az ütések nem egyenletesek.
-    @Test func theRoadRollsSteadily() {
-        let wobbly = (0..<200).map { Double($0) * 0.47 + ($0 % 3 == 0 ? 0.02 : 0) }
-        let road = Road(grid: BeatGrid(bpm: 128, anchors: wobbly, confidence: 1))
-        let steps = (0..<900).map { road.travel(at: Double($0 + 1) / 60) - road.travel(at: Double($0) / 60) }
-        #expect(steps.max()! - steps.min()! < 1e-9)
-    }
-
-    @Test func crossLinesArriveOnTheBeatWhenTheTempoIsSteady() {
-        let grid = BeatGrid(bpm: 128, anchors: [0.4], confidence: 1), road = Road(grid: grid, start: 30)
-        for beat in [40.0, 73, 120] {
-            let lines = road.travel(at: grid.time(atBeat: beat)) / Road.spacing
-            #expect(abs(lines - lines.rounded()) < 0.02 * beat / 40)
-        }
-    }
-
-    @Test func slowAndFastSongsStayPlayable() {
-        #expect(Road(grid: BeatGrid(bpm: 70, anchors: [0], confidence: 1)).speed == 11)
-        #expect(Road(grid: BeatGrid(bpm: 200, anchors: [0], confidence: 1)).speed == 15)
-    }
-}

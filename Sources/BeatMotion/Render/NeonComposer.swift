@@ -98,10 +98,12 @@ struct NeonComposer {
 
         var present: Set<Key> = []
         var items: [(z: Float, event: SceneState.Event, lane: Int, resolvedAt: Double?)] = []
+        let travelled = scene.road.travel(at: scene.songTime)
         for (lane, player) in players.enumerated() {
             for event in player.events {
                 let ahead = event.time - now
-                guard event.beat - scene.beat <= Road.previewBeats, ahead > -2.5 else { continue }
+                let distance = scene.road.travel(at: event.time) - travelled
+                guard event.beat - scene.beat <= Road.previewBeats, distance <= Road.visibleDistance, ahead > -2.5 else { continue }
                 let key = Key(player: player.id, id: event.id)
                 present.insert(key)
                 var resolvedAt: Double?
@@ -114,7 +116,7 @@ struct NeonComposer {
                     resolved[key] = resolvedAt
                 }
                 // az akadály megállás nélkül átfut a játékoson, és a kamera mellett tűnik el
-                let z = Highway.hitZ + Float(scene.road.speed * ahead)
+                let z = Highway.hitZ + Float(distance)
                 guard z > Highway.goneZ || event.outcome != .upcoming else { continue }
                 items.append((z, event, lane, resolvedAt))
             }
@@ -140,7 +142,7 @@ struct NeonComposer {
             }
             switch item.event.outcome {
             case .upcoming:
-                let entry = Float(min(1, max(0, Road.previewBeats - (item.event.beat - scene.beat))))
+                let entry = min(1, max(0, (Float(Road.visibleDistance) + Highway.hitZ - item.z) / 10))
                 draw(Look(alpha: entry, strength: 1 - 0.55 * smooth(Float((ahead - 0.15) / 2.2))))
             case .hit:
                 draw(Look(alpha: 1, strength: 1, flash: Float(exp(-age * 3)), age: Float(age), hit: true))

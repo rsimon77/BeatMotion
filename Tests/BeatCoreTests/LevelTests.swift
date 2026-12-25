@@ -112,15 +112,6 @@ import Testing
     }
 }
 
-@Suite struct FastRoadTests {
-    @Test func theRoadRushesWithTheMusic() {
-        // 128 BPM-en legalább 10 m/s, és minden akadály két ütemmel előbb feltűnik
-        let speed = Road(grid: BeatGrid(bpm: 128, anchors: [0], confidence: 1)).speed
-        #expect(speed >= 10)
-        #expect(Road.previewBeats == 8)
-    }
-}
-
 @Suite struct LoudnessTests {
     @Test func followsTheMusicWhateverTheVolume() {
         for volume: Float in [0.02, 0.6] {

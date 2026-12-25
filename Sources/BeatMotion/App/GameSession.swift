@@ -1,3 +1,4 @@
+import AppKit
 import BeatCore
 import Foundation
 import MotionKit
@@ -275,7 +276,8 @@ final class GameSession {
     private func startRound() {
         grid = song.grid ?? grid
         // az egész játékra szól, hogy a ritmus menet közbeni pontosítása se rántson az úton
-        road = Road(grid: grid, start: danceStart)
+        road = Road(origin: danceStart, difficulty: rounds.contains { $0.difficulty == .kids } ? .kids : .normal,
+                    isCalm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         levelBeats = []
         accentFollower = AccentFollower()
         announcement = nil
@@ -409,6 +411,7 @@ final class GameSession {
         }
         followDrums(at: time, host: host)
         guard let section = listener?.section, let current = rounds.first?.section, section != current else { return }
+        road.change(to: section, at: time)
         for i in rounds.indices {
             rounds[i].follow(section, now: time, grid: grid, duration: player.duration, seed: song.seed, jumping: settings.jumpingAllowed)
             players[i].judge = rounds[i].judge
