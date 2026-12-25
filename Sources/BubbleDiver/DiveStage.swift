@@ -16,7 +16,8 @@ struct DiveScene {
         var color: Color
         var name: String?
         var home: Double
-        var joints: [BeatCore.Joint: SIMD2<Double>] = [:]
+        /// A kamera által látott alak körvonala.
+        var outline: Outline?
         var limbs: [Limb: SIMD2<Double>] = [:]
     }
 
@@ -90,7 +91,7 @@ struct DiveScene {
     }
 }
 
-/// Az üvegkupola a tenger előtt, a játékosok neonfiguráival és a lékekkel.
+/// Az üvegkupola a tenger előtt, a játékosok sziluettjével és a lékekkel.
 struct DiveStage: View {
     let scene: @MainActor () -> DiveScene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -330,30 +331,23 @@ struct DiveStage: View {
             context.fill(Path(roundedRect: box, cornerRadius: 25), with: .color(DiverColor.deep.opacity(0.8)))
             context.draw(text, at: c)
         }
-        guard !diver.joints.isEmpty else { return }
-        func at(_ joint: BeatCore.Joint) -> CGPoint? { diver.joints[joint].map(view.point) }
-        var bones = Path()
-        for (a, b) in BeatCore.Joint.bones {
-            guard let from = at(a), let to = at(b) else { continue }
-            bones.move(to: from)
-            bones.addLine(to: to)
+        guard let outline = diver.outline else { return }
+        var shape = Path()
+        for loop in outline.loops where loop.count > 2 {
+            shape.addLines(loop.map(view.point))
+            shape.closeSubpath()
         }
-        // Sötét perem választja el a színes tengertől.
+        let box = shape.boundingRect
+        // Sötét perem választja el a színes tengertől; a fej felől világosabb.
         let line = { (width: Double) in StrokeStyle(lineWidth: view.scale * width, lineCap: .round, lineJoin: .round) }
-        context.stroke(bones, with: .color(DiverColor.deep.opacity(0.6)), style: line(0.21))
-        context.stroke(bones, with: .color(diver.color.opacity(0.4)), style: line(0.165))
-        context.stroke(bones, with: .color(diver.color), style: line(0.10))
-        context.stroke(bones, with: .color(.white.opacity(0.8)), style: line(0.03))
-        if let nose = at(.nose) {
-            // Búvársisak.
-            let r = view.scale * 0.22
-            context.fill(disc(nose, r * 1.18), with: .color(DiverColor.deep.opacity(0.6)))
-            context.fill(disc(nose, r), with: .color(DiverColor.deep.opacity(0.55)))
-            glow(context, disc(nose, r), diver.color, width: view.scale * 0.045)
-            var shine = Path()
-            shine.addArc(center: nose, radius: r * 0.7, startAngle: .degrees(200), endAngle: .degrees(255), clockwise: false)
-            context.stroke(shine, with: .color(.white.opacity(0.85)), style: line(0.035))
-        }
+        context.stroke(shape, with: .color(DiverColor.deep.opacity(0.55)), style: line(0.13))
+        context.fill(shape, with: .color(DiverColor.deep.opacity(0.55)), style: FillStyle(eoFill: true))
+        context.fill(shape, with: .linearGradient(Gradient(colors: [diver.color.opacity(0.8), diver.color.opacity(0.42)]),
+                                                  startPoint: CGPoint(x: 0, y: box.minY), endPoint: CGPoint(x: 0, y: box.maxY)),
+                     style: FillStyle(eoFill: true))
+        context.stroke(shape, with: .color(diver.color.opacity(0.4)), style: line(0.09))
+        context.stroke(shape, with: .color(diver.color), style: line(0.045))
+        context.stroke(shape, with: .color(.white.opacity(0.85)), style: line(0.014))
     }
 
     private func limbs(_ context: GraphicsContext, _ diver: DiveScene.Diver, _ view: StageView) {

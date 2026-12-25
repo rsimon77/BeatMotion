@@ -17,14 +17,15 @@ package struct DiverView: View {
         DiverLayout(model: model, phase: model.phase, cameraStatus: model.camera.status, needsStepBack: model.needsStepBack, scene: scene, leave: leave)
             .preferredColorScheme(.dark)
             .keepsDisplayAwake()
+            .onAppear { model.enter() }
     }
 
     private func scene() -> DiveScene {
         switch model.phase {
-        case .diving(let game): return DiveScene(game, poses: model.poses, name: model.name)
+        case .diving(let game): return DiveScene(game, poses: model.poses, outlines: model.outlines, name: model.name)
         case .trial(let trial):
             model.noteDrawn()
-            return DiveScene(trial, spaces: model.spaces, poses: model.poses)
+            return DiveScene(trial, spaces: model.spaces, poses: model.poses, outlines: model.outlines)
         default: return DiveScene()
         }
     }
@@ -37,6 +38,17 @@ struct DiverLayout: View {
     var needsStepBack = false
     let scene: @MainActor () -> DiveScene
     var leave: () -> Void = {}
+
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    /// A kupolának úszó állat ugyanoda ér, ahol a repedés nyílik.
+    private func visitor(in size: CGSize) -> OceanVisitor? {
+        guard case .diving(let game) = phase, let attack = game.attack, size.width > 0, size.height > 0 else { return nil }
+        let p = StageView(size: size, players: game.map.homes.count).point(attack.spot)
+        // A játék órája a kameráé, az pedig a gép közös órája; állóképen a pillanathoz mérünk.
+        return OceanVisitor(animal: attack.animal, spot: CGPoint(x: p.x / size.width, y: p.y / size.height), side: attack.side,
+                            hitsAt: attack.hitsAt - (isSnapshot ? game.now : 0))
+    }
 
     private var isPlaying: Bool {
         switch phase {
@@ -52,7 +64,7 @@ struct DiverLayout: View {
     var body: some View {
         ZStack {
             // Játék közben kicsit sötétebb, hogy a lékek és a figurák kiemelkedjenek.
-            OceanStage(light: isPlaying ? 0.62 : 0.8)
+            GeometryReader { OceanStage(light: isPlaying ? 0.62 : 0.8, visitor: visitor(in: $0.size)) }.ignoresSafeArea()
             if isPlaying { DiveStage(scene: scene) }
             if isCameraNeeded, cameraStatus == .denied || cameraStatus == .missing {
                 noCamera
@@ -141,7 +153,7 @@ struct DiverLayout: View {
         VStack(spacing: 24) {
             Text(needsStepBack ? "Lépj hátrébb!" : "Állj be, és maradj nyugton!").font(Theme.display(54))
             Text(needsStepBack ? "A lábad nem látszik a képen." : "Kezek a test mellett.").font(Theme.body(30))
-            CameraPanel(camera: model.camera, colors: Array(DiverColor.players.prefix(progress.count)))
+            CameraPanel(camera: model.camera, colors: Array(DiverColor.players.prefix(progress.count)), outlines: model.outlines)
                 .frame(maxWidth: 1000, maxHeight: 580)
             HStack(spacing: 40) {
                 ForEach(progress.indices, id: \.self) { i in
@@ -197,7 +209,7 @@ struct DiverLayout: View {
 
     /// Fent középen, ahová sem lék, sem láb nem kerül.
     private var camera: some View {
-        CameraPanel(camera: model.camera, colors: Array(DiverColor.players.prefix(model.playerCount))).frame(width: 220)
+        CameraPanel(camera: model.camera, colors: Array(DiverColor.players.prefix(model.playerCount)), outlines: model.outlines).frame(width: 220)
     }
 
     private func announcement(_ game: Dive) -> some View {

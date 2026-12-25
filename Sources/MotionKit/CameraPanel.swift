@@ -19,22 +19,34 @@ package struct Placeholder: View {
 package struct CameraPanel: View {
     let camera: CameraController
     let colors: [Color]
+    let outlines: [Outline?]?
     @Environment(\.isSnapshot) private var isSnapshot
 
-    package init(camera: CameraController, colors: [Color]) {
+    /// - Parameter outlines: játékosonként a sziluett; ha meg van adva, a csontváz helyett ez látszik.
+    package init(camera: CameraController, colors: [Color], outlines: [Outline?]? = nil) {
         self.camera = camera
         self.colors = colors
+        self.outlines = outlines
     }
 
     package var body: some View {
         ZStack {
             if isSnapshot {
                 Placeholder(text: "Kamerakép")
-                Skeletons(poses: Self.samplePoses(count: colors.count), aspect: 16 / 9, colors: colors)
+                let samples = Self.samplePoses(count: colors.count)
+                if outlines == nil {
+                    Skeletons(poses: samples, aspect: 16 / 9, colors: colors)
+                } else {
+                    Silhouettes(outlines: samples.map(BodyShape.outline), aspect: 16 / 9, colors: colors)
+                }
             } else {
                 Color.black
                 CameraPreview(session: camera.session, isRunning: camera.status == .running)
-                Skeletons(poses: camera.poses, aspect: aspect, colors: colors)
+                if let outlines {
+                    Silhouettes(outlines: outlines, aspect: aspect, colors: colors)
+                } else {
+                    Skeletons(poses: camera.poses, aspect: aspect, colors: colors)
+                }
             }
         }
         .aspectRatio(isSnapshot ? 16 / 9 : aspect, contentMode: .fit)
@@ -61,6 +73,26 @@ package struct CameraPanel: View {
                 .rightHip: (0.05, 0.43), .rightKnee: (0.07, 0.26), .rightAnkle: (0.08, 0.09),
             ]
             return BodyPose(time: 0, points: shape.mapValues { [x + $0.0, $0.1] })
+        }
+    }
+}
+
+private struct Silhouettes: View {
+    let outlines: [Outline?]
+    let aspect: Double
+    let colors: [Color]
+
+    var body: some View {
+        Canvas { context, size in
+            for (outline, color) in zip(outlines, colors) {
+                var shape = Path()
+                for loop in outline?.loops ?? [] where loop.count > 2 {
+                    shape.addLines(loop.map { CGPoint(x: $0.x / aspect * size.width, y: (1 - $0.y) * size.height) })
+                    shape.closeSubpath()
+                }
+                context.fill(shape, with: .color(color.opacity(0.45)), style: FillStyle(eoFill: true))
+                context.stroke(shape, with: .color(color), style: StrokeStyle(lineWidth: max(2, size.width / 200), lineJoin: .round))
+            }
         }
     }
 }

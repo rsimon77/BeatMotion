@@ -61,8 +61,8 @@ struct DiverModelTests {
             let time = Double(step) / 30
             model.frame((0..<players).map { body(x: players == 1 ? 0.9 : 0.55 + 0.7 * Double($0), time) }, time)
             if case .diving(let game) = model.phase {
-                let scene = DiveScene(game, poses: model.poses, name: model.name)
-                #expect(scene.divers.count == players && scene.divers.allSatisfy { !$0.joints.isEmpty })
+                let scene = DiveScene(game, poses: model.poses, outlines: model.outlines, name: model.name)
+                #expect(scene.divers.count == players && scene.divers.allSatisfy { $0.outline?.loops.isEmpty == false })
                 #expect(scene.targets.count == game.leaks.count)
                 sawLeak = sawLeak || !scene.targets.isEmpty
             }

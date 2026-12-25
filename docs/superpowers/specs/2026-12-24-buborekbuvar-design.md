@@ -86,7 +86,7 @@ A méret sugár, a figura világában mérve, ahol a figura kb. 2,2 m magas. Já
 ## Kép és hang
 
 - Az üvegkupolán túl részletgazdag, élethű, mozgó tenger látszik: korallok, tengerifű, halrajok, delfinek, bálna, teknősök, ráják, medúzák. A figurák és a lékek neonszínűek, a BeatMotion betűivel. Három helyszín: korallzátony, hajóroncs, mélytenger. Körönként másik.
-- A figura csontvázból rajzolt, vastag neonalak, világító kezekkel és lábakkal. A lassabb kamerás körvonal nem kell hozzá. A kamerakép kis ablakban látható, kikapcsolható.
+- A figura a játékos valódi, a kamera által felismert sziluettje a saját színével kitöltve, világító kezekkel és lábakkal. A lassabb maszkot a friss testhelyzet mozgatja tovább, így nem marad le a mozdulatról. Ha épp nincs maszk, a testhelyzetből készült emberalak látszik, sosem pálcikafigura. A lékek betömését továbbra is a kéz és a láb felismert helye dönti el. A kamerakép kis ablakban látható, kikapcsolható.
 - A kéz-lék kerek, tenyérjellel, a láb-lék szélesebb, cipőjellel, így szín nélkül is felismerhető.
 - Saját, kódból készült zene és hangok, a hullámokkal gyorsulva. YouTube-zene az első változatban nincs. **(döntésem)**
 - Villogás nincs. A mozgáscsökkentés beállítását követi.

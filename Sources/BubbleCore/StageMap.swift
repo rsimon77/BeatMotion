@@ -27,10 +27,10 @@ public struct StageMap: Sendable {
         stretch = home / (apart / 2)
     }
 
-    /// Az ízületek a színpadon, méterben.
-    public func joints(of pose: BodyPose, player: Int) -> [Joint: SIMD2<Double>] {
-        guard let shift = shift(pose, player) else { return [:] }
-        return pose.points.mapValues { spaces[player].figure($0) + [shift, 0] }
+    /// A `pose` testhelyzetű játékos körvonala a színpadon, méterben.
+    public func outline(_ outline: Outline, of pose: BodyPose, player: Int) -> Outline {
+        guard let shift = shift(pose, player) else { return Outline(loops: []) }
+        return Outline(loops: outline.loops.map { $0.map { spaces[player].figure($0) + [shift, 0] } })
     }
 
     public func limbs(of pose: BodyPose, player: Int) -> [Limb: SIMD2<Double>] {

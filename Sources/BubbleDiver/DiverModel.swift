@@ -1,4 +1,3 @@
-import AppKit
 import BeatCore
 import BubbleCore
 import MotionKit
@@ -19,7 +18,7 @@ package final class DiverModel {
         case trialDone(TrialReport)
     }
 
-    private(set) var phase = Phase.start
+    private(set) var phase = Phase.start { didSet { updateMusic() } }
     /// Kamerapróba megy, nem játék.
     private(set) var isTrial = false
     var playerCount: Int { didSet { defaults?.set(playerCount, forKey: "buborek.jatekosok") } }
@@ -33,6 +32,9 @@ package final class DiverModel {
     /// Játékosonként a legutóbbi testhelyzet és a hozzá tartozó átszámítás.
     @ObservationIgnored private(set) var poses: [BodyPose?] = []
     @ObservationIgnored private(set) var spaces: [BodySpace?] = []
+    @ObservationIgnored private var silhouettes = DiverOutlines()
+    /// Csak akkor van, amikor a játék a képernyőn látszik.
+    @ObservationIgnored private var sound: DiveSound?
     @ObservationIgnored private var hasLegs: [Bool] = []
     @ObservationIgnored private let cameraID: String?
     @ObservationIgnored private let defaults: UserDefaults?
@@ -41,9 +43,6 @@ package final class DiverModel {
     @ObservationIgnored private var standingSince: Double?
     @ObservationIgnored private var latencies: [Double] = []
     @ObservationIgnored private var lastDrawn = 0.0
-    @ObservationIgnored private let pop = NSSound(named: "Pop")
-    @ObservationIgnored private let dive = NSSound(named: "Submarine")
-    @ObservationIgnored private let end = NSSound(named: "Hero")
 
     /// Ennyi ideig várunk a lábakra; utána nélkülük is indul, a hiányuk a mérésben látszik.
     private static let patience = 8.0
@@ -62,8 +61,28 @@ package final class DiverModel {
     /// Egy játékosnál a kamera nem tudja, melyikük az, ezért csak kettőnél írjuk ki.
     func name(_ player: Int) -> String? { playerCount == 2 && names.count == 2 ? names[player] : nil }
 
+    /// Játékosonként a sziluett a kamera koordinátáiban.
+    var outlines: [Outline?] { silhouettes.current }
+
+    /// Megjelent a képernyőn: innentől szól.
+    func enter() {
+        guard sound == nil else { return }
+        sound = DiveSound()
+        updateMusic()
+    }
+
+    private func updateMusic() {
+        guard let sound else { return }
+        switch phase {
+        case .diving(let game) where game.isLost: sound.music(nil)
+        case .diving(let game): sound.music([.wave1, .wave2, .wave3][min(2, game.wave)])
+        default: sound.music(.calm)
+        }
+    }
+
     func start(isTrial: Bool = false) {
         prepare(isTrial: isTrial)
+        camera.silhouettesEnabled = true
         camera.onPoses = { [weak self] poses, time in self?.frame(poses, time) }
         if camera.status != .running { Task { await camera.start(deviceID: cameraID) } }
     }
@@ -75,6 +94,7 @@ package final class DiverModel {
         collectors = Array(repeating: CalibrationCollector(), count: playerCount)
         poses = Array(repeating: nil, count: playerCount)
         spaces = Array(repeating: nil, count: playerCount)
+        silhouettes = DiverOutlines()
         hasLegs = Array(repeating: false, count: playerCount)
         standingSince = nil
         latencies = []
@@ -84,12 +104,20 @@ package final class DiverModel {
     }
 
     func backToStart() {
-        close()
+        stopCamera()
         phase = .start
     }
 
+    /// Kilépés a játékból.
     package func close() {
+        stopCamera()
+        sound?.stop()
+        sound = nil
+    }
+
+    private func stopCamera() {
         camera.onPoses = nil
+        camera.silhouettesEnabled = false
         camera.stop()
     }
 
@@ -104,32 +132,26 @@ package final class DiverModel {
 
     func frame(_ found: [BodyPose], _ time: Double) {
         poses = tracker.assign(found, time: time)
+        silhouettes.update(poses, found: found, frame: camera.silhouettes, time: time)
         switch phase {
         case .standing: stand(time)
         case .trial(var trial):
             let hits = trial.hits
             trial.add(poses, time: time)
-            if trial.hits > hits { play(pop) }
+            if trial.hits > hits { sound?.play(.seal) }
             if trial.isFinished { finish(trial) } else { phase = .trial(trial) }
         case .diving(var game):
-            let sealed = game.sealed, wasRunning = game.isWaveRunning
+            let old = game
             game.add(poses, time: time)
-            if game.sealed > sealed { play(pop) }
-            if game.isWaveRunning, !wasRunning { play(dive) }
+            if let sound { DiveCue.cues(from: old, to: game).forEach(sound.play) }
             if game.isFinished {
-                play(end)
                 phase = .result(game)
-                close()
+                stopCamera()
             } else {
                 phase = .diving(game)
             }
         case .start, .result, .trialDone: break
         }
-    }
-
-    private func play(_ sound: NSSound?) {
-        sound?.stop()
-        sound?.play()
     }
 
     private func stand(_ time: Double) {
@@ -160,18 +182,20 @@ package final class DiverModel {
         let sorted = latencies.sorted()
         let report = trial.report(latency: sorted.isEmpty ? nil : sorted[sorted.count / 2], swaps: swaps)
         phase = .trialDone(report)
-        close()
+        stopCamera()
         TrialLog.append(report, records: trial.records, players: playerCount)
     }
 }
 
 /// A szabályok állása → rajz.
 extension DiveScene {
-    init(_ game: Dive, poses: [BodyPose?], name: (Int) -> String?) {
+    init(_ game: Dive, poses: [BodyPose?], outlines: [Outline?], name: (Int) -> String?) {
         divers = game.map.homes.indices.map { i in
             let pose = poses.indices.contains(i) ? poses[i] : nil
+            let outline = outlines.indices.contains(i) ? outlines[i] : nil
             return Diver(color: DiverColor.players[i], name: name(i), home: game.map.homes[i],
-                         joints: pose.map { game.map.joints(of: $0, player: i) } ?? [:], limbs: pose.map { game.map.limbs(of: $0, player: i) } ?? [:])
+                         outline: pose.flatMap { pose in outline.map { game.map.outline($0, of: pose, player: i) } },
+                         limbs: pose.map { game.map.limbs(of: $0, player: i) } ?? [:])
         }
         // A betömött meglepetés és ütésnyom pontja közös, ezért arany.
         targets = game.leaks.map {
@@ -195,12 +219,12 @@ extension DiveScene {
         water = game.water
     }
 
-    init(_ trial: Trial, spaces: [BodySpace?], poses: [BodyPose?]) {
+    init(_ trial: Trial, spaces: [BodySpace?], poses: [BodyPose?], outlines: [Outline?]) {
         for i in trial.circles.indices {
             let home = trial.circles.count < 2 ? 0 : i == 0 ? -1.45 : 1.45, color = DiverColor.players[i]
             var diver = Diver(color: color, home: home)
             if let pose = poses[i], let space = spaces[i] {
-                diver.joints = pose.points.mapValues { space.figure($0) + [home, 0] }
+                diver.outline = outlines[i].map { Outline(loops: $0.loops.map { $0.map { space.figure($0) + [home, 0] } }) }
                 diver.limbs = space.limbs(of: pose).mapValues { $0 + [home, 0] }
             }
             divers.append(diver)

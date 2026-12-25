@@ -368,3 +368,12 @@ import Testing
         #expect(game.dive.water < high)
     }
 }
+
+private extension StageMap {
+    /// Az ízületek ugyanúgy kerülnek a színpadra, mint a körvonal pontjai.
+    func joints(of pose: BodyPose, player: Int) -> [Joint: SIMD2<Double>] {
+        let keys = Array(pose.points.keys)
+        let placed = outline(Outline(loops: [keys.map { pose[$0]! }]), of: pose, player: player)
+        return Dictionary(uniqueKeysWithValues: zip(keys, placed.loops[0]))
+    }
+}

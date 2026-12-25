@@ -73,7 +73,7 @@ A terve: `docs/superpowers/specs/2026-12-24-buborekbuvar-design.md`.
 
 ## Engedélyek
 
-- **Kamera:** a mozdulatok felismeréséhez és a játékosok neon körvonalához a jobb alsó sarokban. A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
+- **Kamera:** a mozdulatok felismeréséhez és a játékosok sziluettjéhez (a táncjátékban a jobb alsó sarokban, a Buborékbúvárban maga a búvár). A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
 - **Rendszerhang rögzítése:** csak YouTube-zenénél, a ritmus felismeréséhez. A hang sem kerül mentésre.
 
 Ha véletlenül letiltottad: Rendszerbeállítások → Adatvédelem és biztonság → Kamera, illetve

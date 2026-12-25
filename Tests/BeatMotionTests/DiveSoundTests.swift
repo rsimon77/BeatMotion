@@ -212,3 +212,11 @@ private func brightness(_ samples: [Float]) -> Double {
         #expect(Self.idle[(index + 1)...].allSatisfy { $0.cues.isEmpty })
     }
 }
+
+struct DiveSoundPlaybackTests {
+    /// Lejátszás nélkül: a rendszer lejátszója elfogadja az elkészült hangokat.
+    @Test(arguments: DiveCue.allCases) func aLejatszoBetolti(cue: DiveCue) throws {
+        let player = try AVAudioPlayer(data: DiveCue.render(cue).wav(sampleRate: DiveMusic.sampleRate))
+        #expect(player.duration > 0.05 && player.numberOfChannels == 2)
+    }
+}

@@ -7,7 +7,7 @@ import Testing
 /// Az új szabályok rajza: a valódi merülést egy bábu viszi a kívánt állásig.
 @MainActor
 struct DiveSceneTests {
-    private func scene(_ game: Dive) -> DiveScene { DiveScene(game, poses: [], name: { _ in nil }) }
+    private func scene(_ game: Dive) -> DiveScene { DiveScene(game, poses: [], outlines: [], name: { _ in nil }) }
 
     /// Aki mindent betöm, csak a meglepetést hagyja.
     private func game(_ players: Int = 2, seed: UInt64 = 11, difficulty: DiveDifficulty = .easy,

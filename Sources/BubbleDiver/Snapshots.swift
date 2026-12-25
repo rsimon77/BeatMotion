@@ -31,8 +31,9 @@ package enum BubbleSnapshots {
         }
         func show(_ dive: Dive, _ moves: [Move] = [.clap, .wideStance]) -> AnyView {
             let players = dive.map.homes.count
+            let poses = (0..<players).map { sample(NeonFigure(moves[$0 % moves.count]), x: x($0, players), 0) }
             return layout(.diving(dive), players: players,
-                          scene: DiveScene(dive, poses: (0..<players).map { sample(NeonFigure(moves[$0 % moves.count]), x: x($0, players), 0) },
+                          scene: DiveScene(dive, poses: poses, outlines: poses.map(outline),
                                            name: { players == 2 ? ["Anna", "Bence"][$0] : nil }))
         }
         // Minden harmadik léket kihagyja, az ütésnyomot nem.
@@ -107,6 +108,12 @@ package enum BubbleSnapshots {
         return BodyPose(time: time, points: points)
     }
 
+    /// Kamera nélkül a testhelyzetből készült emberalak; képmagasság-egységben számol, a minta viszont méterben van.
+    private static func outline(_ pose: BodyPose) -> Outline {
+        let shape = BodyShape.outline(of: BodyPose(time: 0, points: pose.points.mapValues { $0 * 0.4 }))
+        return Outline(loops: shape.loops.map { $0.map { $0 / 0.4 } })
+    }
+
     /// Valódi játék egy bábuval: azt tömi be, amit a `touches` enged, amíg az `until` nem teljesül.
     static func dive(_ players: Int, _ difficulty: DiveDifficulty, seed: UInt64 = 11,
                      touches: (Dive, Dive.Leak) -> Bool, until: (Dive) -> Bool) -> Dive {
@@ -138,6 +145,7 @@ package enum BubbleSnapshots {
         let spaces = [space(0), space(0)]
         var trial = Trial(spaces: spaces, start: 0, seed: 5)
         for i in 1...160 { trial.add(Array(repeating: sample(.neutral, x: 0, Double(i) / 30), count: 2), time: Double(i) / 30) }
-        return (trial, DiveScene(trial, spaces: spaces, poses: [Move.leftHandUp, .wideStance].map { sample(NeonFigure($0), x: 0, 0) }))
+        let poses = [Move.leftHandUp, .wideStance].map { sample(NeonFigure($0), x: 0, 0) }
+        return (trial, DiveScene(trial, spaces: spaces, poses: poses, outlines: poses.map(outline)))
     }
 }
