@@ -67,6 +67,8 @@ package final class FruitDemo {
         let cut = Self.cuts.map { abs(time - $0) }.min()!
         let phase: FruitModel.Phase
         var scene = FruitScene(place: model.place)
+        // Az eredmény a játék végi fényben marad, mint élőben.
+        model.restMood = time >= Self.cuts[3] ? frames.last!.show.mood(at: frames.last!.game.time) : 0
         if time < Self.cuts[0] {
             phase = .start
         } else if time >= Self.cuts[3] {
@@ -81,10 +83,21 @@ package final class FruitDemo {
             .environment(\.demoFrame, DemoFrame(time: time)))
     }
 
-    private func index(at time: Double) -> Int {
+    /// A játékrészletek jelzései a videó idejével.
+    var cueTimes: [(time: Double, cue: FruitCue)] {
+        var result: [(time: Double, cue: FruitCue)] = []
+        for i in Int(Self.cuts[0] * FrameRecorder.rate)..<Int(Self.cuts[3] * FrameRecorder.rate) {
+            let time = Double(i) / FrameRecorder.rate
+            result += frames[index(at: time)].cues.map { (time, $0) }
+        }
+        return result
+    }
+
+    func index(at time: Double) -> Int {
         let part = max(0, Self.cuts.lastIndex { time >= $0 } ?? 0)
         let game = Self.windows[min(part, 2)] + (time - Self.cuts[min(part, 2)])
-        return frames.firstIndex { $0.game.time >= game } ?? frames.count - 1
+        // A `frames[k]` ideje k képkocka, lebegőpontos hibával: kerekítve pontos, `>=` összevetéssel billegne.
+        return min(frames.count - 1, max(0, Int((game * FrameRecorder.rate).rounded())))
     }
 
     package func sound() -> StereoSound {
@@ -103,13 +116,7 @@ package final class FruitDemo {
             rendered[cue] = sound
             mix.add(sound, at: time, gain: 0.5)
         }
-        var last = -1
-        for i in Int(Self.cuts[0] * FrameRecorder.rate)..<Int(Self.cuts[3] * FrameRecorder.rate) {
-            let time = Double(i) / FrameRecorder.rate, now = index(at: time)
-            // Vágásnál az ugrást átugorjuk.
-            if now == last + 1 { frames[now].cues.forEach { play($0, at: time) } }
-            last = now
-        }
+        for (time, cue) in cueTimes { play(cue, at: time) }
         play(.finish, at: Self.cuts[3])
         return mix.normalized
     }

@@ -43,9 +43,9 @@ package struct FruitScene {
     static let moodTime = 3.0
 
     /// A háttér `mood` értéke `elapsed` másodperccel a `from` → `to` hullámváltás után, lágy indulással és érkezéssel.
-    package static func mood(from: Int, to: Int, elapsed: Double) -> Double {
+    package static func mood(from: Double, to: Double, elapsed: Double) -> Double {
         let t = min(1, max(0, elapsed / moodTime))
-        let start = Double(min(2, max(0, from))), end = Double(min(2, max(0, to)))
+        let start = min(2, max(0, from)), end = min(2, max(0, to))
         return start + (end - start) * t * t * (3 - 2 * t)
     }
 }

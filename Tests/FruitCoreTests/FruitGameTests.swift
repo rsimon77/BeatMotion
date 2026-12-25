@@ -3,13 +3,22 @@ import Testing
 @testable import FruitCore
 
 /// Gépi játékos: valódi testhelyzeteket ad a játéknak, 30 kép/mp.
-/// A kéz és a láb csak suhintás közben látszik, így az odavezető út nem ütés.
+/// A kéz és a láb a test mellett nyugszik. Suhintás előtt egy kicsit eltűnik, így az odavezető út nem ütés.
 private struct Bot {
     var game: FruitGame
     let stage: StageMap, players: Int
     private(set) var clock = 100.0
     /// Aki nincs benne, azt nem látja a kamera.
     var visible: Set<Int>
+    /// Ezeket a végtagokat nem látja a kamera, amíg nem mozdulnak.
+    var hidden: Set<Limb> = []
+    /// Ilyenkor a csípő nem látszik.
+    var hipless = false
+    /// Mikor mozgott utoljára a végtag: utána ennyi ideig nem jelenik meg a nyugalmi helyén.
+    private var used: [Int: [Limb: Double]] = [:]
+    private static let settle = 0.28
+    private static let rest: [Limb: SIMD2<Double>] = [.leftHand: [-0.45, 0.9], .rightHand: [0.45, 0.9],
+                                                     .leftFoot: [-0.2, 0.1], .rightFoot: [0.2, 0.1]]
     private(set) var events: [FruitEvent] = []
     /// Minden valaha kiadott gyümölcs, a kiadás sorrendjében, és a hulláma.
     private(set) var launched: [(fruit: Fruit, wave: Int)] = []
@@ -34,7 +43,16 @@ private struct Bot {
             guard visible.contains(player) else { return nil }
             let home = stage.homes[player]
             var points: [Joint: SIMD2<Double>] = [.root: image([home, 1.12]), .neck: image([home, 1.84])]
-            for (limb, p) in limbs[player] ?? [:] { points[limb.joint] = image(p) }
+            let moving = limbs[player] ?? [:]
+            for limb in moving.keys { used[player, default: [:]][limb] = clock }
+            for (limb, offset) in Self.rest {
+                if let p = moving[limb] {
+                    points[limb.joint] = image(p)
+                } else if !hidden.contains(limb), clock - (used[player]?[limb] ?? 0) > Self.settle {
+                    points[limb.joint] = image([home + offset.x, offset.y])
+                }
+            }
+            if hipless { points[.root] = nil }
             return BodyPose(time: clock, points: points)
         }
         game.add(poses, time: clock)
@@ -48,8 +66,18 @@ private struct Bot {
         for _ in 0..<Int((seconds * 30).rounded()) { frame() }
     }
 
+    /// A nyugvó végtag eltűnik annyi időre, hogy a következő helyén ne számítson ütésnek az odavezető út.
+    mutating func lift(_ limb: Limb, player: Int = 0) {
+        guard !hidden.contains(limb), clock - (used[player]?[limb] ?? 0) > Self.settle else { return }
+        for _ in 0..<7 {
+            used[player, default: [:]][limb] = clock + 1.0 / 30
+            frame()
+        }
+    }
+
     /// Vízszintes suhintás a `point` körül, utána annyi szünet, hogy a követés újrainduljon.
     mutating func swipe(_ limb: Limb, player: Int = 0, at point: (Bot) -> SIMD2<Double>) {
+        lift(limb, player: player)
         for step in 0..<4 {
             let p = point(self) + [(Double(step) - 1.5) * 0.2, 0]
             frame([player: [limb: p]])
@@ -211,6 +239,8 @@ private struct Bot {
 
     @Test func egyedulHaromUtesKell() {
         var bot = Bot()
+        // A dinnye csak a hullám végéig lebeg: a kezek ne nyugodjanak a test mellett, hogy a suhintások ne várjanak.
+        bot.hidden = [.leftHand, .rightHand]
         bot.play(until: Self.hasGiant)
         hitGiant(&bot, player: 0)
         hitGiant(&bot, player: 0)
@@ -349,21 +379,116 @@ private struct Bot {
         func shake(_ bot: inout Bot, frames: Int) {
             for step in 0..<frames { bot.frame([0: [.rightHand: [step % 4 < 2 ? -0.15 : 0.15, 1.7]]]) }
         }
+        bot.lift(.rightHand)
         shake(&bot, frames: 20)
         // Egy helyben megáll (lassú képkockák), aztán újra ráz.
         for _ in 0..<12 { bot.frame([0: [.rightHand: [0, 1.7]]]) }
         shake(&bot, frames: 20)
-        // Söprés közben egy képkockára kiesik a csukló.
-        for x in [-0.4, -0.2, nil, 0.2, 0.4] {
-            bot.frame(x.map { [0: [.rightHand: [$0, 1.7]]] } ?? [:])
-        }
         #expect(bot.game.giantHits == [1])
         #expect(bot.events.count { $0 == .giantHit(player: 0) } == 1)
+
+        // Hosszú söprés, közben egy képkockára kiesik a csukló: ez is egy ütés.
+        var swept = Bot()
+        swept.play(until: Self.hasGiant)
+        swept.lift(.rightHand)
+        swept.hidden = [.rightHand]
+        for x in [-0.6, -0.4, -0.2, nil, 0.2, 0.4, 0.6] {
+            swept.hidden = x == nil ? [.rightHand] : []
+            swept.frame(x.map { [0: [.rightHand: [$0, 1.7]]] } ?? [:])
+        }
+        #expect(swept.game.giantHits == [1])
+        #expect(swept.events.count { $0 == .giantHit(player: 0) } == 1)
+    }
+
+    /// A hosszú, 0,5 mp-nél tovább tartó söprés akkor is egy ütés, ha közben akadozik a felismerés.
+    @Test(arguments: Hiccup.allCases, [2.2, 2.6, 3.2]) func aHosszuSopresEgyUtes(hiccup: Hiccup, speed: Double) {
+        var bot = Bot()
+        bot.play(until: Self.hasGiant)
+        bot.lift(.rightHand)
+        let step = speed / 30, count = Int(1.7 / step)
+        for i in 0...count {
+            var x = -0.85 + Double(i) * step
+            switch hiccup {
+            case .none: break
+            case .hips: bot.hipless = i % 7 == 6
+            // Minden hatodik kép az előző ismétlése.
+            case .stall: if i % 6 == 5 { x -= step }
+            case .noise: x += i % 2 == 0 ? 0.02 : -0.02
+            }
+            bot.frame([0: [.rightHand: [x, 1.7]]])
+        }
+        #expect(bot.events.count { $0 == .giantHit(player: 0) } == 1)
+    }
+
+    enum Hiccup: CaseIterable { case none, hips, stall, noise }
+
+    /// Mellmagasságban, fel-le csapkodó kézzel is szétrobban a dinnye: nem kell a körből kivinni a kezet.
+    @Test(arguments: [1, 2], [false, true]) func aTermeszetesCsapkodasSzetrobbantja(players: Int, jumpy: Bool) {
+        var bot = Bot(players: players)
+        bot.play(until: Self.hasGiant)
+        for player in 0..<players { for limb in [Limb.leftHand, .rightHand] { bot.lift(limb, player: player) } }
+        for step in 0..<180 {
+            // Fél periódus 0,3 mp: simán, illetve ugrásszerűen.
+            let phase = Double(step % 18) / 9, up = phase < 1 ? phase : 2 - phase
+            let y = 1.1 + 1.1 * (jumpy ? (step % 18 < 9 ? 0 : 1) : up)
+            bot.frame(players == 1 ? [0: [.leftHand: [-0.3, y], .rightHand: [0.3, y]]]
+                                   : [0: [.rightHand: [-0.3, y]], 1: [.leftHand: [0.3, y]]])
+        }
+        #expect(bot.events.count { $0 == .giantBurst } == 1)
+    }
+
+    /// A 0,25 mp-en belül érkező második kéz nem vész el: a mozgását később még beszámítjuk.
+    @Test func aTulKoraiMasodikKezNemHasznalodikEl() {
+        var bot = Bot()
+        bot.play(until: Self.hasGiant)
+        bot.lift(.leftHand)
+        bot.lift(.rightHand)
+        func frame(_ right: Double, _ left: Double) { bot.frame([0: [.rightHand: [right, 1.7], .leftHand: [left, 1.7]]]) }
+        frame(-0.15, -0.15)
+        frame(0.15, -0.15)
+        frame(0.15, 0.15)
+        #expect(bot.game.giantHits == [1])
+        for step in 0..<20 { frame(0.15, step % 4 < 2 ? -0.15 : 0.15) }
+        #expect(bot.game.giantHits == [2])
+    }
+
+    /// A bekötött végtag nélkül a lejáró gyümölcs nem hiba, és a profilba sem kerül.
+    @Test(arguments: [true, false]) func aNemLatszoVegtagMiattNincsElszalasztas(kick: Bool) {
+        for late in [false, true] {
+            var bot = bot(kick: kick)
+            let fruit = bot.ready!
+            if late { bot.play(until: { $0.game.time > fruit.start + fruit.flight - 0.2 }) }
+            bot.hidden = kick ? [.leftFoot, .rightFoot] : [.leftHand, .rightHand]
+            bot.play(until: { $0.game.time > fruit.start + fruit.flight + 0.1 })
+            #expect(!bot.events.contains(.missed(fruit.id)), "késve: \(late)")
+            #expect(bot.game.learned[0].moves[fruit.move!.key] == nil, "késve: \(late)")
+        }
+        // Egyetlen látszó boka, illetve csukló mellett ez már kimaradás.
+        var one = bot(kick: kick)
+        let fruit = one.ready!
+        one.hidden = [kick ? .leftFoot : .leftHand]
+        one.play(until: { $0.game.time > fruit.start + fruit.flight + 0.1 })
+        #expect(one.events.contains(.missed(fruit.id)))
+    }
+
+    @Test func rejtettLabbalCsakKezesFeladatJon() {
+        var bot = Bot(players: 2)
+        bot.hidden = [.leftFoot, .rightFoot]
+        bot.play(until: { $0.game.time > 20 })
+        #expect(bot.launched.count > 10)
+        #expect(!bot.launched.contains { $0.fruit.kind.isKick && $0.fruit.start > 0.6 })
+        bot.hidden = []
+        let count = bot.launched.count
+        bot.play()
+        #expect(bot.launched.dropFirst(count).contains { $0.fruit.kind.isKick })
     }
 
     @Test func aKoraiUtesNemSzamit() {
         var bot = bot(kick: false)
         let count = bot.launched.count
+        // A kezek eleve ne nyugodjanak a test mellett, hogy a suhintás azonnal mehessen.
+        bot.hidden = [.leftHand, .rightHand]
+        bot.wait(0.3)
         bot.play(until: { $0.launched.count > count && !$0.launched.last!.fruit.kind.isKick })
         let fruit = bot.launched.last!.fruit
         bot.strike(fruit)
@@ -407,10 +532,12 @@ private struct Bot {
         var bot = bot(kick: false)
         let fruit = bot.ready!
         // Végig a célon tartott kéz, amelyen a gyümölcs átrepül.
+        bot.lift(.rightHand)
         while bot.game.time < fruit.start + 0.5 * fruit.flight {
             bot.frame([0: [.rightHand: fruit.target]])
         }
         bot.wait(0.3)
+        bot.lift(.rightHand)
         // Lassú (1 m/s) átmozgatás a gyümölcsön.
         let middle = fruit.position(at: bot.game.time + 0.3)
         for step in -9...9 {

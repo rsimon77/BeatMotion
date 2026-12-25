@@ -31,13 +31,18 @@ struct FruitPlaceTests {
         Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
     }
 
+    /// Ugyanaz a kép kétszer rajzolva is eltérhet csatornánként 1–2 árnyalattal (a legrosszabb csempén kb. 0,02);
+    /// egy valóban mozduló elem ennél nagyságrenddel többet változtat.
+    private static let noise = 0.2
+
     /// A legjobban eltérő 16×16-os csempe átlagos eltérése: egy kis helyen történő ugrás sem vész el az átlagban.
-    private func worstTile(_ a: [UInt8], _ b: [UInt8]) -> Double {
-        let side = 16
-        var sums = [Int](repeating: 0, count: (Self.width / side + 1) * (Self.height / side + 1))
+    /// `width` a kép, illetve a kivágás szélessége.
+    private func worstTile(_ a: [UInt8], _ b: [UInt8], width: Int = FruitPlaceTests.width) -> Double {
+        let side = 16, columns = width / side + 1
+        var sums = [Int](repeating: 0, count: columns * (a.count / 4 / width / side + 1))
         for i in a.indices where a[i] != b[i] {
-            let x = i / 4 % Self.width, y = i / 4 / Self.width
-            sums[y / side * (Self.width / side + 1) + x / side] += abs(Int(a[i]) - Int(b[i]))
+            let x = i / 4 % width, y = i / 4 / width
+            sums[y / side * columns + x / side] += abs(Int(a[i]) - Int(b[i]))
         }
         return Double(sums.max() ?? 0) / Double(side * side * 4)
     }
@@ -77,7 +82,7 @@ struct FruitPlaceTests {
                 #expect(change < 8, "\(place) \(time)")
             }
             // Ugyanakkor nem állókép.
-            #expect(try pixels(place, time: 20) != pixels(place, time: 23), "\(place)")
+            #expect(try worstTile(pixels(place, time: 20), pixels(place, time: 23)) > Self.noise, "\(place)")
         }
     }
 
@@ -99,7 +104,7 @@ struct FruitPlaceTests {
                 let change = worstTile(try pixels(place, time: 20, mood: mood), try pixels(place, time: 20, mood: mood + 0.02))
                 #expect(change < 8, "\(place) \(mood)")
             }
-            #expect(try pixels(place, time: 20, mood: 0) != pixels(place, time: 20, mood: 2), "\(place)")
+            #expect(try worstTile(pixels(place, time: 20, mood: 0), pixels(place, time: 20, mood: 2)) > Self.noise, "\(place)")
         }
     }
 
@@ -119,10 +124,13 @@ struct FruitPlaceTests {
             (.moon, "holdjáró", 0.4...0.5, 0.65...0.74, 38.7),
         ]
         for (place, name, x, y, time) in spots {
-            let still = [time, time + 2].map { try? region(pixels(place, time: $0, still: true), x, y) }
-            let lively = [time, time + 2].map { try? region(pixels(place, time: $0), x, y) }
-            #expect(still[0] != nil && still[0] == still[1], "\(name)")
-            #expect(lively[0] != lively[1], "\(name)")
+            let width = Int(x.upperBound * Double(Self.width)) - Int(x.lowerBound * Double(Self.width))
+            func change(still: Bool) throws -> Double {
+                try worstTile(region(pixels(place, time: time, still: still), x, y),
+                              region(pixels(place, time: time + 2, still: still), x, y), width: width)
+            }
+            #expect(try change(still: true) < Self.noise, "\(name)")
+            #expect(try change(still: false) > Self.noise, "\(name)")
         }
         // A havas kép (fenyők) a hóesés nélkül teljesen áll.
         func scenery(_ time: Double, still: Bool) throws -> [UInt8] {
@@ -130,11 +138,12 @@ struct FruitPlaceTests {
                 SnowPeaks.scenery(context, size, floor: size.height * 0.9, clock: time, mood: 0, still: still)
             })
         }
-        #expect(try scenery(20, still: true) == scenery(47, still: true))
-        #expect(try region(scenery(20, still: false), 0...0.1, 0.4...0.8) != region(scenery(22, still: false), 0...0.1, 0.4...0.8))
+        #expect(try worstTile(scenery(20, still: true), scenery(47, still: true)) < Self.noise)
+        #expect(try worstTile(region(scenery(20, still: false), 0...0.1, 0.4...0.8), region(scenery(22, still: false), 0...0.1, 0.4...0.8),
+                              width: Int(0.1 * Double(Self.width))) > Self.noise)
         // A kertben és a Holdon semmi sem mozdul, a víz és a hóesés viszont jóval szelídebben megmarad.
         for place in [FruitPlace.orchard, .moon] {
-            #expect(try pixels(place, time: 20, still: true) == pixels(place, time: 47, still: true), "\(place)")
+            #expect(try worstTile(pixels(place, time: 20, still: true), pixels(place, time: 47, still: true)) < Self.noise, "\(place)")
         }
         for place in [FruitPlace.waterfall, .snow] {
             let calm = difference(try pixels(place, time: 20, still: true), try pixels(place, time: 23, still: true))

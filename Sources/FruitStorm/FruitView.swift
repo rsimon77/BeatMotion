@@ -89,7 +89,7 @@ struct FruitLayout: View {
             // A gyümölcsök a kameraképkockák között is haladnak.
             TimelineView(.animation) { _ in FruitStage(scene: scene(), players: model.seats) }.ignoresSafeArea()
         } else {
-            FruitStage(scene: isLive ? scene() : FruitScene(place: model.place), players: model.seats, isSnapshot: isSnapshot)
+            FruitStage(scene: isLive ? scene() : model.restScene, players: model.seats, isSnapshot: isSnapshot)
             // A menük mögött sötétebb, hogy a szöveg kiváljon.
             if !isLive { Self.ink.opacity(0.3).ignoresSafeArea() }
         }

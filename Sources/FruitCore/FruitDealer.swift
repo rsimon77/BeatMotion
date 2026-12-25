@@ -52,8 +52,9 @@ struct FruitDealer: Sendable {
     }
 
     mutating func deal(id: Int, player: Int, wave: Int, time: Double, profile: PlayerProfile,
-                       flying: [Fruit], giant: Fruit) -> Fruit {
-        let isKick = Double.random(in: 0..<1, using: &random) < Self.kickChance
+                       flying: [Fruit], canKick: Bool = true, giant: Fruit) -> Fruit {
+        // Akinek nem látszik a lába, az csak kezes feladatot kap; a sorsolás ilyenkor is ugyanúgy halad.
+        let isKick = Double.random(in: 0..<1, using: &random) < Self.kickChance && canKick
         let jitter = Double.random(in: -Self.heightJitter...Self.heightJitter, using: &random)
         let flight = difficulty.flight + (adapts ? profile.extraTime : 0)
 

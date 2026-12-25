@@ -1,6 +1,7 @@
 import BeatCore
 import FruitCore
 @testable import FruitStorm
+import MotionKit
 import Testing
 
 @MainActor
@@ -41,5 +42,18 @@ struct FruitDemoTests {
         #expect(game.slices.reduce(0, +) >= 56 && game.kicks.reduce(0, +) >= 44 && game.score >= 1670, "\(game.slices) \(game.kicks) \(game.score)")
         // Ritkán azért kimarad egy-egy gyümölcs.
         #expect((1...16).contains(missed) && pricks <= 1, "\(missed) \(pricks)")
+    }
+
+    /// A videó ideje és a játék órája lebegőpontos: ettől kocka nem ismétlődhet, és jel sem maradhat ki.
+    @Test func aReszletekbenMindenKockaEsJelEgyszerJon() throws {
+        let demo = try #require(FruitDemo())
+        var expected: [FruitCue] = []
+        for (first, end) in [(75, 330), (330, 555), (555, 765)] {
+            let indexes = (first..<end).map { demo.index(at: Double($0) / FrameRecorder.rate) }
+            #expect(zip(indexes, indexes.dropFirst()).allSatisfy { $1 == $0 + 1 }, "\(first)")
+            expected += (indexes[0]..<indexes[0] + end - first).flatMap { Self.frames[$0].cues }
+        }
+        let heard = demo.cueTimes.map(\.cue)
+        #expect(!expected.isEmpty && heard == expected, "\(heard.count) \(expected.count)")
     }
 }

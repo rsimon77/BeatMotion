@@ -53,11 +53,26 @@ public struct FruitGame {
     private static let giantSpot: SIMD2<Double> = [0, 1.7]
     /// A dinnyén lévő végtag csak ezen a ráhagyáson kívül hagyta el.
     private static let giantLeft = 0.08
+    /// Ennyire kell eltávolodni az előző ütés helyétől, hogy ugyanaz a kéz újra üthessen.
+    private static let rearm = 0.35
+    /// Ennél kisebb visszafelé mozgás még nem irányváltás, csak remegés.
+    private static let jitter = 0.05
+    /// Ennél rövidebb lassulás (akadó kamera, remegő kulcspont) nem szakítja meg az ütő mozdulatot.
+    private static let pause = 0.1
     /// Ketten ennyi időn belül kell megütni, egyedül ennyi időn belül háromszor, legalább ilyen közökkel.
     private static let pairWindow = 1.5, soloWindow = 4.0, soloHits = 3, soloGap = 0.25
 
     private struct Contact: Hashable, Sendable {
         let player: Int, limb: Limb
+    }
+
+    /// A dinnyét megütött kéz: hol ütött, hol látszott utoljára, és tart-e még az ütő mozdulat.
+    private struct Grip: Sendable {
+        let spot: SIMD2<Double>
+        var last: SIMD2<Double>, direction: SIMD2<Double>
+        var swinging = true
+        /// Az utolsó gyors képkocka ideje.
+        var fastAt: Double
     }
 
     public let stage: StageMap
@@ -87,9 +102,13 @@ public struct FruitGame {
     /// A kezes ütések vízszintes távolsága a csípőtől.
     private var reaches: [[Double]]
     private var unseen: [Double]
+    /// Ennyi ideje nem látszik egyik csukló, illetve egyik boka sem.
+    private var handsGone: [Double], feetGone: [Double]
+    /// Ezekhez repülés közben nem látszott a szükséges végtag: az elszalasztásuk nem hiba.
+    private var excused: Set<Int> = []
     private var nextAt: [Double]
     private var giantTimes: [[Double]]
-    private var touching: Set<Contact> = []
+    private var touching: [Contact: Grip] = [:]
     private var giantSent = false
     private var isLastWaveOver = false
     private var missed = 0, pricks = 0, nextID = 0
@@ -115,6 +134,8 @@ public struct FruitGame {
         giantTimes = reaches
         // Akit még nem látott a kamera, az nem kap feladatot.
         unseen = Array(repeating: Self.lostAfter, count: count)
+        handsGone = Array(repeating: 0, count: count)
+        feetGone = handsGone
         // A második játékos fél ütemmel később kezd, így folyamatosan történik valami.
         nextAt = (0..<count).map { Double($0) * difficulty.interval / 2 }
     }
@@ -159,13 +180,21 @@ public struct FruitGame {
         for player in memory.indices {
             unseen[player] = visible[player] ? 0 : unseen[player] + delta
         }
+        let limbs = memory.indices.map { player -> [Limb: SIMD2<Double>] in
+            guard visible[player], let pose = poses[player] else { return [:] }
+            return stage.limbs(of: pose, player: player)
+        }
+        for player in memory.indices {
+            handsGone[player] = limbs[player].keys.contains { !$0.isFoot } ? 0 : handsGone[player] + delta
+            feetGone[player] = limbs[player].keys.contains { $0.isFoot } ? 0 : feetGone[player] + delta
+        }
         let strikes = detector.add(poses, time: now)
         guard !isFinished else { return }
 
         measure(strikes, poses)
         hitFruits(strikes)
         hitGiant(strikes, poses)
-        expire(visible)
+        expire(visible, limbs)
         advance()
     }
 
@@ -222,12 +251,13 @@ public struct FruitGame {
 
     private mutating func hitGiant(_ strikes: [Strike], _ poses: [BodyPose?]) {
         guard let i = fruits.firstIndex(where: { $0.kind == .giant && $0.state == .flying }) else {
-            touching = []
+            touching = [:]
             return
         }
         let giant = fruits[i], pair = memory.count > 1
         let window = pair ? Self.pairWindow : Self.soloWindow
         for player in giantTimes.indices { giantTimes[player].removeAll { time - $0 > window } }
+        release(strikes, poses)
         for strike in strikes where !strike.limb.isFoot && strike.hits(giant.target, radius: giant.radius) {
             let player = strike.player
             if pair {
@@ -235,9 +265,12 @@ public struct FruitGame {
                 let half = stage.homes[player] < stage.homes[1 - player] ? -1.0 : 1
                 guard max(strike.from.x * half, strike.to.x * half) > 0 else { continue }
             }
-            // A dinnyén tartott vagy rázott kéz egyetlen ütés.
-            guard touching.insert(Contact(player: player, limb: strike.limb)).inserted else { continue }
+            // Egy söprés, illetve a dinnyén tartott vagy rázott kéz egyetlen ütés.
+            let contact = Contact(player: player, limb: strike.limb)
+            guard touching[contact] == nil else { continue }
+            // A túl korán jövő ütés nem használja el a kezet: a mozgása később még számíthat.
             if !pair, let last = giantTimes[player].last, time - last < Self.soloGap { continue }
+            touching[contact] = Grip(spot: strike.to, last: strike.to, direction: strike.to - strike.from, fastAt: time)
             giantTimes[player] = pair ? [time] : giantTimes[player] + [time]
             events.append(.giantHit(player: player))
             let isBurst = pair ? giantTimes.allSatisfy { !$0.isEmpty } : giantTimes[player].count >= Self.soloHits
@@ -249,25 +282,59 @@ public struct FruitGame {
             break
         }
         // Csak az hagyta el, akit a dinnyén kívül látunk: a kieső vagy lassú képkocka nem számít.
-        touching = touching.filter { contact in
-            guard poses.indices.contains(contact.player), let pose = poses[contact.player],
-                  let point = stage.limbs(of: pose, player: contact.player)[contact.limb] else { return true }
+        touching = touching.filter { contact, _ in
+            guard let point = point(of: contact, poses) else { return true }
             return length(point - giant.target) <= giant.radius + Self.giantLeft
+        }
+    }
+
+    /// Csípő nélkül a mozdulatot sem mérjük, ezért az is kiesés.
+    private func point(of contact: Contact, _ poses: [BodyPose?]) -> SIMD2<Double>? {
+        guard poses.indices.contains(contact.player), let pose = poses[contact.player], pose[.root] != nil else { return nil }
+        return stage.limbs(of: pose, player: contact.player)[contact.limb]
+    }
+
+    /// Újra üthet a kéz, ha az ütő mozdulat megszakadt vagy irányt váltott, és már elég messze jár az ütés helyétől.
+    private mutating func release(_ strikes: [Strike], _ poses: [BodyPose?]) {
+        for (contact, old) in touching {
+            // A kieső képkocka nem szakítja meg a mozdulatot.
+            guard let point = point(of: contact, poses) else { continue }
+            var grip = old
+            if grip.swinging {
+                if let strike = strikes.first(where: { $0.player == contact.player && $0.limb == contact.limb }) {
+                    grip.fastAt = time
+                    let step = strike.to - strike.from
+                    if (step * grip.direction).sum() < 0, length(point - grip.last) > Self.jitter {
+                        grip.swinging = false
+                    } else if length(step) > Self.jitter {
+                        grip.direction = step
+                    }
+                } else if time - grip.fastAt > Self.pause {
+                    grip.swinging = false
+                }
+            }
+            // Irányváltáskor a mozdulat vége az előző helyen volt.
+            let away = max(length(grip.last - grip.spot), length(point - grip.spot))
+            grip.last = point
+            touching[contact] = !grip.swinging && away >= Self.rearm ? nil : grip
         }
     }
 
     // MARK: Lejárat és hullámok
 
-    private mutating func expire(_ visible: [Bool]) {
+    private mutating func expire(_ visible: [Bool], _ limbs: [[Limb: SIMD2<Double>]]) {
         for i in fruits.indices where fruits[i].state == .flying {
             let fruit = fruits[i]
+            let gone = fruit.kind.isKick ? feetGone[fruit.player] : handsGone[fruit.player]
+            if fruit.kind != .giant, gone > Self.lostAfter { excused.insert(fruit.id) }
             if fruit.kind == .giant {
                 if time >= fruit.start + fruit.flight { drop(i) }
             } else if unseen[fruit.player] >= Self.lostAfter {
                 drop(i)
             } else if time >= fruit.start + fruit.flight {
                 // Aki éppen nem látszik, az nem hibázhat; a kaktuszt pedig jó kihagyni.
-                if visible[fruit.player], fruit.kind != .cactus {
+                let isSeen = limbs[fruit.player].keys.contains { $0.isFoot == fruit.kind.isKick }
+                if visible[fruit.player], isSeen, !excused.contains(fruit.id), fruit.kind != .cactus {
                     missed += 1
                     combo = 0
                     events.append(.missed(fruit.id))
@@ -335,7 +402,7 @@ public struct FruitGame {
             nextAt[player] += difficulty.interval
             guard unseen[player] < Self.lostAfter else { continue }
             fruits.append(dealer.deal(id: nextID, player: player, wave: wave, time: time, profile: memory[player],
-                                      flying: fruits.filter { $0.state == .flying },
+                                      flying: fruits.filter { $0.state == .flying }, canKick: feetGone[player] <= Self.lostAfter,
                                       giant: giant(id: -1, start: until - Self.waveTime + Self.giantAt)))
             events.append(.launched(nextID))
             nextID += 1

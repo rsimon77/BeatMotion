@@ -48,6 +48,28 @@ struct FruitModelTests {
         }
     }
 
+    @Test func aHatterFenyeSehologySemUgrik() {
+        let model = model(store: temporaryStore().0)
+        play(model)
+        guard case .result = model.phase else { return #expect(Bool(false), "nem ért véget a játék") }
+        // Az eredménynél, a kezdőlapon és a beálláskor a játék végi fény marad.
+        #expect(model.scene().mood == 2)
+        model.backToStart()
+        #expect(model.scene().mood == 2)
+        model.prepare()
+        #expect(model.scene().mood == 2)
+        // Az új játékban lassan úszik vissza az első hullám fényére.
+        var moods = [model.scene().mood]
+        for step in 1...300 {
+            let time = 200 + Double(step) / 30
+            model.frame((0..<model.playerCount).map { body(x: 0.55 + 0.7 * Double($0), time) }, time)
+            moods.append(model.scene(now: model.frameArrived).mood)
+        }
+        guard case .playing = model.phase else { return #expect(Bool(false), "nem indult el az új játék") }
+        #expect(zip(moods, moods.dropFirst()).allSatisfy { $1 <= $0 && $0 - $1 < 0.05 })
+        #expect(moods.last == 0)
+    }
+
     @Test func aHarmasGombAGyumolcsotNyitja() {
         let library = Library(file: FileManager.default.temporaryDirectory.appending(path: "valaszto-\(UUID().uuidString).json"))
         library.settings.setNames(["Anna", "Bence"])

@@ -52,6 +52,10 @@ package final class FruitModel {
     var seats: Int { isTrial ? 1 : playerCount }
     /// A most látszó helyszín.
     private(set) var place: FruitPlace
+    /// A háttér hullámfénye játékon kívül: az utoljára látott marad, hogy sehol ne ugorjon.
+    @ObservationIgnored var restMood = 0.0
+    /// A játék nélküli háttér.
+    var restScene: FruitScene { FruitScene(place: place, mood: restMood) }
     /// A beállásnál látszik-e mindenki lába.
     private(set) var needsStepBack = false
     /// Egy ideje egyik játékos sem látszik.
@@ -157,6 +161,7 @@ package final class FruitModel {
     }
 
     func backToStart() {
+        if case .playing(let game) = phase { restMood = show.mood(at: max(shownTime, game.time)) }
         camera.stopWatching()
         isAway = false
         isTrial = false
@@ -197,6 +202,7 @@ package final class FruitModel {
                 audio?.stop()
                 audio?.play(.finish)
                 isAway = false
+                restMood = show.mood(at: max(shownTime, game.time))
                 phase = .result(game)
                 camera.stopWatching()
             } else {
@@ -244,7 +250,7 @@ package final class FruitModel {
         let saved = adapts ? store.load() : [:]
         let game = FruitGame(stage: StageMap(spaces: ready), difficulty: difficulty, profiles: keys.map { saved[$0] ?? PlayerProfile() },
                              adapts: adapts, seed: UInt64.random(in: 1...UInt64.max))
-        show = FruitShow(stage: game.stage)
+        show = FruitShow(stage: game.stage, mood: restMood)
         shownTime = 0
         frameArrived = CACurrentMediaTime()
         lastSeen = time
@@ -264,9 +270,11 @@ package final class FruitModel {
         if case .trial(let trial) = phase {
             let pose = lineup.poses.first.flatMap { $0 }
             let outline = pose.flatMap { pose in lineup.outlines.first.flatMap { $0 }.map { trialStage.outline($0, of: pose, player: 0) } }
-            return FruitScene(trial: trial, outline: outline, time: trial.time + min(Self.maxAhead, max(0, now - frameArrived)), place: place)
+            var scene = FruitScene(trial: trial, outline: outline, time: trial.time + min(Self.maxAhead, max(0, now - frameArrived)), place: place)
+            scene.mood = restMood
+            return scene
         }
-        guard case .playing(let game) = phase else { return FruitScene(place: place) }
+        guard case .playing(let game) = phase else { return restScene }
         shownTime = max(shownTime, game.time + min(Self.maxAhead, max(0, now - frameArrived)))
         return show.scene(game, poses: lineup.poses, outlines: lineup.outlines, time: shownTime, place: place)
     }
@@ -306,10 +314,18 @@ struct FruitShow {
     private var detector: StrikeDetector?
     private var trails: [Hand: [(time: Double, point: SIMD2<Double>)]] = [:]
     private var lastSwish = -Double.infinity
-    private var moodFrom = 0, moodTo = 0
+    private var moodFrom = 0.0
+    private var moodTo = 0
     private var changedAt = 0.0
 
-    init(stage: StageMap? = nil) { detector = stage.map { StrikeDetector(stage: $0) } }
+    /// - Parameter mood: a háttér, ahonnan a játék elején az első hullám fényére úszik.
+    init(stage: StageMap? = nil, mood: Double = 0) {
+        detector = stage.map { StrikeDetector(stage: $0) }
+        moodFrom = mood
+    }
+
+    /// A háttér hullámfénye a játék `time` idejekor.
+    func mood(at time: Double) -> Double { FruitScene.mood(from: moodFrom, to: Double(moodTo), elapsed: time - changedAt) }
 
     /// Egy játékbeli képkocka után; a megszólaltatandó jelzéseket adja. `time` a kamera ideje.
     mutating func follow(_ game: FruitGame, poses: [BodyPose?], time: Double) -> [FruitCue] {
@@ -329,7 +345,7 @@ struct FruitShow {
             cues.append(.swish)
         }
         if game.wave != moodTo {
-            (moodFrom, moodTo, changedAt) = (moodTo, game.wave, game.time)
+            (moodFrom, moodTo, changedAt) = (Double(moodTo), game.wave, game.time)
         }
         return cues
     }
@@ -342,7 +358,7 @@ struct FruitShow {
         let homes = game.stage.homes
         return FruitScene(fruits: game.fruits, outlines: figures, trails: trails.values.map { $0.map(\.point) }, time: time, wave: game.wave,
                           giantHits: game.giantHits, place: place,
-                          mood: FruitScene.mood(from: moodFrom, to: moodTo, elapsed: time - changedAt),
+                          mood: mood(at: time),
                           leftPlayer: homes.count == 2 && homes[1] < homes[0] ? 1 : 0)
     }
 }
