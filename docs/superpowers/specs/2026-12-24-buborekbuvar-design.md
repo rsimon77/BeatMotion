@@ -57,11 +57,13 @@ Egy játék menete:
 **Változatosság**
 - A lékek kész pózokból születnek (legalább 24 póz, tükrözve is), nem véletlen pontokból. Így mindig van testhelyzet, amellyel egyszerre elérhetők.
 - Egy hullámon belül nincs ismétlődő póz, és egymás után két hasonló sem. Minden kör új sorrendet kap.
-- Körönként 1–2 meglepetés: a lékből vicces lény dugja ki a fejét (hal, polip, gumikacsa), a megérintése plusz pont.
+- Merülésenként legfeljebb két meglepetés (az 1. és a 3. hullámban): vicces lény dugja ki a fejét (hal, polip, gumikacsa), a megérintése 200 pont, a kihagyása nem hiba.
+- A 2. és a 3. hullámban egy-egy nagy állat (bálna, óriáshal, teknős vagy rája) 4 mp alatt odaúszik, és nekiütközik az üvegnek. A nyoma közös lék: másfélszer akkora és másfélszer annyi ideig van nyitva, 1,2 mp-ig kell tartani, 200 pontot ér, kihagyva kétszeres víz jön be. Amíg nyitva van, más lék nem nyílik.
 
 **Pont és csillag**
 - Lékenként 100 pont, gyors tömítésért legfeljebb 50 plusz, meglepetés 200, minden megmaradt másodperc 10. A pont közös.
-- A nyitott lékek miatt emelkedik a víz, a betömöttek után apad. Ez csak látvány és izgalom, **veszíteni nem lehet**.
+- A nyitott lékek miatt lassan emelkedik a víz, a betömöttek után és a hullámok közti szünetben apad. Egy kimaradt léken bezúdul: könnyű fokozaton a kupola 8, közepesen 11, nehezen 14%-a, két játékosnál lékenként ennek 60%-a.
+- Ha a kupola megtelik, vége a merülésnek, és **mindkét játékos veszít**. A csillag ilyenkor nulla, a pontszám megmarad. Amíg egy játékost nem lát a kamera, a lékei miatt nem emelkedik a víz.
 - Bronz csillag minden végigjátszott körért jár, ezüst a lékek 65%-ának, arany a 85%-ának betöméséért. Csak a megjelent lékek számítanak, a hullám végén éppen nyitva lévők nem, így a csillag a pontosságot jutalmazza, a gyorsaságot a pontszám.
 
 **Fokozat**: könnyű, közepes, nehéz. A tartás ideje mindig 0,6 mp.
@@ -146,4 +148,5 @@ A pózok pontos listája, a rajzok, a zene és a hangok, a részecskék, a fájl
 
 - A TV előtti két próba szerint a gyerekek a 2,5 m fölötti körökhöz többnyire nem értek fel, ezért a lékek a figura világában legfeljebb 2,2 m magasan vannak.
 - A neveket a táncjátékból veszi át. Ha ott még nincsenek megadva, név nélkül indul, és nem kérdez rá.
-- Még hiányzik: a kézzel vezérelt gombok, a bemutató, a beszállás és kiszállás kör közben, a meglepetések, a másik két helyszín és a saját zene. A hangok egyelőre a rendszer hangjai.
+- Még hiányzik: a kézzel vezérelt gombok, a bemutató, a beszállás és kiszállás kör közben, a másik két helyszín.
+- Az első próba utáni kérésre veszíteni is lehet: a kimaradt lékeken bezúdul a víz, és a tele kupola közös vereség. Új a nekiúszó állat is.

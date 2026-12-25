@@ -60,13 +60,15 @@ A kikapcsolt kamerakép mellett is figyeli a mozdulatokat, és a beálláskor mi
 
 A második játék ugyanebben az appban: az intro után a játékválasztóban lehet eldönteni, hogy a táncjáték vagy a
 Buborékbúvár induljon. Egy üvegkupolában álltok a tenger mélyén, és a lékekre rá kell tenni a kezeteket vagy a
-lábatokat, amíg be nem forrnak. Három hullám van, 1–2 játékos, három fokozat, közös pont; veszíteni nem lehet.
-A kupolán túl élő tenger mozog halrajokkal, delfinekkel és bálnával.
+lábatokat, amíg be nem forrnak. Három hullám van, 1–2 játékos, három fokozat, közös pont. Ha egy lék kimarad,
+bezúdul rajta a víz, és ha a kupola megtelik, mindketten veszítetek. A 2. és a 3. hullámban egy-egy nagy állat is
+nekiúszik az üvegnek: a repedést közösen kell betömni. A lékekből néha vicces lény kukucskál ki, a megérintése 200 pont.
+A kupolán túl élő tenger mozog halrajokkal, delfinekkel és bálnával. A zenét és a hangokat a program maga állítja elő, a zene hullámonként gyorsul.
 
 A **Kamerapróba** egy perc alatt megméri, elég jól lát-e titeket a kamera. A mért számok (kép soha) a
 `~/Library/Application Support/Buborekbuvar/proba.json` fájlba kerülnek.
 
-Még készül: meglepetések, bemutató, saját zene, újabb helyszínek, kézzel vezérelt gombok, beszállás játék közben.
+Még készül: bemutató, újabb helyszínek, kézzel vezérelt gombok, beszállás játék közben.
 A terve: `docs/superpowers/specs/2026-12-24-buborekbuvar-design.md`.
 
 ## Engedélyek
