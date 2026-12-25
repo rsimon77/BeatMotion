@@ -27,6 +27,7 @@ final class PreparingModel {
     }
 
     var progress: Double { listener?.progress ?? 0 }
+    var isYouTube: Bool { if case .youtube = song.source { true } else { false } }
 
     func run(app: AppModel) async {
         while player.status == .loading {
@@ -140,7 +141,8 @@ struct PreparingView: View {
     var body: some View {
         PreparingLayout(stage: model.stage, title: model.song.title, progress: model.progress,
                         player: model.player, showsVideo: MusicVideo.hasVideo(model.player),
-                        cancel: { app.goHome() }, retry: { model.retry() }, tap: { model.fixByHand(app) })
+                        cancel: { app.goHome() }, retry: { model.retry() }, tap: { model.fixByHand(app) },
+                        prepare: model.isYouTube ? { app.prepare([model.song]) } : nil)
             .background { SongBackdrop(song: model.song) }
             .task { await model.run(app: app) }
             .keepsDisplayAwake()
@@ -156,6 +158,8 @@ struct PreparingLayout: View {
     var cancel: () -> Void = {}
     var retry: () -> Void = {}
     var tap: () -> Void = {}
+    /// YouTube-zenénél: inkább végighallgatás, aztán tánc.
+    var prepare: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 28) {
@@ -167,12 +171,24 @@ struct PreparingLayout: View {
             status
                 .frame(maxWidth: 900)
                 .panel(border: Theme.turquoise)
-            Button("Mégse", action: cancel)
-                .buttonStyle(.big)
-                .keyboardShortcut(.cancelAction)
+            HStack(spacing: 24) {
+                Button("Mégse", action: cancel)
+                    .buttonStyle(.big)
+                    .keyboardShortcut(.cancelAction)
+                if let prepare, canPrepare {
+                    Button("Inkább előkészítem", action: prepare).buttonStyle(.big)
+                }
+            }
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var canPrepare: Bool {
+        switch stage {
+        case .loading, .waiting, .listening: true
+        default: false
+        }
     }
 
     @ViewBuilder private var status: some View {

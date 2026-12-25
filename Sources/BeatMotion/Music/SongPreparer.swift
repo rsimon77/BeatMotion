@@ -58,6 +58,9 @@ final class SongPreparer {
     private(set) var map: SongMap?
     /// A most (vagy utoljára) előkészített zene.
     private(set) var song: Song?
+    /// A most előkészített videó címe és hossza; a lejátszó elengedése után is megmarad.
+    private(set) var title: String?
+    private(set) var duration = 0.0
 
     let store: SongMapStore
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -75,6 +78,8 @@ final class SongPreparer {
         let run = run
         self.song = song
         map = store.load(song.id)
+        title = nil
+        duration = map?.duration ?? 0
         state = .waiting
         switch song.source {
         case .file(let path):
@@ -151,6 +156,8 @@ final class SongPreparer {
         guard duration <= PreparationPlan.longest else {
             return set(.failed("Ez a klip túl hosszú: legfeljebb 20 perces lehet."), run: run)
         }
+        title = player.title
+        self.duration = duration
         let passes = PreparationPlan.passes(map: map, duration: duration)
         guard !passes.isEmpty else { return finish(id: id, run: run) }
         guard let tap = try? SystemAudioTap(capacity: PreparationPlan.longest) else { return set(.failed(Self.noSound), run: run) }

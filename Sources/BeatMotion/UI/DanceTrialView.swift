@@ -25,7 +25,10 @@ final class DanceTrialModel {
     @ObservationIgnored private var collector = CalibrationCollector()
     @ObservationIgnored private var silhouettes = PlayerOutlines()
 
-    init(camera: CameraController, cameraID: String? = nil, file: URL = DanceTrialResult.defaultFile) {
+    /// - Parameter phase: csak a mintaképek indulnak máshonnan, mint a beállásból.
+    init(camera: CameraController, cameraID: String? = nil, file: URL = DanceTrialResult.defaultFile,
+         phase: Phase = .standing(0)) {
+        self.phase = phase
         self.camera = camera
         self.cameraID = cameraID
         self.file = file
@@ -78,10 +81,16 @@ final class DanceTrialModel {
 struct DanceTrialView: View {
     @State private var model: DanceTrialModel
     private let onClose: () -> Void
+    @Environment(\.isSnapshot) private var isSnapshot
 
     init(camera: CameraController, cameraID: String? = nil, file: URL = DanceTrialResult.defaultFile,
          onClose: @escaping () -> Void) {
         _model = State(initialValue: DanceTrialModel(camera: camera, cameraID: cameraID, file: file))
+        self.onClose = onClose
+    }
+
+    init(model: DanceTrialModel, onClose: @escaping () -> Void) {
+        _model = State(initialValue: model)
         self.onClose = onClose
     }
 
@@ -98,7 +107,8 @@ struct DanceTrialView: View {
         .foregroundStyle(Theme.text)
         .preferredColorScheme(.dark)
         .keepsDisplayAwake()
-        .onAppear { model.start() }
+        // Mintaképnél nem indul kamera.
+        .onAppear { if !isSnapshot { model.start() } }
         .onDisappear { model.stop() }
     }
 
