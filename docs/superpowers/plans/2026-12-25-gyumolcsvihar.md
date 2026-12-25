@@ -130,7 +130,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - `FruitSnapshots.write(to: URL)`: 1920 és 1280 szélességben hullámonként egy kép, egy kaktuszos, egy óriásdinnyés és egy csökkentett mozgású.
   - Teszt: `mindenGyumolcsnekVanRajza`, `aKepekElkeszulnek`. **Kész, ha** a készítő meg is nézte a képeket.
 
-- [ ] **6. Zene és hangok** *(párhuzamos)*. `Sources/FruitStorm/Sound/FruitMusic.swift`, `FruitEffects.swift`, `FruitSound.swift`; teszt: `Tests/BeatMotionTests/FruitSoundTests.swift`.
+- [x] **6. Zene és hangok** *(párhuzamos)*. `Sources/FruitStorm/Sound/FruitMusic.swift`, `FruitEffects.swift`, `FruitSound.swift`; teszt: `Tests/BeatMotionTests/FruitSoundTests.swift`.
   - `FruitMusic.loop(wave: Int) -> SoundCanvas` (112 BPM, 8 ütem, varrat nélkül ismételhető), `FruitEffects.canvas(for: FruitCue) -> SoundCanvas`, `@MainActor package final class FruitSound { init(); play(_ cue: FruitCue); wave(_ index: Int); stop() }`.
   - Tesztek: `mindenJelnekVanHangja`, `semmiNemTorzit` (csúcs ≤ 1,0), `aZeneVarratNelkulIsmetlodik`, `aHullamokZenejeKulonbozik`.
 
