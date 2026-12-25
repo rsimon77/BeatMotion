@@ -40,7 +40,9 @@ struct HomeView: View {
             case .failure: model.homeError = "A fájlt nem sikerült megnyitni. Próbáld újra."
             }
         }
-        .sheet(isPresented: $model.showSettings) { SettingsView(library: model.library) }
+        .sheet(isPresented: $model.showSettings) {
+            SettingsView(library: model.library, handTrial: model.handTrial)
+        }
         .sheet(isPresented: .init(get: { model.isAskingNames }, set: { if !$0 { model.showNames = false } })) {
             NamesView(settings: model.library.settings, isFirstTime: model.library.settings.needsNames,
                       addsPlayer: model.addsPlayer, cancel: { model.showNames = false }) { names in
@@ -51,7 +53,7 @@ struct HomeView: View {
         .confirmationDialog("Törlöd ezt a zenét?", isPresented: .init(
             get: { songToDelete != nil }, set: { if !$0 { songToDelete = nil } }), presenting: songToDelete
         ) { song in
-            Button("Törlés", role: .destructive) { model.library.remove(song) }
+            Button("Törlés", role: .destructive) { model.remove(song) }
             Button("Mégse", role: .cancel) {}
         } message: { song in
             Text("\(song.title): a zene és a legjobb eredmények eltűnnek a listából. A fájl megmarad.")
@@ -181,10 +183,32 @@ struct LibraryList: View {
     @Binding var songToDelete: Song?
     @Binding var songToRestyle: Song?
     @Environment(\.isSnapshot) private var isSnapshot
+    @FocusState private var focused: UUID?
+    @State private var hovered: UUID?
+
+    private var queue: PreparationQueue { model.preparation }
+
+    /// Amit még elő lehet készíteni.
+    private var unprepared: [Song] {
+        model.library.songs.filter { !$0.isMissing && queue.status(of: $0.id) != .ready && !queue.contains($0.id) }
+    }
+
+    /// Ezen a kártyán lüktet a boombox: a kijelölt, különben a legfrissebb előkészített zene.
+    private var lively: UUID? {
+        let ready = model.library.songs.map(\.id).filter { queue.status(of: $0) == .ready }
+        return [hovered, focused].compactMap { $0 }.first(where: ready.contains) ?? ready.first
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Zenéid").font(Theme.display(30)).accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("Zenéid").font(Theme.display(30)).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if unprepared.count >= 2 {
+                    Button { model.prepare(unprepared) } label: { Label("Összes előkészítése", systemImage: "waveform") }
+                        .buttonStyle(BigButtonStyle(size: 20))
+                }
+            }
             if model.library.songs.isEmpty {
                 Text("Még nincs itt zene. Dobd be az elsőt, és legközelebb egy kattintással indul!")
                     .font(Theme.body(24)).foregroundStyle(Theme.soft)
@@ -192,7 +216,7 @@ struct LibraryList: View {
                 Spacer(minLength: 0)
             } else if isSnapshot {
                 // A görgetőt a PNG-rajzolás nem tudja megjeleníteni.
-                rows.frame(maxHeight: .infinity, alignment: .top).clipped()
+                rows.frame(minHeight: 0, maxHeight: .infinity, alignment: .top).clipped()
             } else {
                 ScrollView { rows.padding(8) }.padding(-8)
             }
@@ -208,8 +232,17 @@ struct LibraryList: View {
     private var rows: some View {
         VStack(spacing: 10) {
             ForEach(model.library.songs) { song in
-                Button { model.play(song) } label: { SongRow(song: song, settings: model.library.settings) }
+              HStack(spacing: 12) {
+                Button { model.play(song) } label: {
+                    SongRow(song: song, settings: model.library.settings, status: queue.status(of: song.id),
+                            isQueued: queue.contains(song.id), failure: queue.failures[song.id],
+                            boombox: song.id == lively ? queue.maps[song.id] : nil)
+                }
                     .buttonStyle(RowStyle())
+                    .focused($focused, equals: song.id)
+                    .onHover { inside in
+                        if inside { hovered = song.id } else if hovered == song.id { hovered = nil }
+                    }
                     .contextMenu {
                         Button("Ritmus javítása") { model.fixRhythm(of: song) }.disabled(song.isMissing)
                         Button("Új látványvilág") { songToRestyle = song }
@@ -220,7 +253,20 @@ struct LibraryList: View {
                     .accessibilityAction(named: winterTitle(song)) { model.toggleWinter(for: song) }
                     .accessibilityAction(named: "Ritmus javítása") { model.fixRhythm(of: song) }
                     .accessibilityAction(named: "Törlés") { songToDelete = song }
+                prepareButton(song)
+              }
             }
+        }
+    }
+
+    @ViewBuilder private func prepareButton(_ song: Song) -> some View {
+        let status = queue.status(of: song.id)
+        if !song.isMissing, status != .ready, !queue.contains(song.id) {
+            let title = status == .partial ? "Folytatás" : "Előkészítés"
+            Button(title) { model.prepare([song]) }
+                .buttonStyle(BigButtonStyle(size: 20))
+                .fixedSize()
+                .accessibilityLabel("\(title): \(song.title)")
         }
     }
 }
@@ -247,6 +293,10 @@ private struct RowStyle: ButtonStyle {
 private struct SongRow: View {
     let song: Song
     let settings: Settings
+    let status: PreparationQueue.Status
+    let isQueued: Bool
+    let failure: String?
+    let boombox: SongMap?
 
     var body: some View {
         let missing = song.isMissing
@@ -255,10 +305,18 @@ private struct SongRow: View {
                 .font(.system(size: 40)).foregroundStyle(missing ? Theme.sun : Theme.gold)
             VStack(alignment: .leading, spacing: 4) {
                 Text(song.title).font(Theme.body(24, .bold)).lineLimit(1)
-                Text(missing ? "Hiányzik a fájl" : song.grid.map(\.tempoText) ?? "Még nincs ritmusa")
-                    .font(Theme.body(20)).foregroundStyle(missing ? Theme.sun : Theme.soft)
+                HStack(spacing: 14) {
+                    Text(missing ? "Hiányzik a fájl" : song.grid.map(\.tempoText) ?? "Még nincs ritmusa")
+                        .font(Theme.body(20)).foregroundStyle(missing ? Theme.sun : Theme.soft)
+                    if !missing { preparationLabel }
+                }
+                .lineLimit(1)
+                if let failure, !missing, status != .ready {
+                    Text(failure).font(Theme.body(20)).foregroundStyle(Theme.sun).lineLimit(2)
+                }
             }
             Spacer(minLength: 12)
+            if let boombox { BoomboxBadge(map: boombox).id(song.id) }
             ForEach(settings.namedPlayers) { player in
                 if let best = song.best[player.rawValue] {
                     VStack(alignment: .trailing, spacing: 2) {
@@ -274,6 +332,18 @@ private struct SongRow: View {
         .padding(.vertical, 12)
         .opacity(missing ? 0.7 : 1)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var preparationLabel: some View {
+        if isQueued {
+            Label("Előkészítés alatt…", systemImage: "hourglass").font(Theme.body(20, .bold)).foregroundStyle(Theme.gold)
+        } else if status == .ready {
+            Label("Előkészítve", systemImage: "checkmark.seal.fill").font(Theme.body(20, .bold))
+                .foregroundStyle(Theme.turquoise)
+        } else if status == .partial {
+            Label("Félig kész", systemImage: "circle.lefthalf.filled").font(Theme.body(20, .bold))
+                .foregroundStyle(Theme.gold)
+        }
     }
 }
 

@@ -115,7 +115,7 @@ extension Settings {
 final class Library {
     private(set) var songs: [Song] = []
     var settings = Settings() { didSet { if settings != oldValue { save() } } }
-    @ObservationIgnored private let file: URL
+    @ObservationIgnored let file: URL
 
     private struct Contents: Codable { var songs: [Song]; var settings: Settings }
 
@@ -145,6 +145,14 @@ final class Library {
     func store(_ song: Song) {
         songs.removeAll { $0.id == song.id }
         songs.insert(song, at: 0)
+        save()
+    }
+
+    /// A meglévő zene adatait írja át, a helye a listában marad.
+    func update(_ song: Song) {
+        guard let i = songs.firstIndex(where: { $0.id == song.id }) else { return store(song) }
+        guard songs[i] != song else { return }
+        songs[i] = song
         save()
     }
 

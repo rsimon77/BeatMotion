@@ -119,6 +119,7 @@ enum UISnapshots {
 
         let library = Library(file: scratch.appending(path: "tele.json"))
         let samples: [(String, Song.Source, Double, [String: Int])] = [
+            ("Nyári tábor dala", .youtube(id: "ccccccccccc"), 112, [:]),
             ("Régi nyári sláger", .file(path: "/nincs/ilyen.mp3"), 96, ["1": 8250]),
             ("Karácsonyi buli mix", .youtube(id: "aaaaaaaaaaa"), 128, ["2": 23100]),
             ("Táncoljunk együtt! (hivatalos videó, hosszú című változat)", .youtube(id: "bbbbbbbbbbb"), 104,
@@ -130,8 +131,13 @@ enum UISnapshots {
             song.best = best
             library.store(song)
         }
+        // Egy előkészített, egy félig kész és egy előkészítetlen zene.
+        let maps = SongMapStore(folder: scratch.appending(path: "terkepek"))
+        for (song, heard) in zip(library.songs, [180.0, 70]) {
+            maps.store(sampleMap(heard: heard), for: song.id)
+        }
         library.settings.setNames(["Anna", "Bence"])
-        let full = AppModel(library: library)
+        let full = AppModel(library: library, maps: maps)
         let soloLibrary = Library(file: scratch.appending(path: "egyedul.json"))
         soloLibrary.settings.setNames(["Anna", "Bence"])
         soloLibrary.settings.players = [.second]
@@ -173,7 +179,7 @@ enum UISnapshots {
         }
         func preparing(_ stage: PreparingStage) -> AnyView {
             AnyView(PreparingLayout(stage: stage, title: "Táncoljunk együtt!", progress: 0.55,
-                                    player: nil, showsVideo: true))
+                                    player: nil, showsVideo: true, prepare: {}))
         }
 
         // az intro jellegzetes pillanatai, ütemben megadva
@@ -187,9 +193,11 @@ enum UISnapshots {
         let fruit = FruitSnapshots.pages().filter { ["kezdolap", "jatek-part", "eredmeny"].contains($0.0) }
             .map { ("20-gyumolcs-\($0.0)", $0.1) }
 
-        return fruit + intro.map { name, beat, still in
+        let extra = preparationScreens() + trialScreens(camera: camera, scratch: scratch) + fruit
+        let intros: [(String, AnyView)] = intro.map { name, beat, still in
             (name, AnyView(IntroLayout(frame: IntroTimeline(time: beat * IntroTimeline.beat, reduceMotion: still))))
-        } + [
+        }
+        let pages: [(String, AnyView)] = [
             ("00-valaszto", AnyView(ChooserView(dance: {}, dive: {}, fruit: {}))),
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
@@ -202,6 +210,8 @@ enum UISnapshots {
             ("06-ritmus-javitas", AnyView(RhythmLayout(
                 title: "Táncoljunk együtt!", grid: BeatGrid(bpm: 128, anchors: [0], confidence: 0.3), tapCount: 3,
                 player: nil, showsVideo: true, screenDelay: 0.05))),
+        ]
+        let games: [(String, AnyView)] = [
             ("07-kalibracio", game(.calibrating, [standing, hidden])),
             ("08-visszaszamlalas", game(.countdown(3), [first, second])),
             ("09-jatek", game(.playing, [first, second])),
@@ -220,6 +230,8 @@ enum UISnapshots {
             }),
             ("11i-bemelegites", game(.playing, [first, second]) { $0.announcement = .init(news: .warmUp, until: 1) }),
             ("11j-csucspont", game(.playing, [first]) { $0.announcement = .init(news: .music(.intense), until: 1) }),
+        ]
+        let others: [(String, AnyView)] = [
             ("11c-kamera-nelkul", game(.playing, [first, second]) { $0.showsCamera = false }),
             ("11d-video-nelkul", game(.playing, [first, second]) { $0.showsVideo = false }),
             ("11e-egyik-sem", game(.playing, [first, second]) { $0.showsCamera = false; $0.showsVideo = false }),
@@ -238,6 +250,73 @@ enum UISnapshots {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .frame(maxWidth: .infinity, maxHeight: .infinity))),
         ]
+        return [extra, intros, pages, games, others].flatMap { $0 }
+    }
+
+    /// Az előkészítés képernyője kitalált állapotokkal, hálózat nélkül.
+    private static func preparationScreens() -> [(String, AnyView)] {
+        func mapping(_ data: MappingData) -> AnyView { AnyView(MappingLayout(data: data)) }
+        func working(_ state: SongPreparer.State, _ progress: Double, _ minutes: Int?, _ queue: [String] = []) -> AnyView {
+            mapping(MappingData(stage: .working(state), title: "Táncoljunk együtt!", progress: progress,
+                                minutesLeft: minutes, queue: queue))
+        }
+        let waiting = ["Karácsonyi buli mix", "Régi nyári sláger", "Harmadik dal"]
+        return [
+            ("16-elokeszites-var", working(.waiting, 0, 10)),
+            ("16b-elokeszites-sor", working(.listening(progress: 0.45), 0.45, 6,
+                                            waiting)),
+            ("16c-elokeszites-kesz", mapping(MappingData(stage: .finished(
+                ready: "Táncoljunk együtt! (hivatalos videó, hosszú című változat)", isPartial: true,
+                failures: ["Régi nyári sláger: \(SongPreparer.noSound)"])))),
+            ("16d-elokeszites-hiba", mapping(MappingData(stage: .finished(
+                ready: nil, isPartial: false, failures: ["Karácsonyi buli mix: \(SongPreparer.noRhythm)"])))),
+        ]
+    }
+
+    private static func sampleMap(heard: Double) -> SongMap {
+        let hits: [SectionFollower.Hit] = (0..<360).map { (i: Int) -> SectionFollower.Hit in
+            let time: Double = Double(i) * 0.46875
+            return SectionFollower.Hit(time: time, isLow: i % 2 == 0, isHigh: i % 2 == 1)
+        }
+        let levels = [Double](repeating: 0.8, count: 1800)
+        return SongMap(duration: 180, grid: BeatGrid(bpm: 128, anchors: [0], confidence: 1), hits: hits,
+                       levels: levels, heard: [0...heard])
+    }
+
+    /// A kamerapróba három pillanata, kamera nélkül.
+    private static func trialScreens(camera: CameraController, scratch: URL) -> [(String, AnyView)] {
+        func screen(_ phase: DanceTrialModel.Phase) -> AnyView {
+            AnyView(DanceTrialView(model: DanceTrialModel(camera: camera, file: scratch.appending(path: "tancproba.json"),
+                                                          phase: phase), onClose: {}))
+        }
+        var pose = BodyShape.standing(x: 0.89, floor: 0.05, height: 0.8)
+        var collector = CalibrationCollector()
+        var calibration: Calibration?
+        for i in 0..<200 where calibration == nil {
+            pose.time = Double(i) / 30
+            calibration = collector.add(pose)
+        }
+        var trials: [(String, AnyView)] = [("17-kezproba-beallas", screen(.standing(0.6)))]
+        if let calibration {
+            var trial = DanceTrial(calibration: calibration)
+            trials.append(("17b-kezproba-keszulj", screen(.trial(trial))))
+            for i in 0..<50 {
+                pose.time = 10 + Double(i) / 30
+                trial.add(pose, time: pose.time)
+            }
+            trials.append(("17c-kezproba-most", screen(.trial(trial))))
+        }
+        var result = DanceTrialResult()
+        result.requests = DanceTrial.moves.enumerated().map { i, move in
+            .init(move: move, oldDelay: i % 3 == 0 ? nil : 0.5, newDelay: i == 4 ? nil : 0.3)
+        }
+        result.newFalseHits = 1
+        result.oldFalseHits = 3
+        result.wristShare = 0.82
+        result.trackedWristShare = 0.95
+        result.frameRate = 30
+        trials.append(("17d-kezproba-eredmeny", screen(.done(result))))
+        return trials
     }
 
     /// Valódi kamera nélkül: álló mintaalakok a panelen.

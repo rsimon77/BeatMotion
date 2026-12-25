@@ -13,6 +13,7 @@ enum Command: Equatable {
     case demoVideo(String, first: Int, count: Int)
     case demoSound(String, into: String)
     case analyze(videoID: String, report: String, start: Double, end: Double?, isPatch: Bool)
+    case videoProbe(videoID: String, report: String)
     /// Elgépelt vagy hiányos kapcsoló.
     case unknown(String)
     case app
@@ -37,6 +38,8 @@ enum Command: Equatable {
         } else if let i = arguments.firstIndex(of: "--analyze"), i + 2 < arguments.count {
             self = .analyze(videoID: arguments[i + 1], report: arguments[i + 2], start: argument(i + 3).flatMap(Double.init) ?? 0,
                             end: argument(i + 4).flatMap(Double.init), isPatch: arguments.contains("--patch"))
+        } else if let i = arguments.firstIndex(of: "--video-probe"), i + 2 < arguments.count {
+            self = .videoProbe(videoID: arguments[i + 1], report: arguments[i + 2])
         } else if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) {
             self = .unknown(unknown)
         } else {
@@ -66,6 +69,9 @@ enum BeatMotionMain {
         // Rejtett kapcsoló: egy klip végighallgatása halkan, a teljes ritmus elmentése a zenetárba.
         case .analyze(let videoID, let report, let start, let end, let isPatch):
             ClipAnalysis.run(videoID: videoID, report: URL(filePath: report), start: start, end: end, isPatch: isPatch)
+        // Rejtett kapcsoló: hozzáfér-e az app a lejátszó képéhez; csak számokat ír ki.
+        case .videoProbe(let videoID, let report):
+            VideoProbe.run(videoID: videoID, report: URL(filePath: report))
         // Elgépelt vagy hiányos kapcsolóra ne nyíljon meg a játék.
         case .unknown(let flag):
             FileHandle.standardError.write(Data("Ismeretlen vagy hiányos kapcsoló: \(flag)\n".utf8))

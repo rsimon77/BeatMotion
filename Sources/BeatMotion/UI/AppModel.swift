@@ -20,10 +20,17 @@ final class AppModel {
         case preparing(PreparingModel)
         case rhythm(RhythmModel)
         case game(GameSession)
+        /// Zenék előkészítése a látható lejátszóval.
+        case mapping
+        /// Táncos kamerapróba.
+        case handTrial
     }
 
     let library: Library
     let camera = CameraController()
+    /// Az előkészített zenék térképei; alapból a zenetár melletti `terkepek` mappa.
+    let maps: SongMapStore
+    let preparation: PreparationQueue
     private(set) var screen = Screen.home
     var showSettings = false
     /// A nevek ablaka kérésre; ha még nincs név, magától is megjelenik.
@@ -45,8 +52,12 @@ final class AppModel {
 
     /// - Parameter playsIntro: csak az alkalmazás valódi indulásakor; képeknél és teszteknél nem.
     init(library: Library = Library(), playsIntro: Bool = false, defaults: UserDefaults? = .standard,
-         profiles: ProfileStore = ProfileStore(file: ProfileStore.defaultFile)) {
+         profiles: ProfileStore = ProfileStore(file: ProfileStore.defaultFile),
+         maps: SongMapStore? = nil, preparer: (any SongPreparing)? = nil) {
         self.library = library
+        let maps = maps ?? SongMapStore(folder: library.file.deletingLastPathComponent().appending(path: "terkepek"))
+        self.maps = maps
+        preparation = PreparationQueue(library: library, store: maps, preparer: preparer)
         self.defaults = defaults
         self.profiles = profiles
         isIntroPlaying = playsIntro
@@ -103,6 +114,8 @@ final class AppModel {
             return
         }
         homeError = nil
+        // A saját fájl lejátszó nélkül, a háttérben gyorsan elkészül.
+        if case .file = song.source, preparation.status(of: song.id) == .none { preparation.add([song]) }
         show(.preparing(PreparingModel(song: song, library: library)))
     }
 
@@ -125,8 +138,33 @@ final class AppModel {
         show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library, maps: SongMapStore())))
     }
 
+    /// YouTube-zenéknél az előkészítés képernyőjén, fájloknál a háttérben fut.
+    func prepare(_ songs: [Song]) {
+        let songs = songs.filter { !$0.isMissing }
+        guard !songs.isEmpty else { return }
+        let needsPlayer = songs.contains { if case .youtube = $0.source { true } else { false } }
+        if needsPlayer {
+            close()
+            preparation.clearResults()
+        }
+        preparation.add(songs)
+        if needsPlayer { show(.mapping) }
+    }
+
+    func remove(_ song: Song) {
+        preparation.remove(song.id)
+        library.remove(song)
+    }
+
+    /// Kamerapróba: csak a tánc kezdőlapjáról, játék közben soha.
+    func handTrial() {
+        guard isHome else { return }
+        show(.handTrial)
+    }
+
     func goHome() {
         close()
+        preparation.refresh()
         show(.home)
     }
 
@@ -158,7 +196,9 @@ final class AppModel {
     /// Leállítja, ami a mostani képernyőn fut.
     func close() {
         switch screen {
-        case .chooser, .home: break
+        case .chooser, .home, .handTrial: break
+        // A képernyő elhagyása megszakítja az előkészítést.
+        case .mapping: preparation.cancel()
         case .diver(let model): model.close()
         case .fruit(let model): model.close()
         case .preparing(let model): model.close()
@@ -226,6 +266,10 @@ struct RootView: View {
                     RhythmFixView(app: model, model: rhythm).id(ObjectIdentifier(rhythm))
                 case .game(let session):
                     GameView(app: model, session: session).id(ObjectIdentifier(session))
+                case .mapping:
+                    MappingView(app: model)
+                case .handTrial:
+                    DanceTrialView(camera: model.camera, cameraID: model.library.settings.cameraID, onClose: model.goHome)
                 }
             }
         }

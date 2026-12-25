@@ -5,6 +5,8 @@ import SwiftUI
 
 struct SettingsView: View {
     let library: Library
+    /// A táncos kamerapróba indítása.
+    var handTrial: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isSnapshot) private var isSnapshot
     @State private var isTesting = false
@@ -16,56 +18,68 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Beállítások").font(Theme.display(36)).accessibilityAddTraits(.isHeader)
 
-            section("Ugrálás", "Esti játékhoz kikapcsolható, hogy ne dübörögjön a padló.") {
-                switchButton("Ugrálás", isOn: library.settings.jumpingAllowed) {
-                    library.settings.jumpingAllowed.toggle()
+            // Két oszlopban, hogy a legkisebb ablakban is elférjen.
+            HStack(alignment: .top, spacing: 40) {
+                VStack(alignment: .leading, spacing: 16) {
+
+                    section("Ugrálás", "Esti játékhoz kikapcsolható, hogy ne dübörögjön a padló.") {
+                        switchButton("Ugrálás", isOn: library.settings.jumpingAllowed) {
+                            library.settings.jumpingAllowed.toggle()
+                        }
+                    }
+
+                    section("Automatikus szintváltás", "Kikapcsolva végig az a fokozat marad, amelyiket a kezdésnél választottátok.") {
+                        switchButton("Automatikus szintváltás", isOn: library.settings.levelsUp) {
+                            library.settings.levelsUp.toggle()
+                        }
+                    }
+
+                    section("Kamerakép játék közben", "Kikapcsolva is figyeli a mozdulatokat.") {
+                        switchButton("Kamerakép játék közben", isOn: library.settings.showsCamera) {
+                            library.settings.showsCamera.toggle()
+                        }
+                    }
+
+                    section("Videó játék közben",
+                            "Kikapcsolva a zene tovább szól. A YouTube szabályai miatt a videó kicsiben a sarokban marad.") {
+                        switchButton("Videó játék közben", isOn: library.settings.showsVideo) {
+                            library.settings.showsVideo.toggle()
+                        }
+                    }
+
                 }
-            }
+                VStack(alignment: .leading, spacing: 12) {
+                    section("TV késleltetése: \(Int((library.settings.screenDelay * 1000).rounded())) ms",
+                            "Indítsd el a tesztet, és állítsd a csúszkát addig, amíg a koppanás és a villanás egyszerre jön.") {
+                        EmptyView()
+                    }
+                    HStack(spacing: 20) {
+                        delayControl
+                        Button(isTesting ? "Teszt leállítása" : "Teszt indítása") { isTesting.toggle() }
+                            .buttonStyle(.big)
+                        Circle().fill(flash ? Theme.gold : Theme.night)
+                            .overlay(Circle().strokeBorder(Theme.line, lineWidth: 2))
+                            .frame(width: 64, height: 64)
+                            .accessibilityLabel("Villanó tesztjel")
+                    }
 
-            section("Automatikus szintváltás", "Kikapcsolva végig az a fokozat marad, amelyiket a kezdésnél választottátok.") {
-                switchButton("Automatikus szintváltás", isOn: library.settings.levelsUp) {
-                    library.settings.levelsUp.toggle()
+                    section("Kamera", "Alapból a Mac beépített kameráját használja.") {
+                        cameraPicker
+                    }
+
+                    section("Kézpróba", "Megmérem, mennyire jól látom a kezeidet. Csak számokat mentek.") {
+                        Button("Kézpróba", action: handTrial).buttonStyle(BigButtonStyle(size: 22))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Adatvédelem").font(Theme.body(24, .bold))
+                        Text("A kamera képét a BeatMotion csak a memóriában dolgozza fel, a belehallgatott hangot sem menti el. "
+                             + "Semmilyen felvétel nem készül, és semmit nem küld el. "
+                             + "A YouTube-videókat a YouTube saját lejátszója tölti be.")
+                            .font(Theme.body(20)).foregroundStyle(Theme.soft)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            }
-
-            section("Kamerakép játék közben", "Kikapcsolva is figyeli a mozdulatokat.") {
-                switchButton("Kamerakép játék közben", isOn: library.settings.showsCamera) {
-                    library.settings.showsCamera.toggle()
-                }
-            }
-
-            section("Videó játék közben",
-                    "Kikapcsolva a zene tovább szól. A YouTube szabályai miatt a videó kicsiben a sarokban marad.") {
-                switchButton("Videó játék közben", isOn: library.settings.showsVideo) {
-                    library.settings.showsVideo.toggle()
-                }
-            }
-
-            section("TV késleltetése: \(Int((library.settings.screenDelay * 1000).rounded())) ms",
-                    "Indítsd el a tesztet, és állítsd a csúszkát addig, amíg a koppanás és a villanás egyszerre jön.") {
-                EmptyView()
-            }
-            HStack(spacing: 20) {
-                delayControl
-                Button(isTesting ? "Teszt leállítása" : "Teszt indítása") { isTesting.toggle() }
-                    .buttonStyle(.big)
-                Circle().fill(flash ? Theme.gold : Theme.night)
-                    .overlay(Circle().strokeBorder(Theme.line, lineWidth: 2))
-                    .frame(width: 64, height: 64)
-                    .accessibilityLabel("Villanó tesztjel")
-            }
-
-            section("Kamera", "Alapból a Mac beépített kameráját használja.") {
-                cameraPicker
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Adatvédelem").font(Theme.body(24, .bold))
-                Text("A kamera képét a BeatMotion csak a memóriában dolgozza fel, a belehallgatott hangot sem menti el. "
-                     + "Semmilyen felvétel nem készül, és semmit nem küld el. "
-                     + "A YouTube-videókat a YouTube saját lejátszója tölti be.")
-                    .font(Theme.body(20)).foregroundStyle(Theme.soft)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
@@ -75,7 +89,7 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 20)
-        .frame(width: 800)
+        .frame(width: 1160)
         .background(Theme.dusk)
         .foregroundStyle(Theme.text)
         .onExitCommand { dismiss() }
