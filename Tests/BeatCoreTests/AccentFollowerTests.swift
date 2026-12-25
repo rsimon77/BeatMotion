@@ -274,9 +274,9 @@ import Testing
                 }
                 #expect(Set(m).count >= 14, "\(song): \(Set(m).count)")
                 #expect(Double(m.filter(\.isStomp).count) / n > 0.2, "\(song) tappantás")
-                #expect(Double(m.filter(\.isJump).count) / n > 0.08, "\(song) ugrás")
+                #expect(Double(m.filter(\.isJump).count) / n > 0.1, "\(song) ugrás")
                 #expect(Double(m.filter(\.usesArms).count) / n > 0.2, "\(song) kéz")
-                #expect(Double(m.filter(\.usesLegs).count) / n > 0.6, "\(song) láb")
+                #expect(Double(m.filter(\.usesLegs).count) / n > 0.65, "\(song) láb")
             }
         }
     }

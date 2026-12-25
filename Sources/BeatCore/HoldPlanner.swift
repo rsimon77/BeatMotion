@@ -48,6 +48,9 @@ enum HoldPlanner {
             window += phrase
         }
         fit(&chart, from: keptEvents, allowed: allowed, using: &rng)
+        enliven(&chart, from: keptEvents, allowed: allowed, warmUpEnd: warmUpEnd, using: &rng) {
+            Chart.section(at: grid.time(atBeat: $0), in: sections, or: section)
+        }
         return chart
     }
 
@@ -122,6 +125,47 @@ enum HoldPlanner {
                 }
             }
             i += 1
+        }
+    }
+
+    /// A nehéz mozdulatok egy része az akadályok miatt kiesik; ez a szabad részeken pótolja az ugrást és a lábmunkát.
+    private static func enliven(_ chart: inout Chart, from first: Int, allowed: Set<Move>, warmUpEnd: Double?,
+                                using rng: inout SplitMix64, section: (Double) -> MusicSection) {
+        let jumps = Move.allCases.filter { allowed.contains($0) && $0.isJump }
+        let stomps = Move.allCases.filter { allowed.contains($0) && $0.isStomp }
+        let armMoves = Move.allCases.filter { allowed.contains($0) && hands.contains($0) }
+        // ennyivel több kellett volna eddig, mint amennyi jött
+        var missingJumps = 0.5, missingLegs = 0.5, missingArms = 0.0
+        for i in chart.events.indices.dropFirst(first) {
+            let beat = chart.events[i].beat, move = chart.events[i].move
+            // akadály alatt és közvetlenül utána a `fit` dönt
+            guard beat >= warmUpEnd ?? 0, !chart.holds.contains(where: { $0.beat <= beat && beat < $0.end + rest }) else { continue }
+            let (jumpShare, legShare) = switch section(beat) {
+            case .calm: (0.06, 0.55)
+            case .groove: (0.17, 0.72)
+            case .intense: (0.3, 0.72)
+            }
+            func follows(_ m: Move) -> Bool {
+                (i == 0 || !Chart.clash(chart.events[i - 1].move, m, gap: beat - chart.events[i - 1].beat))
+                    && (i + 1 == chart.events.count || !Chart.clash(m, chart.events[i + 1].move, gap: chart.events[i + 1].beat - beat))
+            }
+            missingJumps += jumpShare
+            missingLegs += legShare
+            missingArms += 0.25
+            var new = move
+            if missingJumps >= 1, !move.isJump, !move.usesArms || missingArms < 1 {
+                let fitting = jumps.filter(follows), withArms = fitting.filter(\.usesArms)
+                new = (missingArms >= 1 && !withArms.isEmpty ? withArms : fitting).randomElement(using: &rng) ?? move
+            }
+            if new == move, missingLegs >= 1, !move.usesLegs, missingArms < 1 {
+                new = stomps.filter(follows).randomElement(using: &rng) ?? move
+            } else if new == move, missingArms >= 2, move.isStomp, missingLegs < 1 {
+                new = armMoves.filter(follows).randomElement(using: &rng) ?? move
+            }
+            chart.events[i].move = new
+            if new.isJump { missingJumps -= 1 }
+            if new.usesLegs { missingLegs -= 1 }
+            if new.usesArms { missingArms -= 1 }
         }
     }
 }
