@@ -1,4 +1,4 @@
-public enum Limb: String, CaseIterable, Sendable {
+public enum Limb: String, CaseIterable, Codable, Sendable {
     case leftHand, rightHand, leftFoot, rightFoot
 
     public var isFoot: Bool { self == .leftFoot || self == .rightFoot }

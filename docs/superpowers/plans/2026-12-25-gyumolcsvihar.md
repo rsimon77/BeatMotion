@@ -36,7 +36,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - Hátravan: a két MotionKit-fájlból kivenni az `import MotionKit` sort; `package` láthatóság a `PlayerOutlines`, `SoundCanvas`, `Noise` és `glide` kívülről használt részeire, `package init() {}` a `PlayerOutlines`-ra; a hiányzó importok pótlása a `BubbleDiver` és a tesztek fájljaiban.
   - Viselkedés nem változik. **Kész, ha** a meglévő tesztek mind átmennek (42 + 79 + 241).
 
-- [ ] **2. Váz és közös típusok.** `Package.swift`: `FruitCore` (→ BeatCore), `FruitStorm` (→ BeatCore, FruitCore, MotionKit), `FruitCoreTests`; a `BeatMotion` és a `BeatMotionTests` is függ tőlük.
+- [x] **2. Váz és közös típusok.** `Package.swift`: `FruitCore` (→ BeatCore), `FruitStorm` (→ BeatCore, FruitCore, MotionKit), `FruitCoreTests`; a `BeatMotion` és a `BeatMotionTests` is függ tőlük.
   - `StageMap`: `public func root(of pose: BodyPose, player: Int) -> SIMD2<Double>?` – a csípő közepe a színpadon. Teszt: `aCsipoKozepeAJatekosHelyenVan`.
   - `Limb` megkapja a `Codable`-t. `Sources/BeatCore/MoveKind.swift`:
     ```swift

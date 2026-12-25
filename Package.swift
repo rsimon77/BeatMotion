@@ -9,9 +9,12 @@ let package = Package(
         .target(name: "MotionKit", dependencies: ["BeatCore"]),
         .target(name: "BubbleCore", dependencies: ["BeatCore"]),
         .target(name: "BubbleDiver", dependencies: ["BeatCore", "BubbleCore", "MotionKit"]),
-        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit", "BubbleDiver"]),
+        .target(name: "FruitCore", dependencies: ["BeatCore"]),
+        .target(name: "FruitStorm", dependencies: ["BeatCore", "FruitCore", "MotionKit"]),
+        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit", "BubbleDiver", "FruitCore", "FruitStorm"]),
         .testTarget(name: "BeatCoreTests", dependencies: ["BeatCore"]),
         .testTarget(name: "BubbleCoreTests", dependencies: ["BubbleCore", "BeatCore"]),
-        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleCore", "MotionKit", "BubbleDiver"]),
+        .testTarget(name: "FruitCoreTests", dependencies: ["FruitCore", "BeatCore"]),
+        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleCore", "MotionKit", "BubbleDiver", "FruitCore", "FruitStorm"]),
     ]
 )

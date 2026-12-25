@@ -64,6 +64,13 @@ import Testing
         }
     }
 
+    @Test func aCsipoKozepeAJatekosHelyenVan() throws {
+        let map = StageMap(spaces: [left, right])
+        #expect(length(try #require(map.root(of: body(0.6), player: 0)) - [map.homes[0], 1.12]) < 1e-9)
+        #expect(length(try #require(map.root(of: body(1.2), player: 1)) - [map.homes[1], 1.12]) < 1e-9)
+        #expect(map.root(of: BodyPose(time: 0, points: [:]), player: 0) == nil)
+    }
+
     @Test func handsKeepTheirRealDistanceFromTheBody() {
         let map = StageMap(spaces: [left, right]), joints = map.joints(of: body(0.6), player: 0)
         #expect(abs(joints[.leftWrist]!.x - joints[.root]!.x + 0.2 * 0.72 / 0.2) < 1e-9)

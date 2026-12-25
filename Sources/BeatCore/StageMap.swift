@@ -36,6 +36,12 @@ public struct StageMap: Sendable {
         return spaces[player].limbs(of: pose).mapValues { $0 + [shift, 0] }
     }
 
+    /// A csípő közepe a színpadon; `nil`, ha a testhelyzetből nem látszik.
+    public func root(of pose: BodyPose, player: Int) -> SIMD2<Double>? {
+        guard let shift = shift(pose, player), let center = pose.center else { return nil }
+        return spaces[player].figure(center) + [shift, 0]
+    }
+
     private func shift(_ pose: BodyPose, _ player: Int) -> Double? {
         guard spaces.indices.contains(player), let center = pose.center else { return nil }
         return (center.x - middle) * stretch - spaces[player].figure(center).x
