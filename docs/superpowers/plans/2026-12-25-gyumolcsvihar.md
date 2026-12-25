@@ -120,7 +120,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - Az éles fájl: `~/Library/Application Support/BeatMotion/profilok.json`. Olvashatatlan fájlt `profilok.hibas.json` néven félretesz, és üres profillal indul.
   - Tesztek: `aMajdnemMenoMozdulatKapjaALegnagyobbSulyt` (2,0), `aBiztosanMenoRitkabb` (0,6), `azIsmeretlenEgyetEr`, `haromszorNemJonUgyanaz` (1000 húzás), `kikapcsolvaMindenEgyforma`, `aHatarokonBelulMarad`, `ugyanabbolAMagbolUgyanaz`, `mentesUtanUgyanaztOlvassa`, `aSerultFajltFelreteszi`.
 
-- [ ] **5. Látvány** *(párhuzamos)*. `Sources/FruitStorm/FruitStage.swift` (színpad, játékosok), `Beach.swift` (helyszín), `FruitArt.swift` (gyümölcsök, felek, lé).
+- [x] **5. Látvány** *(párhuzamos)*. `Sources/FruitStorm/FruitStage.swift` (színpad, játékosok), `Beach.swift` (helyszín), `FruitArt.swift` (gyümölcsök, felek, lé).
   ```swift
   package struct FruitScene { fruits: [Fruit]; outlines: [Outline?]; trails: [[SIMD2<Double>]]; time: Double; wave: Int }
   package struct FruitStage: View { init(scene: FruitScene, players: Int, isSnapshot: Bool = false) }
