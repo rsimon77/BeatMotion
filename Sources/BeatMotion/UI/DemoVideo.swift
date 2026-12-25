@@ -63,6 +63,8 @@ final class DanceDemo {
         var judge: Judge
         /// Mozdulatonként mikor mozdul az alak; `nil`: elrontja.
         var starts: [Double?]
+        var holds: [SceneState.Hold]
+        var holdJudge: HoldJudge
         var judgedAt = -10.0
     }
     private struct Frame { var dancers: [Dancer]; var poses: [BodyPose] }
@@ -76,12 +78,13 @@ final class DanceDemo {
     init() {
         let grid = Self.grid
         var dancers = [("Anna", PlayerID.first), ("Bence", .second)].enumerated().map { lane, who -> Dancer in
-            func generate(_ difficulty: Difficulty, keeping: [ChartEvent], from beat: Int) -> Chart {
+            func generate(_ difficulty: Difficulty, keeping: [ChartEvent], holds: [Hold] = [], from beat: Int) -> Chart {
                 Chart.generate(grid: grid, duration: 26, difficulty: difficulty, allowed: Set(Move.allCases), seed: 7, play: UInt64(lane),
-                               section: .intense, keeping: keeping, from: grid.time(atBeat: Double(beat)))
+                               section: .intense, keeping: keeping, from: grid.time(atBeat: Double(beat)), keepingHolds: holds)
             }
             var chart = generate(.easy, keeping: [], from: 4)
-            if lane == 0 { chart = generate(.normal, keeping: chart.events.filter { $0.beat < Double(Self.levelUp) }, from: Self.levelUp) }
+            if lane == 0 { chart = generate(.normal, keeping: chart.events.filter { $0.beat < Double(Self.levelUp) },
+                                          holds: chart.holds.filter { $0.beat < Double(Self.levelUp) }, from: Self.levelUp) }
             for i in chart.events.indices { chart.events[i].isFunny = i % 9 == 5 }
             var random = SplitMix64(seed: UInt64(lane) + 3)
             let starts = chart.events.indices.map { i -> Double? in
@@ -91,7 +94,12 @@ final class DanceDemo {
             }
             var hud = HUDData(id: who.1, name: who.0)
             hud.difficulty = .easy
-            return Dancer(hud: hud, track: EventTrack(chart: chart, grid: grid), judge: Judge(events: chart.events, difficulty: .easy), starts: starts)
+            let holds = chart.holds.enumerated().map { i, hold in
+                SceneState.Hold(id: i, kind: hold.kind, start: grid.time(atBeat: hold.beat), end: grid.time(atBeat: hold.end), beat: hold.beat,
+                                isLabelled: !chart.holds[..<i].contains { $0.kind == hold.kind })
+            }
+            return Dancer(hud: hud, track: EventTrack(chart: chart, grid: grid), judge: Judge(events: chart.events, difficulty: .easy), starts: starts,
+                          holds: holds, holdJudge: HoldJudge(holds: chart.holds))
         }
         var frames: [Frame] = []
         for i in 0...Int((Self.duration - Self.start) * FrameRecorder.rate) + 1 {
@@ -114,6 +122,17 @@ final class DanceDemo {
             dancer.hud.judgementCount += 1
             dancer.judgedAt = time
         }
+        for result in dancer.holdJudge.observe(time: time, stance: stance(dancer, lane, time), grid: grid) {
+            guard let grade = result.grade else { continue }
+            dancer.hud.grade = grade
+            dancer.hud.points = dancer.judge.add(hold: grade)
+            dancer.hud.bonus = 0
+            dancer.hud.judgementCount += 1
+            dancer.judgedAt = time
+        }
+        let running = dancer.holdJudge.resolvedCount
+        if running < dancer.holds.count { dancer.holds[running].isGood = dancer.holdJudge.isGood }
+        dancer.hud.nextHold = dancer.holds.first { $0.start + 0.8 > time }.flatMap { $0.start - time < 2.5 ? $0.kind : nil }
         // Élőben magától elhalványul, itt mi vesszük le.
         if time - dancer.judgedAt > 0.8 { dancer.hud.grade = nil }
         dancer.hud.score = dancer.judge.score
@@ -130,6 +149,25 @@ final class DanceDemo {
         }
     }
 
+    /// Melyik akadályhoz állt be, és mennyire (0…1): előtte fél másodperccel indul, utána visszalép.
+    private static func standing(_ dancer: Dancer, _ lane: Int, _ time: Double) -> (hold: SceneState.Hold, weight: Double)? {
+        for (i, hold) in dancer.holds.enumerated() where time > hold.start - 0.5 && time < hold.end + 0.4 && !(lane == 1 && i == 2) {
+            let x = min(1, max(0, min((time - hold.start + 0.5) / 0.5, (hold.end + 0.4 - time) / 0.4)))
+            return (hold, x * x * (3 - 2 * x))
+        }
+        return nil
+    }
+
+    private static func offset(_ dancer: Dancer, _ lane: Int, _ time: Double) -> Double {
+        standing(dancer, lane, time).map { SceneState.offset(during: $0.hold.kind) * $0.weight } ?? 0
+    }
+
+    private static func stance(_ dancer: Dancer, _ lane: Int, _ time: Double) -> Stance {
+        let kind = standing(dancer, lane, time).flatMap { $0.weight > 0.6 ? $0.hold.kind : nil }
+        return Stance(offset: offset(dancer, lane, time), isWide: kind == .block, isLow: kind == .beam,
+                      leftFootOut: kind == .stripLeft, rightFootOut: kind == .stripRight)
+    }
+
     /// A legközelebbi mozdulatba hajlik, és a következő előtt visszaér.
     private static func pose(_ dancer: Dancer, _ lane: Int, _ time: Double) -> BodyPose {
         let moves = zip(dancer.track.items, dancer.starts).compactMap { item, start in start.map { (move: item.move, time: $0 + 0.04) } }
@@ -138,6 +176,10 @@ final class DanceDemo {
         let half = min(0.45, moves.indices.contains(other) ? abs(moves[other].time - moves[i].time) / 2 : 0.45)
         let near = max(0, min(1, (half - abs(moves[i].time - time)) / (half * 0.65)))
         var pose = SceneState.demoPose(time: time * 125 / 120, move: moves[i].move, weight: near * near * (3 - 2 * near), lane: lane)
+        if let (hold, weight) = standing(dancer, lane, time) {
+            let target = SceneState.stand(pose, during: hold.kind, lane: lane)
+            for (joint, point) in pose.points { pose.points[joint] = point + (target.points[joint]! - point) * weight }
+        }
         pose.time = time
         return pose
     }
@@ -167,16 +209,25 @@ final class DanceDemo {
     }
 
     private func scene(_ state: Frame, _ time: Double) -> SceneState {
-        let players = zip(state.dancers, state.poses).map { dancer, pose in
-            SceneState.Player(id: dancer.hud.id, events: dancer.track.items.map(GameSession.event), pose: pose, combo: dancer.hud.combo)
+        let players = zip(state.dancers, state.poses).enumerated().map { lane, pair in
+            let (dancer, pose) = pair
+            return SceneState.Player(id: dancer.hud.id, holds: dancer.holds, events: dancer.track.items.map(GameSession.event), pose: pose, combo: dancer.hud.combo,
+                                     offset: Self.offset(dancer, lane, time))
         }
-        var scene = SceneState(songTime: time, beat: Self.grid.beat(at: time), players: players, seed: 7,
+        var road = Road(section: .groove, difficulty: .normal)
+        road.change(to: .intense, at: Self.grid.time(atBeat: Double(Self.levelUp)))
+        var scene = SceneState(songTime: time, beat: Self.grid.beat(at: time), players: players, road: road, seed: 7,
                                sound: SoundProfile(energy: 0.8, bass: 0.7, brightness: 0.6, punch: 0.7))
         scene.isTouring = true
         scene.levelBeats = [Double(Self.levelUp)]
         scene.section = time < Self.grid.time(atBeat: Double(Self.levelUp)) ? .groove : .intense
         scene.intro = max(0, (1.2 - time) / 1.2)
         scene.loudness = 0.85
+        // pergő minden második ütésen
+        let beat = Self.grid.beat(at: time).rounded(.down)
+        let snares = (-3...1).map { beat + Double($0) }.filter { Int($0) & 1 == 1 }
+            .map { SectionFollower.Hit(time: Self.grid.time(atBeat: $0), isLow: false, isHigh: true) }
+        scene.lights = .at(time: time, grid: Self.grid, hits: snares, loudness: 0.85, section: scene.section, isCalm: false)
         return scene
     }
 

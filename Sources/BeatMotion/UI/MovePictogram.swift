@@ -1,7 +1,7 @@
 import BeatCore
 import SwiftUI
 
-/// Pálcikafigura, hogy olvasás nélkül is érthető legyen a mozdulat. Tükörkép: a bal kéz bal oldalon van.
+/// Karcsú, teli alak, hogy olvasás nélkül is érthető legyen a mozdulat. Tükörkép: a bal kéz bal oldalon van.
 struct MovePictogram: View {
     var move: Move
     var color: Color
@@ -14,16 +14,44 @@ struct MovePictogram: View {
                 CGPoint(x: origin.x + point.0 * unit, y: origin.y + point.1 * unit)
             }
             let figure = Figure(move)
-            var path = Path()
-            for line in figure.lines {
-                path.move(to: p(line[0]))
-                for point in line.dropFirst() { path.addLine(to: p(point)) }
+            func fill(_ path: Path) { context.fill(path, with: .color(color)) }
+            func ellipse(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double) -> Path {
+                let c = p((x, y))
+                return Path(ellipseIn: CGRect(x: c.x - rx * unit, y: c.y - ry * unit, width: 2 * rx * unit, height: 2 * ry * unit))
             }
-            context.stroke(path, with: .color(color),
-                           style: StrokeStyle(lineWidth: 8 * unit, lineCap: .round, lineJoin: .round))
-            let head = p(figure.head)
-            context.fill(Path(ellipseIn: CGRect(x: head.x - 9 * unit, y: head.y - 9 * unit,
-                                                width: 18 * unit, height: 18 * unit)), with: .color(color))
+            /// Vékonyodó végtag: két kör és a köztük lévő négyszög.
+            func limb(_ joints: [(Double, Double)], _ radii: [Double]) {
+                for i in joints.indices { fill(ellipse(joints[i].0, joints[i].1, radii[i], radii[i])) }
+                for i in joints.indices.dropLast() {
+                    let (a, b) = (joints[i], joints[i + 1])
+                    let dx = b.0 - a.0, dy = b.1 - a.1, length = max(0.001, hypot(dx, dy))
+                    let nx = -dy / length, ny = dx / length
+                    var side = Path()
+                    side.addLines([p((a.0 + nx * radii[i], a.1 + ny * radii[i])), p((b.0 + nx * radii[i + 1], b.1 + ny * radii[i + 1])),
+                                   p((b.0 - nx * radii[i + 1], b.1 - ny * radii[i + 1])), p((a.0 - nx * radii[i], a.1 - ny * radii[i]))])
+                    side.closeSubpath()
+                    fill(side)
+                }
+            }
+            let neck = figure.neck, hip = figure.hip
+            // törzs: széles váll, keskeny derék
+            limb([(neck.0 - 6, neck.1 + 3), (hip.0 - 2, hip.1)], [4.5, 5])
+            limb([(neck.0 + 6, neck.1 + 3), (hip.0 + 2, hip.1)], [4.5, 5])
+            limb([neck, hip], [6, 5])
+            limb([figure.head, neck], [3.5, 4])
+            fill(ellipse(figure.head.0, figure.head.1, 7.5, 9))
+            for (side, arm) in [(-1.0, figure.left), (1, figure.right)] {
+                limb([(neck.0 + side * 7, neck.1 + 3)] + arm, [4.2, 3.4, 3.2])
+            }
+            for (side, leg) in [(-1.0, figure.legLeft), (1, figure.legRight)] {
+                limb([(hip.0 + side * 3, hip.1 + 1)] + leg, [5.2, 4.1, 3.2])
+            }
+            var signs = Path()
+            for line in figure.extra {
+                signs.move(to: p(line[0]))
+                for point in line.dropFirst() { signs.addLine(to: p(point)) }
+            }
+            context.stroke(signs, with: .color(color), style: StrokeStyle(lineWidth: 6 * unit, lineCap: .round, lineJoin: .round))
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityLabel(move.title)
@@ -31,13 +59,13 @@ struct MovePictogram: View {
 
     private struct Figure {
         var head: (Double, Double) = (50, 20)
-        var lines: [[(Double, Double)]]
+        var neck = (50.0, 33.0), hip = (50.0, 60.0)
+        var left = [(34.0, 45.0), (30.0, 60.0)], right = [(66.0, 45.0), (70.0, 60.0)]
+        var legLeft = [(42.0, 77.0), (40.0, 94.0)], legRight = [(58.0, 77.0), (60.0, 94.0)]
+        /// Talaj, kocka vagy nyíl.
+        var extra: [[(Double, Double)]] = []
 
         init(_ move: Move) {
-            var neck = (50.0, 33.0), hip = (50.0, 60.0)
-            var left = [(34.0, 45.0), (30.0, 60.0)], right = [(66.0, 45.0), (70.0, 60.0)]
-            var legLeft = [(42.0, 77.0), (40.0, 94.0)], legRight = [(58.0, 77.0), (60.0, 94.0)]
-            var extra: [[(Double, Double)]] = []
             let upLeft = [(30.0, 28.0), (26.0, 8.0)], upRight = [(70.0, 28.0), (74.0, 8.0)]
             switch move {
             case .leftHandUp: left = upLeft
@@ -116,7 +144,6 @@ struct MovePictogram: View {
                 left = [(32, 26), (24, 10)]; right = [(68, 26), (76, 10)]
                 legLeft = [(34, 62), (40, 76)]; legRight = [(66, 62), (60, 76)]
             }
-            lines = [[neck, hip], [neck] + left, [neck] + right, [hip] + legLeft, [hip] + legRight] + extra
         }
     }
 }

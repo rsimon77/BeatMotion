@@ -145,7 +145,7 @@ public struct Judge: Sendable {
     }
 
     /// Hosszú akadály eredménye: ugyanaz a sorozat, szorzó és számlálás. A kapott pontot adja vissza.
-    mutating func add(hold grade: Grade) -> Int {
+    public mutating func add(hold grade: Grade) -> Int {
         combo = grade == .miss ? 0 : combo + 1
         bestCombo = max(bestCombo, combo)
         counts[grade, default: 0] += 1
