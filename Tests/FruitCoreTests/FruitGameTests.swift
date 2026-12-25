@@ -143,6 +143,20 @@ private struct Bot {
         #expect(bot.game.score == score - 10)
     }
 
+    @Test func aKaktuszEsAzElszalasztottGyumolcsUtanNemHibatlan() {
+        var clean = bot(kick: false)
+        clean.play(Self.isGood, until: { $0.game.score > 0 })
+        #expect(clean.game.isFlawless)
+
+        var pricked = bot(kick: false)
+        pricked.play({ $0.kind == .cactus }, until: { $0.events.contains(.cactus(player: 0)) })
+        #expect(!pricked.game.isFlawless)
+
+        var idle = bot(kick: false)
+        idle.play(until: { $0.events.contains { if case .missed = $0 { true } else { false } } })
+        #expect(!idle.game.isFlawless)
+    }
+
     @Test func aPontNemMegyNullaAla() {
         var bot = Bot()
         bot.play({ $0.kind == .cactus })

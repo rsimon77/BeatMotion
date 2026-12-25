@@ -84,14 +84,7 @@ struct DiverLayout: View {
         .tint(Theme.gold)
     }
 
-    private var noCamera: some View {
-        MessageCard(title: cameraStatus == .denied ? "A kamera le van tiltva" : "Nem találok kamerát",
-                    message: cameraStatus == .denied
-                        ? "Engedélyezd a BeatMotionnak: Rendszerbeállítások → Adatvédelem és biztonság → Kamera."
-                        : "Csatlakoztass egy kamerát, és próbáld újra.") {
-            Button("Vissza", action: model.backToStart).buttonStyle(.big)
-        }
-    }
+    private var noCamera: some View { NoCameraCard(status: cameraStatus, back: model.backToStart) }
 
     // MARK: Kezdőképernyő
 
@@ -150,20 +143,8 @@ struct DiverLayout: View {
     // MARK: Beállás és játék
 
     private func standing(_ progress: [Double]) -> some View {
-        VStack(spacing: 24) {
-            Text(needsStepBack ? "Lépj hátrébb!" : "Állj be, és maradj nyugton!").font(Theme.display(54))
-            Text(needsStepBack ? "A lábad nem látszik a képen." : "Kezek a test mellett.").font(Theme.body(30))
-            CameraPanel(camera: model.camera, colors: Array(DiverColor.players.prefix(progress.count)), outlines: model.outlines)
-                .frame(maxWidth: 1000, maxHeight: 580)
-            HStack(spacing: 40) {
-                ForEach(progress.indices, id: \.self) { i in
-                    Meter(value: progress[i], color: DiverColor.players[i], label: "\(model.name(i) ?? "\(i + 1). játékos") beállása").frame(width: 380)
-                }
-            }
-            Button("Vissza", action: model.backToStart).buttonStyle(.big)
-        }
-        .panel(padding: 34, border: DiverColor.light.opacity(0.5))
-        .padding(30)
+        StandingCard(camera: model.camera, outlines: model.outlines, progress: progress, needsStepBack: needsStepBack,
+                     colors: DiverColor.players, border: DiverColor.light.opacity(0.5), name: model.name, back: model.backToStart)
     }
 
     private func diving(_ game: Dive) -> some View {

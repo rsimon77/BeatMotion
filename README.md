@@ -1,6 +1,7 @@
 # BeatMotion
 
-Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáték és a [Buborékbúvár](#buborékbúvár).
+Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáték, a [Buborékbúvár](#buborékbúvár) és a
+[Gyümölcsvihar](#gyümölcsvihar).
 
 A táncjátékban bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
@@ -71,6 +72,21 @@ A **Kamerapróba** egy perc alatt megméri, elég jól lát-e titeket a kamera. 
 Még készül: bemutató, újabb helyszínek, kézzel vezérelt gombok, beszállás játék közben.
 A terve: `docs/superpowers/specs/2026-12-24-buborekbuvar-design.md`.
 
+## Gyümölcsvihar
+
+A harmadik játék (a játékválasztóban a **3** billentyű): repülő gyümölcsöket kell kézzel átszelni, a guruló dinnyét és
+kókuszt lábbal elrúgni, a kaktuszhoz pedig nem szabad érni. Három hullám, 1–2 játékos, három fokozat, közös pont; a
+hullámok vége felé óriásdinnye jön, amelyet ketten egyszerre (egyedül háromszor) kell megütni. A kezdőlapon öt helyszín
+közül választhattok (tengerpart, őserdei vízesés, gyümölcsöskert, havas hegyek, holdbázis), vagy kérhettek meglepetést.
+
+Ha egyedül játszol és két név van megadva, a **Ki játszik?** sorban választhatod ki, kié legyen a kör. Ketten a
+táncjáték „Helycsere” utáni sorrendje szerint kapjátok a neveteket.
+
+Bekapcsolt **Egyéni igazítás** mellett a játék megjegyzi, ki meddig ér el, milyen gyorsan reagál és melyik mozdulat
+megy neki, és ehhez igazítja a feladatokat. Ez csak néhány szám a
+`~/Library/Application Support/BeatMotion/profilok.json` fájlban; a **Profilok törlése** gombbal eltüntethető.
+A terve: `docs/superpowers/specs/2026-12-25-gyumolcsvihar-design.md`.
+
 ## Engedélyek
 
 - **Kamera:** a mozdulatok felismeréséhez és a játékosok sziluettjéhez (a táncjátékban a jobb alsó sarokban, a Buborékbúvárban maga a búvár). A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
@@ -132,4 +148,4 @@ használatra készült; ha biztosra akarsz menni, játssz helyi zenefájllal.
 
 ## Demóvideók
 
-`scripts/demo-video.sh` mindkét játékról 30 másodperces videót készít a `build/demo` mappába. Nem nyit ablakot, és nem használ kamerát: két bábu játszik a valódi szabályok szerint, saját zenére. Az `ffmpeg` kell hozzá.
+`scripts/demo-video.sh` mindhárom játékról 30 másodperces videót készít a `build/demo` mappába. Nem nyit ablakot, és nem használ kamerát: két bábu játszik a valódi szabályok szerint, saját zenére. Az `ffmpeg` kell hozzá.

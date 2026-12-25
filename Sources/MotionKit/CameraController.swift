@@ -26,7 +26,10 @@ package final class CameraController {
     @ObservationIgnored private let worker = PoseWorker()
     @ObservationIgnored private let queue = DispatchQueue(label: "beatmotion.camera", qos: .userInteractive)
 
-    package init() {}
+    /// Teszthez: a valódi kamera helyett ez fut le.
+    @ObservationIgnored private let opening: ((String?) -> Void)?
+
+    package init(opening: ((String?) -> Void)? = nil) { self.opening = opening }
 
     package static func devices() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
@@ -37,6 +40,7 @@ package final class CameraController {
     @ObservationIgnored private var generation = 0
 
     package func start(deviceID: String?) async {
+        if let opening { return opening(deviceID) }
         let requested = generation
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard requested == generation else { return }

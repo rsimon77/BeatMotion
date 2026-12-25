@@ -158,7 +158,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - Kiesés: 0,5 mp láthatatlanság után a játékos nem kap új feladatot, a repülői `gone` állapotba kerülnek `missed` nélkül. Egy képkocka legfeljebb 0,1 mp-et léptet.
   - Tesztek: `szelesTizPont`, `rugasTizenotPont`, `aHarmadiktolJarARaadas`, `aKaktuszMegszakitjaASorozatot`, `aPontNemMegyNullaAla`, `azElsoHullambanNincsKaktusz`, `azOriasKetJatekostKer`, `egyedulHaromUtesKell`, `ketJatekosnalKivulJonARugnivalo`, `aCelNemVisziOssezOket` (1000 feladat), `akiKimegyNemVeszit`, `aKiesesNemRontjaAProfilt`, `aMegakadasNemUgratjaAHullamot`, `kikapcsolvaNemTanul`, `aFokozatNemValtozik`, `aLabasFeladatokAranya` (35–45%), `nincsHosszuVarakozas` (két feladat között legfeljebb `interval` + 0,1 mp, hullámon belül), `legalabbEgyCsillag`, `ugyanabbolAMagbolUgyanazAJatek`.
 
-- [ ] **8. Összekötés** *(az 5–7. után)*. `Sources/FruitStorm/FruitModel.swift`, `FruitView.swift`, `FruitDemo.swift`; módosul az `AppModel`, `RootView`, `ChooserView`, `BeatMotionApp`, `DemoVideo`, `scripts/demo-video.sh`, `README.md`, `CLAUDE.md`.
+- [x] **8. Összekötés** *(az 5–7. után)*. `Sources/FruitStorm/FruitModel.swift`, `FruitView.swift`, `FruitDemo.swift`; módosul az `AppModel`, `RootView`, `ChooserView`, `BeatMotionApp`, `DemoVideo`, `scripts/demo-video.sh`, `README.md`, `CLAUDE.md`.
   - `FruitModel` a `DiverModel` mintájára; fázisok: start, standing, playing, result, trial, trialDone. Kulcsok: `gyumolcs.jatekosok`, `gyumolcs.fokozat`, `kozos.igazitas` (alapból be). Az eredménynél menti a profilt.
   - Kezdőlap: „Egyéni igazítás” kapcsoló, és „Profilok törlése” megerősítő kérdéssel.
   - Választó: harmadik plakát, 3-as billentyű; `ChooserView(dance:dive:fruit:)`. Új képernyő: `fruit(FruitModel)`.

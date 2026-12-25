@@ -136,7 +136,7 @@ struct FruitStageTests {
             ("orias-talalat", 2, [giant], [], []), ("egyedul", 1, [kiwi], [], []), ("orias-egyedul-1", 1, [waiting], [person], [1]),
             ("orias-egyedul-2", 1, [waiting], [person], [2]), ("rugas-fel", 2, [kicked], apart, []),
         ] {
-            let scene = FruitScene(fruits: fruits, outlines: outlines, time: 10, wave: 3, giantHits: hits)
+            let scene = FruitScene(fruits: fruits, outlines: outlines, time: 10, wave: 2, giantHits: hits)
             let view = AnyView(FruitStage(scene: scene, players: players, isSnapshot: true))
             try SnapshotImage.write(view, size: CGSize(width: 1280, height: 720), to: directory.appending(path: "gyumolcs-\(name).png"))
         }

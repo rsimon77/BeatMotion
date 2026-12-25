@@ -1,5 +1,6 @@
 import AppKit
 import BeatCore
+import FruitStorm
 import MotionKit
 import SwiftUI
 
@@ -168,10 +169,14 @@ enum UISnapshots {
             ("00-intro-7-visszafogott", 5.0, true),
         ]
 
-        return intro.map { name, beat, still in
+        // A Gyümölcsvihar kezdőlapja, egy játék közbeni képe és az eredménye.
+        let fruit = FruitSnapshots.pages().filter { ["kezdolap", "jatek-part", "eredmeny"].contains($0.0) }
+            .map { ("20-gyumolcs-\($0.0)", $0.1) }
+
+        return fruit + intro.map { name, beat, still in
             (name, AnyView(IntroLayout(frame: IntroTimeline(time: beat * IntroTimeline.beat, reduceMotion: still))))
         } + [
-            ("00-valaszto", AnyView(ChooserView(dance: {}, dive: {}))),
+            ("00-valaszto", AnyView(ChooserView(dance: {}, dive: {}, fruit: {}))),
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
             ("02b-fooldal-egyedul", AnyView(HomeView(model: AppModel(library: soloLibrary)))),

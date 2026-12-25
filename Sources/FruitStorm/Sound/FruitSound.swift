@@ -1,10 +1,18 @@
 import AVFoundation
 import MotionKit
 
+/// Amit a játék a hangtól kér; a teszt néma változatot ad.
+@MainActor
+package protocol FruitAudio: AnyObject {
+    func play(_ cue: FruitCue)
+    func wave(_ index: Int)
+    func stop()
+}
+
 /// A Gyümölcsvihar zenéje és hangjelzései. Induláskor mindent párhuzamosan, a háttérben állít elő; lemezre semmi nem kerül.
 @MainActor
-package final class FruitSound {
-    private static let musicVolume: Float = 0.45, effectVolume: Float = 0.7
+package final class FruitSound: FruitAudio {
+    private static let musicVolume: Float = 0.45, effectVolume: Float = 0.5
     private static let crossfade = 0.8, stopFade = 0.2
 
     private enum Item: Sendable { case music(Int), cue(FruitCue) }

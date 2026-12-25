@@ -10,7 +10,58 @@ package enum FruitSnapshots {
     /// A képek két mérete; a fájlnév végén az első elem áll.
     static let fullSizes = [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 720))]
 
-    package static func write(to directory: URL) throws { try write(to: directory, sizes: fullSizes) }
+    package static func write(to directory: URL) throws {
+        try write(to: directory, sizes: fullSizes)
+        for (suffix, size) in fullSizes {
+            for (name, view) in pages() {
+                try SnapshotImage.write(view, size: size, to: directory.appending(path: "\(name)-\(suffix).png"))
+            }
+        }
+    }
+
+    /// `--fruit-snapshots <mappa>`.
+    package static func run(into directory: URL) {
+        do { try write(to: directory) } catch {
+            FileHandle.standardError.write(Data("Nem sikerült a képek mentése: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+
+    /// A játék képernyői mintaadatokkal: kezdőlap, beállás, játék és eredmény.
+    package static func pages() -> [(String, AnyView)] {
+        let store = ProfileStore(file: FileManager.default.temporaryDirectory.appending(path: "kepek-profilok.json"))
+        func layout(_ phase: FruitModel.Phase, players: Int = 2, choice: FruitPlaceChoice = .fixed(.beach), away: Bool = false,
+                    scene: FruitScene? = nil, prepare: (FruitModel) -> Void = { _ in }) -> AnyView {
+            let model = FruitModel(camera: CameraController(), names: ["Anna", "Bence"], defaults: nil, store: store)
+            model.playerCount = players
+            model.choice = choice
+            prepare(model)
+            let shown = scene ?? FruitScene(place: model.place)
+            return AnyView(FruitLayout(model: model, phase: phase, isAway: away, scene: { shown }))
+        }
+        let two = FruitDemo.play(), one = FruitDemo.play(players: 1)
+        func game(_ frames: [FruitDemo.Frame], _ place: FruitPlace, at time: Double, away: Bool = false) -> AnyView {
+            let frame = frames.first { $0.game.time >= time } ?? frames[frames.count - 1]
+            return layout(.playing(frame.game), players: frame.game.stage.homes.count, choice: .fixed(place), away: away,
+                          scene: frame.scene(place))
+        }
+        return [
+            ("kezdolap", layout(.start)),
+            ("kezdolap-meglepetes", layout(.start, players: 1, choice: .surprise)),
+            ("torles", layout(.start) { $0.isAskingDeletion = true }),
+            ("beallas", layout(.standing([1, 0.45]))),
+            ("jatek-part", game(two, .beach, at: 9.2)),
+            ("jatek-vizeses", game(two, .waterfall, at: 33.4)),
+            ("jatek-kert", game(two, .orchard, at: 14)),
+            ("jatek-ho", game(two, .snow, at: 73.1)),
+            ("jatek-hold", game(two, .moon, at: 63)),
+            ("jatek-hullamvaltas", game(two, .beach, at: 26.5)),
+            ("jatek-egyedul", game(one, .moon, at: 40)),
+            ("jatek-tavol", game(two, .snow, at: 12, away: true)),
+            ("eredmeny", layout(.result(two[two.count - 1].game))),
+            ("eredmeny-egyedul", layout(.result(one[one.count - 1].game), players: 1)),
+        ]
+    }
 
     /// A teszt kisebb méretekkel és gyorsabb képíróval is elkészítheti ugyanezeket a képeket
     /// (a `SnapshotImage` képenként 0,3 mp-et vár az elrendezésre, ami a vászonnak nem kell).
@@ -84,7 +135,7 @@ package enum FruitSnapshots {
 
     /// Kaktusz, frissen szétszelt alma és elrúgott kókusz: ezek leve a legvilágosabb.
     private static var prickly: FruitScene {
-        scene(2, (.leftHandUp, .stepLeft), [
+        scene(1, (.leftHandUp, .stepLeft), [
             fruit(51, .cactus, player: 0, at: [-0.7, 1.9]),
             fruit(52, .cactus, player: 1, at: [0.55, 1.35]),
             fruit(53, .apple, player: 1, at: [0.4, 2.2], hit: (0.2, [1, 0.5])),
@@ -99,7 +150,7 @@ package enum FruitSnapshots {
             let t = Double(i) / 7
             return [-0.75 - 0.2 * sin(t * 2), 1.05 + 0.75 * t]
         }
-        let first = scene(1, (.leftHandUp, .wideStance), [
+        let first = scene(0, (.leftHandUp, .wideStance), [
             fruit(1, .apple, player: 0, at: [-1.95, 1.75]),
             fruit(2, .orange, player: 0, at: [-0.85, 2.3], s: 0.42),
             fruit(3, .mango, player: 1, at: [0.8, 1.55]),
@@ -108,7 +159,7 @@ package enum FruitSnapshots {
             melon(6, .melon, player: 0, x: -2.15),
             melon(7, .coconut, player: 1, x: 2.1, zone: .mid),
         ], trails: [swipe])
-        let second = scene(2, (.clap, .bothHandsUp), [
+        let second = scene(1, (.clap, .bothHandsUp), [
             fruit(11, .apple, player: 0, at: [-0.8, 1.7], hit: (0.16, [1, 0.6])),
             fruit(12, .orange, player: 1, at: [0.85, 2.2], hit: (0.45, [-0.3, 1])),
             fruit(13, .kiwi, player: 0, at: [-2.0, 2.1], hit: (0.7, [1, 0])),
@@ -117,7 +168,7 @@ package enum FruitSnapshots {
             melon(16, .coconut, player: 1, x: 2.1),
             fruit(17, .cactus, player: 0, at: [0.0, 1.25]),
         ])
-        let third = scene(3, (.bothHandsUp, .squat), [
+        let third = scene(2, (.bothHandsUp, .squat), [
             fruit(21, .pineapple, player: 0, at: [-2.0, 1.6], hit: (0.3, [0.5, 1])),
             fruit(22, .mango, player: 1, at: [2.0, 1.9], hit: (0.1, [1, -0.4])),
             fruit(23, .apple, player: 0, at: [-0.7, 1.95]),
@@ -125,13 +176,13 @@ package enum FruitSnapshots {
             melon(25, .coconut, player: 0, x: -2.1, zone: .mid),
             melon(26, .melon, player: 1, x: 2.05, hit: (0.4, [1, 0.8])),
         ])
-        let prickly = scene(2, (.leftHandUp, .stepLeft), [
+        let prickly = scene(1, (.leftHandUp, .stepLeft), [
             fruit(31, .cactus, player: 0, at: [-0.7, 1.9]),
             fruit(32, .cactus, player: 1, at: [1.2, 1.7], hit: (0.15, [1, 0.3])),
             fruit(33, .apple, player: 1, at: [0.4, 2.2]),
             melon(34, .melon, player: 0, x: -2.1),
         ])
-        let giant = scene(3, (.leftHandUp, .bothHandsUp), [
+        let giant = scene(2, (.leftHandUp, .bothHandsUp), [
             fruit(41, .giant, player: 0, at: [0, 1.7], radius: 0.7),
             melon(42, .melon, player: 0, x: -2.15),
             melon(43, .coconut, player: 1, x: 2.15),

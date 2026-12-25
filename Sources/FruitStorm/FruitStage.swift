@@ -12,20 +12,22 @@ package struct FruitScene {
     package var trails: [[SIMD2<Double>]]
     /// A játék ideje; a gyümölcsök rajza csak ebből és az állapotukból számolódik.
     package var time: Double
-    /// 1…3.
+    /// 0-tól, mint a `FruitGame.wave`.
     package var wave: Int
+    /// Kétjátékosnál a bal oldali játékos; `nil`: a körvonalak helyéből derül ki.
+    package var leftPlayer: Int?
     package var place: FruitPlace
     /// Játékosonként, hányszor ütötte már meg a lebegő óriásdinnyét.
     package var giantHits: [Int]
     private var blend: Double?
     /// A háttér folytonos hullámértéke, 0…2 (0 = 1. hullám). Ha nincs megadva, a `wave` adja.
     package var mood: Double {
-        get { blend ?? Double(min(3, max(1, wave)) - 1) }
+        get { blend ?? Double(min(2, max(0, wave))) }
         set { blend = newValue }
     }
 
-    package init(fruits: [Fruit] = [], outlines: [Outline?] = [], trails: [[SIMD2<Double>]] = [], time: Double = 0, wave: Int = 1,
-                 giantHits: [Int] = [], place: FruitPlace = .beach, mood: Double? = nil) {
+    package init(fruits: [Fruit] = [], outlines: [Outline?] = [], trails: [[SIMD2<Double>]] = [], time: Double = 0, wave: Int = 0,
+                 giantHits: [Int] = [], place: FruitPlace = .beach, mood: Double? = nil, leftPlayer: Int? = nil) {
         self.fruits = fruits
         self.outlines = outlines
         self.trails = trails
@@ -34,6 +36,7 @@ package struct FruitScene {
         self.place = place
         self.giantHits = giantHits
         blend = mood
+        self.leftPlayer = leftPlayer
     }
 
     /// Ennyi idő alatt vált át a háttér a következő hullámra.
@@ -42,7 +45,7 @@ package struct FruitScene {
     /// A háttér `mood` értéke `elapsed` másodperccel a `from` → `to` hullámváltás után, lágy indulással és érkezéssel.
     package static func mood(from: Int, to: Int, elapsed: Double) -> Double {
         let t = min(1, max(0, elapsed / moodTime))
-        let start = Double(min(3, max(1, from)) - 1), end = Double(min(3, max(1, to)) - 1)
+        let start = Double(min(2, max(0, from))), end = Double(min(2, max(0, to)))
         return start + (end - start) * t * t * (3 - 2 * t)
     }
 }
@@ -91,15 +94,21 @@ package struct FruitStage: View {
     private var reduceMotion: Bool { forcedMotion ?? systemReduceMotion }
 
     package var body: some View {
-        TimelineView(.animation(paused: isSnapshot)) { timeline in
-            Canvas { context, size in
+        Group {
+            // Álló- és demóképnél közvetlenül az adott időre rajzol, nem a kijelző órájára.
+            if isSnapshot {
+                canvas(clock: scene.time)
+            } else {
                 // A díszlet a játék szünetében is mozog.
-                let clock = isSnapshot ? scene.time : timeline.date.timeIntervalSinceReferenceDate
-                draw(context, size, clock)
+                TimelineView(.animation) { canvas(clock: $0.date.timeIntervalSinceReferenceDate) }
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+
+    private func canvas(clock: Double) -> some View {
+        Canvas { context, size in draw(context, size, clock) }
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize, _ clock: Double) {
@@ -296,7 +305,7 @@ package struct FruitStage: View {
         let hits = { (player: Int) in scene.giantHits.indices.contains(player) ? scene.giantHits[player] : 0 }
         if players > 1 {
             // Két játékosnál mindenki a saját oldali, saját színű felét üti.
-            let left = Self.leftPlayer(scene.outlines)
+            let left = scene.leftPlayer ?? Self.leftPlayer(scene.outlines)
             for (player, start) in [(left, 100.0), (1 - left, -80.0)] {
                 arc(context, c, r, from: start, span: 160, Self.colors[player], done: hits(player) > 0)
             }

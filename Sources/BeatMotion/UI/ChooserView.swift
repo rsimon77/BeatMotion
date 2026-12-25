@@ -1,11 +1,13 @@
 import BubbleDiver
+import FruitStorm
 import MotionKit
 import SwiftUI
 
-/// Az intro után: melyik játék induljon. Mindkét plakát a játék saját, mozgó világa.
+/// Az intro után: melyik játék induljon. Mindhárom plakát a játék saját, mozgó világa.
 struct ChooserView: View {
     let dance: () -> Void
     let dive: () -> Void
+    let fruit: () -> Void
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -22,6 +24,12 @@ struct ChooserView: View {
                     }
                 }
                 .keyboardShortcut("2", modifiers: [])
+                Button(action: fruit) {
+                    poster("Gyümölcsvihar", "Szeljétek és rúgjátok a gyümölcsöket!", "leaf.fill", Theme.gold) {
+                        FruitPoster()
+                    }
+                }
+                .keyboardShortcut("3", modifiers: [])
             }
             .buttonStyle(PosterStyle())
             Text("Mit játsszunk?")

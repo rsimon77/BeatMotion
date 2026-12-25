@@ -1,5 +1,6 @@
 import BeatCore
 import BubbleDiver
+import FruitStorm
 import MotionKit
 import SwiftUI
 
@@ -16,7 +17,12 @@ enum DemoVideo {
     }
 
     static func sound(of game: String, into file: URL) {
-        let sound: StereoSound? = game == "dive" ? DiveDemo()?.sound() : DanceDemo.sound()
+        let sound: StereoSound? = switch game {
+        case "dive": DiveDemo()?.sound()
+        case "fruit": FruitDemo()?.sound()
+        case "dance": DanceDemo.sound()
+        default: nil
+        }
         guard let sound else { fail("nincs ilyen demó") }
         do { try sound.wav(sampleRate: IntroMusic.sampleRate).write(to: file) } catch { fail("\(error)") }
     }
@@ -25,6 +31,9 @@ enum DemoVideo {
         switch game {
         case "dive":
             guard let demo = DiveDemo() else { return nil }
+            return { demo.view(at: Double($0) / FrameRecorder.rate) }
+        case "fruit":
+            guard let demo = FruitDemo() else { return nil }
             return { demo.view(at: Double($0) / FrameRecorder.rate) }
         case "dance":
             let demo = DanceDemo()

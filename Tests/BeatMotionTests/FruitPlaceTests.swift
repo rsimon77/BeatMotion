@@ -82,15 +82,15 @@ struct FruitPlaceTests {
     }
 
     @Test func aHullamvaltasSimanViszAt() {
-        #expect(FruitScene.mood(from: 1, to: 2, elapsed: -1) == 0)
-        #expect(FruitScene.mood(from: 1, to: 2, elapsed: 0) == 0)
-        #expect(FruitScene.mood(from: 1, to: 2, elapsed: 1.5) == 0.5)
-        #expect(FruitScene.mood(from: 1, to: 2, elapsed: 3) == 1)
-        #expect(FruitScene.mood(from: 2, to: 3, elapsed: 100) == 2)
-        #expect(FruitScene.mood(from: 3, to: 1, elapsed: 0) == 2 && FruitScene.mood(from: 3, to: 1, elapsed: 3) == 0)
+        #expect(FruitScene.mood(from: 0, to: 1, elapsed: -1) == 0)
+        #expect(FruitScene.mood(from: 0, to: 1, elapsed: 0) == 0)
+        #expect(FruitScene.mood(from: 0, to: 1, elapsed: 1.5) == 0.5)
+        #expect(FruitScene.mood(from: 0, to: 1, elapsed: 3) == 1)
+        #expect(FruitScene.mood(from: 1, to: 2, elapsed: 100) == 2)
+        #expect(FruitScene.mood(from: 2, to: 0, elapsed: 0) == 2 && FruitScene.mood(from: 2, to: 0, elapsed: 3) == 0)
         // Lágyan indul.
-        #expect(FruitScene.mood(from: 1, to: 2, elapsed: 0.1) < 0.01)
-        #expect(FruitScene(wave: 1).mood == 0 && FruitScene(wave: 3).mood == 2)
+        #expect(FruitScene.mood(from: 0, to: 1, elapsed: 0.1) < 0.01)
+        #expect(FruitScene(wave: 0).mood == 0 && FruitScene(wave: 2).mood == 2)
     }
 
     @Test func aKozeliHullamertekekKepeAligKulonbozik() throws {

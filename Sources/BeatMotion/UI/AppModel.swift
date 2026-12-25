@@ -1,6 +1,7 @@
 import BeatCore
 import BubbleDiver
 import Foundation
+import FruitStorm
 import MotionKit
 import Observation
 import SwiftUI
@@ -13,6 +14,7 @@ final class AppModel {
         /// Induláskor: melyik játék jöjjön.
         case chooser
         case diver(DiverModel)
+        case fruit(FruitModel)
         /// A táncjáték kezdőlapja.
         case home
         case preparing(PreparingModel)
@@ -37,9 +39,16 @@ final class AppModel {
         + [UTType(filenameExtension: "flac")].compactMap { $0 }
     private static let extensions: Set<String> = ["mp3", "wav", "flac", "m4a", "aif", "aiff", "mp4", "mov"]
 
+    /// A kamerás játékok beállításai és profiljai; teszt sajátot ad.
+    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private let profiles: ProfileStore
+
     /// - Parameter playsIntro: csak az alkalmazás valódi indulásakor; képeknél és teszteknél nem.
-    init(library: Library = Library(), playsIntro: Bool = false) {
+    init(library: Library = Library(), playsIntro: Bool = false, defaults: UserDefaults? = .standard,
+         profiles: ProfileStore = ProfileStore(file: ProfileStore.defaultFile)) {
         self.library = library
+        self.defaults = defaults
+        self.profiles = profiles
         isIntroPlaying = playsIntro
         if playsIntro { screen = .chooser }
     }
@@ -126,11 +135,24 @@ final class AppModel {
         show(.chooser)
     }
 
+    /// A táncjátékban megadott nevek; amíg nincsenek, üres.
+    private var playerNames: [String] {
+        let settings = library.settings
+        return settings.needsNames ? [] : settings.namedPlayers.map(settings.name(of:))
+    }
+
     func dive() {
         close()
+        show(.diver(DiverModel(camera: camera, cameraID: library.settings.cameraID, names: playerNames, defaults: defaults)))
+    }
+
+    func fruit() {
+        close()
+        // A Gyümölcsvihar a „Helycsere” utáni sorrendet követi; egy táncosnál marad a rögzített.
         let settings = library.settings
-        show(.diver(DiverModel(camera: camera, cameraID: settings.cameraID,
-                               names: settings.needsNames ? [] : settings.namedPlayers.map(settings.name(of:)))))
+        let names = settings.players.count == 2 && !settings.needsNames ? settings.players.map(settings.name(of:)) : playerNames
+        show(.fruit(FruitModel(camera: camera, cameraID: settings.cameraID, names: names, defaults: defaults,
+                               store: profiles)))
     }
 
     /// Leállítja, ami a mostani képernyőn fut.
@@ -138,6 +160,7 @@ final class AppModel {
         switch screen {
         case .chooser, .home: break
         case .diver(let model): model.close()
+        case .fruit(let model): model.close()
         case .preparing(let model): model.close()
         case .rhythm(let model): model.close()
         case .game(let session): session.close()
@@ -190,9 +213,11 @@ struct RootView: View {
             } else {
                 switch model.screen {
                 case .chooser:
-                    ChooserView(dance: model.goHome, dive: model.dive)
+                    ChooserView(dance: model.goHome, dive: model.dive, fruit: model.fruit)
                 case .diver(let diver):
                     DiverView(model: diver, leave: model.chooseGame).id(ObjectIdentifier(diver))
+                case .fruit(let fruit):
+                    FruitView(model: fruit, leave: model.chooseGame).id(ObjectIdentifier(fruit))
                 case .home:
                     HomeView(model: model)
                 case .preparing(let preparing):

@@ -30,22 +30,15 @@ package final class DiverModel {
     let names: [String]
 
     /// Játékosonként a legutóbbi testhelyzet és a hozzá tartozó átszámítás.
-    @ObservationIgnored private(set) var poses: [BodyPose?] = []
-    @ObservationIgnored private(set) var spaces: [BodySpace?] = []
-    @ObservationIgnored private var silhouettes = PlayerOutlines()
+    var poses: [BodyPose?] { lineup.poses }
+    var spaces: [BodySpace?] { lineup.spaces }
+    @ObservationIgnored private var lineup = Lineup()
     /// Csak akkor van, amikor a játék a képernyőn látszik.
     @ObservationIgnored private var sound: DiveSound?
-    @ObservationIgnored private var hasLegs: [Bool] = []
     @ObservationIgnored private let cameraID: String?
     @ObservationIgnored private let defaults: UserDefaults?
-    @ObservationIgnored private var tracker = PlayerTracker(playerCount: 1)
-    @ObservationIgnored private var collectors: [CalibrationCollector] = []
-    @ObservationIgnored private var standingSince: Double?
     @ObservationIgnored private var latencies: [Double] = []
     @ObservationIgnored private var lastDrawn = 0.0
-
-    /// Ennyi ideig várunk a lábakra; utána nélkülük is indul, a hiányuk a mérésben látszik.
-    private static let patience = 8.0
 
     /// - Parameter names: a táncjátékban megadott nevek, balról jobbra; üres is lehet.
     package init(camera: CameraController, cameraID: String? = nil, names: [String] = [], defaults: UserDefaults? = .standard) {
@@ -62,7 +55,7 @@ package final class DiverModel {
     func name(_ player: Int) -> String? { playerCount == 2 && names.count == 2 ? names[player] : nil }
 
     /// Játékosonként a sziluett a kamera koordinátáiban.
-    var outlines: [Outline?] { silhouettes.current }
+    var outlines: [Outline?] { lineup.outlines }
 
     /// Megjelent a képernyőn: innentől szól.
     func enter() {
@@ -82,21 +75,13 @@ package final class DiverModel {
 
     func start(isTrial: Bool = false) {
         prepare(isTrial: isTrial)
-        camera.silhouettesEnabled = true
-        camera.onPoses = { [weak self] poses, time in self?.frame(poses, time) }
-        if camera.status != .running { Task { await camera.start(deviceID: cameraID) } }
+        camera.watchPlayers(deviceID: cameraID) { [weak self] poses, time in self?.frame(poses, time) }
     }
 
     /// Tiszta lap a beálláshoz; a kamerát a `start` indítja.
     func prepare(isTrial: Bool = false) {
         self.isTrial = isTrial
-        tracker = PlayerTracker(playerCount: playerCount)
-        collectors = Array(repeating: CalibrationCollector(), count: playerCount)
-        poses = Array(repeating: nil, count: playerCount)
-        spaces = Array(repeating: nil, count: playerCount)
-        silhouettes = PlayerOutlines()
-        hasLegs = Array(repeating: false, count: playerCount)
-        standingSince = nil
+        lineup = Lineup(players: playerCount)
         latencies = []
         swaps = 0
         needsStepBack = false
@@ -115,11 +100,7 @@ package final class DiverModel {
         sound = nil
     }
 
-    private func stopCamera() {
-        camera.onPoses = nil
-        camera.silhouettesEnabled = false
-        camera.stop()
-    }
+    private func stopCamera() { camera.stopWatching() }
 
     func noteSwap() { swaps += 1 }
 
@@ -131,8 +112,7 @@ package final class DiverModel {
     }
 
     func frame(_ found: [BodyPose], _ time: Double) {
-        poses = tracker.assign(found, time: time)
-        silhouettes.update(poses, found: found, frame: camera.silhouettes, time: time)
+        lineup.see(found, silhouettes: camera.silhouettes, time: time)
         switch phase {
         case .standing: stand(time)
         case .trial(var trial):
@@ -155,25 +135,16 @@ package final class DiverModel {
     }
 
     private func stand(_ time: Double) {
-        var waitsForLegs = false
-        for i in poses.indices {
-            guard let pose = poses[i], let calibration = collectors[i].add(pose), let center = pose.center else { continue }
-            hasLegs[i] = calibration.ankleHeight != nil
-            if !hasLegs[i] { waitsForLegs = true }
-            spaces[i] = BodySpace(calibration, homeX: center.x)
-        }
-        phase = .standing(collectors.map(\.progress))
-        let ready = spaces.compactMap { $0 }
-        guard ready.count == playerCount else { return }
-        if standingSince == nil { standingSince = time }
-        needsStepBack = waitsForLegs
-        guard !waitsForLegs || time - standingSince! > Self.patience else { return }
+        let ready = lineup.stand(time: time)
+        phase = .standing(lineup.progress)
+        needsStepBack = lineup.needsStepBack
+        guard let ready else { return }
         let seed = UInt64.random(in: 1...UInt64.max)
         if isTrial {
             lastDrawn = 0
             phase = .trial(Trial(spaces: ready, start: time, seed: seed))
         } else {
-            phase = .diving(Dive(map: StageMap(spaces: ready), difficulty: difficulty, hasLegs: hasLegs, start: time, seed: seed))
+            phase = .diving(Dive(map: StageMap(spaces: ready), difficulty: difficulty, hasLegs: lineup.hasLegs, start: time, seed: seed))
         }
     }
 

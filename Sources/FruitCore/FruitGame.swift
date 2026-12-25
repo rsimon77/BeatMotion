@@ -39,7 +39,7 @@ public enum FruitEvent: Equatable, Sendable {
 /// Egy játék: három hullám, amelyben a gyümölcsöket kézzel kell átszelni, illetve lábbal elrúgni.
 /// Ketten együtt játszanak, a pont közös.
 public struct FruitGame {
-    private static let waveCount = 3
+    public static let waveCount = 3
     private static let waveTime = 25.0, breakTime = 3.0
     /// Egy képkocka legfeljebb ennyit léptet, hogy akadozó kameránál se ugorjon a játék.
     private static let maxStep = 0.1
@@ -71,6 +71,8 @@ public struct FruitGame {
     /// 0-tól; szünetben már a következő hullám száma.
     public private(set) var wave = 0
     public private(set) var isWaveRunning = true
+    /// Ennyi van hátra a hullámból, illetve szünetben a szünetből.
+    public var remaining: Double { isLastWaveOver ? 0 : max(0, until - time) }
     public private(set) var isFinished = false
     /// Az utolsó képkocka eseményei.
     public private(set) var events: [FruitEvent] = []
@@ -90,7 +92,7 @@ public struct FruitGame {
     private var touching: Set<Contact> = []
     private var giantSent = false
     private var isLastWaveOver = false
-    private var missed = 0, nextID = 0
+    private var missed = 0, pricks = 0, nextID = 0
     /// Az utolsó képkocka valódi ideje.
     private var clock: Double?
     /// A hullám vagy a szünet vége.
@@ -116,6 +118,9 @@ public struct FruitGame {
         // A második játékos fél ütemmel később kezd, így folyamatosan történik valami.
         nextAt = (0..<count).map { Double($0) * difficulty.interval / 2 }
     }
+
+    /// Nem maradt el gyümölcs, és kaktuszt sem érintettek meg.
+    public var isFlawless: Bool { missed == 0 && pricks == 0 }
 
     /// 1–3: a lezárult gyümölcsökből mennyit találtak el. A kaktusz és az óriás nem számít.
     public var stars: Int {
@@ -189,6 +194,7 @@ public struct FruitGame {
             fruits[i].state = .hit(time: time, direction: strike.to - strike.from, player: strike.player)
             if fruit.kind == .cactus {
                 score = max(0, score - Self.cactusPoints)
+                pricks += 1
                 combo = 0
                 events.append(.cactus(player: strike.player))
                 continue
