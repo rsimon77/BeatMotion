@@ -796,6 +796,53 @@ fragment float4 wallFragment(WallOut in [[stage_in]], constant Uniforms& u [[buf
     return float4((col * cover + light) * alpha, cover * alpha);
 }
 
+// MARK: - hosszú akadályok
+
+struct HoldQuad {
+    float4 corner[4];   // xyz, hely a test hossza mentén
+    float4 color;       // rgb, átlátszóság
+    float4 info;        // a csíkokra merőleges méret, fényesség, padlón fekszik, takarás
+};
+
+struct HoldOut {
+    float4 position [[position]];
+    float2 uv;
+    float depth;
+    float4 color [[flat]];
+    float4 info [[flat]];
+};
+
+vertex HoldOut holdVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                          constant Uniforms& u [[buffer(0)]], const device HoldQuad* quads [[buffer(1)]]) {
+    HoldQuad q = quads[iid];
+    float3 s = project(q.corner[vid].xyz, u);
+    float2 ndc = float2(s.x / u.res.x * 2 - 1, 1 - s.y / u.res.y * 2);
+    HoldOut o;
+    // w = mélység, így a csíkok perspektívában futnak
+    o.position = float4(ndc * s.z, 0, s.z);
+    o.uv = float2(q.corner[vid].w, vid >> 1 ? q.info.x : 0.0);
+    o.depth = s.z;
+    o.color = q.color;
+    o.info = q.info;
+    return o;
+}
+
+fragment float4 holdFragment(HoldOut in [[stage_in]]) {
+    // hosszirányú csíkok
+    float v = in.uv.y / 0.42 + 0.25, soft = max(fwidth(v), 0.001);
+    float stripe = smoothstep(-soft, soft, abs(fract(v) - 0.5) - 0.24);
+    // a testtel együtt haladó keresztjelek mutatják a mozgást
+    float w = in.uv.x / 2.4, blur = max(fwidth(w), 0.001);
+    float seam = 1 - smoothstep(0.05, 0.05 + blur, abs(fract(w) - 0.5));
+    float3 tint = in.color.rgb;
+    float3 col = mix(tint * 0.24 + float3(0.02, 0.008, 0.05), tint * 0.92, stripe);
+    col = mix(col, float3(1.0), seam * 0.55) * in.info.y;
+    // közel a kamerához áttetsző, hogy a mögötte jövő feladat látsszon
+    float near = in.info.z > 0.5 ? 0.92 : mix(0.58, 0.93, smoothstep(8.0, 18.0, in.depth));
+    float a = in.color.a * in.info.w * near * (0.82 + 0.18 * max(stripe, seam));
+    return float4(col * a, a);
+}
+
 // MARK: - szembe jövő alakzatok
 
 struct Sprite {
@@ -851,6 +898,8 @@ fragment float4 spriteFragment(SpriteOut in [[stage_in]], constant Uniforms& u [
     float2 grid = float2(\(SpriteAtlas.columns), \(SpriteAtlas.rows));
     float2 origin = float2(fmod(cell, grid.x), floor(cell / grid.x));
     float2 uv = float2(in.local.x * 0.5 + 0.5, 0.5 - in.local.y * 0.5);
+    // a felirat több cellán át tart
+    if (mode == 3) uv.x *= \(SpriteAtlas.labelSpan);
     float4 t = atlas.sample(smp, (origin + uv) / grid);
 
     float3 col, light = float3(0);

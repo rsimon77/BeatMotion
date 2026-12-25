@@ -36,6 +36,20 @@ enum UISnapshots {
                 ("3-talalat", -0.35, .hit(.perfect), 30), ("4-hiba", -0.35, .missed, 0),
             ]
             var slowest = 0.0
+            // a hosszú akadályok: minden fajta, egy és két játékossal, három helyszínen, messziről, közelről, mellette
+            for kind in HoldKind.allCases where [nil, "akadalyok"].contains(only) {
+                for players in 1...2 {
+                    for place in [World.Place.goldenTower, .moonCity, .candyLand] {
+                        for (name, ahead) in [("1-tavol", 1.3), ("2-kozel", 0.3), ("3-rajta", -1.2)] {
+                            var scene = SceneState.hold(kind, ahead: ahead, playerCount: players, isGood: ahead < 0)
+                            scene.place = place
+                            slowest = max(slowest, try SceneSnapshot.png(
+                                of: scene, width: 1920, height: 1080,
+                                at: directory.appending(path: "hosszu-\(kind.rawValue)-\(players)-\(place)-\(name).png")))
+                        }
+                    }
+                }
+            }
             for move in Move.allCases where only == nil {
                 for (name, ahead, outcome, combo) in shots {
                     let time = try SceneSnapshot.png(of: .obstacle(move, ahead: ahead, outcome: outcome, combo: combo),
@@ -128,7 +142,7 @@ enum UISnapshots {
         first.counts = [.perfect: 31, .great: 12, .good: 6, .ok: 3, .miss: 4]
         var second = HUDData(id: .second, name: "Bence")
         second.score = 21_300; second.combo = 10; second.points = 900; second.bestCombo = 22
-        second.grade = .great; second.nextMove = .jump
+        second.grade = .great; second.nextMove = .jump; second.nextHold = .wallLeft
         second.counts = [.perfect: 22, .great: 15, .good: 9, .ok: 4, .miss: 6]
 
         first.difficulty = .easy; first.levelProgress = 0.6

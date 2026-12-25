@@ -1,4 +1,5 @@
 import AppKit
+import BeatCore
 import CoreText
 import Metal
 
@@ -8,24 +9,33 @@ import Metal
 /// A = takarás; a színt az árnyaló adja. A természetes cellák (emoji, jelvény, felirat) előszorzott RGBA képek.
 enum SpriteAtlas {
     static let columns = 8
-    static let rows = (Cell.allCases.count + columns - 1) / columns
+    private static let cellRows = (Cell.allCases.count + columns - 1) / columns
+    static let rows = cellRows + (HoldKind.allCases.count + 1) / 2
     static let cell = 256
     /// Az alakzat a cella ekkora részét tölti ki (félméret a cella félméretéhez képest).
     static let content: Float = 0.80
+    /// Egy hosszú akadály felirata ennyi egymás melletti cellát foglal el.
+    static let labelSpan = 4
+
+    /// A felirat első cellájának sorszáma.
+    static func labelCell(_ kind: HoldKind) -> Int {
+        let i = HoldKind.allCases.firstIndex(of: kind)!
+        return (cellRows + i / 2) * columns + i % 2 * labelSpan
+    }
 
     enum Cell: Int, CaseIterable {
         // színezhető
         case star, heart, diamond, hexagon, ring, bolt, note, flower, planet
-        case handFrame, footFrame, bodyFrame, glove, shoe
+        case handFrame, footFrame, bodyFrame, gloveLeft, gloveRight, shoeLeft, shoeRight
         // természetes
-        case palmBadge, fistBadge, clapBadge, footBadge, leanBadge, bonus
+        case clapBadge, leanBadge, bonus
         case duck, donut, pizza, banana, octopus, cactus, sock, unicorn, iceCream, frog, watermelon, penguin
 
         static let shapes: [Cell] = [.star, .heart, .diamond, .hexagon, .ring, .bolt, .note, .flower, .planet]
         static let funny: [Cell] = [.duck, .donut, .pizza, .banana, .octopus, .cactus, .sock, .unicorn, .iceCream,
                                     .frog, .watermelon, .penguin]
 
-        var isTinted: Bool { rawValue <= Cell.shoe.rawValue }
+        var isTinted: Bool { rawValue <= Cell.shoeRight.rawValue }
 
         var emoji: String? {
             switch self {
@@ -41,8 +51,6 @@ enum SpriteAtlas {
             case .frog: "🐸"
             case .watermelon: "🍉"
             case .penguin: "🐧"
-            case .palmBadge: "✋"
-            case .fistBadge: "👊"
             case .clapBadge: "👏"
             default: nil
             }
@@ -58,6 +66,15 @@ enum SpriteAtlas {
             for y in 0..<cell {
                 let from = y * cell * 4, to = ((top + y) * width + left) * 4
                 pixels.replaceSubrange(to..<(to + cell * 4), with: image[from..<(from + cell * 4)])
+            }
+        }
+        for kind in HoldKind.allCases {
+            let span = labelSpan * cell, at = labelCell(kind)
+            guard let image = label(kind) else { return nil }
+            let left = at % columns * cell, top = at / columns * cell
+            for y in 0..<cell {
+                let from = y * span * 4, to = ((top + y) * width + left) * 4
+                pixels.replaceSubrange(to..<(to + span * 4), with: image[from..<(from + span * 4)])
             }
         }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height,
@@ -108,6 +125,8 @@ enum SpriteAtlas {
         var shade: CGFloat = 1
         /// Takarás a vonalakon kívül; a kereteknél áttetsző sötét hát.
         var cover: CGFloat = 1
+        /// Sötét betűjel a világos felületen: „B” bal, „J” jobb.
+        var letter: CGPath?
     }
 
     private static func tinted(_ kind: Cell) -> [UInt8]? {
@@ -117,11 +136,19 @@ enum SpriteAtlas {
             guard d.shade > 0 else { return }
             c.addPath(d.body)
             c.clip(using: .evenOdd)
-            let colours = [1.0, 0.62, 0.30].map { CGColor(gray: $0 * d.shade, alpha: 1) }
+            // betűjelnél egyenletesen világos, hogy a sötét betű elváljon
+            let steps = d.letter == nil ? [1.0, 0.62, 0.30] : [1.0, 0.95, 0.80]
+            let colours = steps.map { CGColor(gray: $0 * d.shade, alpha: 1) }
             guard let space = CGColorSpace(name: CGColorSpace.sRGB),
                   let gradient = CGGradient(colorsSpace: space, colors: colours as CFArray, locations: [0, 0.55, 1]) else { return }
             c.drawRadialGradient(gradient, startCenter: CGPoint(x: -0.35, y: 0.42), startRadius: 0,
                                  endCenter: CGPoint(x: -0.1, y: 0.1), endRadius: 1.45, options: .drawsAfterEndLocation)
+            if let letter = d.letter {
+                c.resetClip()
+                c.addPath(letter)
+                c.setFillColor(CGColor(gray: 0, alpha: 1))
+                c.fillPath()
+            }
         }
         let cover = canvas { c in
             c.addPath(d.body)
@@ -247,7 +274,15 @@ enum SpriteAtlas {
                 d.lines.move(to: point(a, 0.80))
                 d.lines.addArc(center: .zero, radius: 0.80, startAngle: a, endAngle: a + .pi / 10, clockwise: false)
             }
-        case .glove:
+        case .gloveRight, .shoeRight:
+            // a bal tükörképe, de a betű olvasható marad
+            let left = drawing(kind == .gloveRight ? .gloveLeft : .shoeLeft)
+            var flip = CGAffineTransform(scaleX: -1, y: 1)
+            d = left
+            d.body = left.body.mutableCopy(using: &flip)!
+            d.lines = left.lines.mutableCopy(using: &flip)!
+            d.letter = kind == .gloveRight ? glyph("J", height: 0.95, at: p(0, 0.2)) : glyph("J", height: 0.78, at: p(-0.42, 0.05))
+        case .gloveLeft:
             // kesztyű hátulról, a hüvelykujj jobbra: a bal kéz
             outline.move(to: p(-0.50, -0.98))
             outline.addLine(to: p(0.34, -0.98))
@@ -261,7 +296,8 @@ enum SpriteAtlas {
             both(outline)
             d.lines.addLines(between: [p(-0.56, -0.54), p(0.40, -0.54)])
             d.width = 0.11
-        case .shoe:
+            d.letter = glyph("B", height: 0.95, at: p(-0.04, 0.2))
+        case .shoeLeft:
             // cipő hátulról-oldalról, az orra balra: a bal láb
             outline.move(to: p(-0.98, -0.62))
             outline.addCurve(to: p(-0.40, 0.04), control1: p(-1.04, -0.16), control2: p(-0.74, -0.02))
@@ -271,15 +307,71 @@ enum SpriteAtlas {
             outline.closeSubpath()
             both(outline)
             d.lines.addLines(between: [p(-0.98, -0.34), p(0.98, -0.34)])
-            for k in 0..<3 {
-                let x = -0.34 + CGFloat(k) * 0.17, y = 0.14 + CGFloat(k) * 0.15
-                d.lines.addLines(between: [p(x, y), p(x + 0.26, y - 0.16)])
-            }
             d.width = 0.11
+            d.letter = glyph("B", height: 0.78, at: p(0.42, 0.05))
         default:
             break
         }
         return d
+    }
+
+    /// Vastag betű körvonala, a közepe `centre`-ben.
+    private static func glyph(_ letter: Character, height: CGFloat, at centre: CGPoint) -> CGPath {
+        let font = NSFont.systemFont(ofSize: 100, weight: .black) as CTFont
+        var characters = Array(String(letter).utf16), glyphs = [CGGlyph](repeating: 0, count: 1)
+        CTFontGetGlyphsForCharacters(font, &characters, &glyphs, 1)
+        guard let path = CTFontCreatePathForGlyph(font, glyphs[0], nil) else { return CGMutablePath() }
+        let box = path.boundingBoxOfPath, scale = height / box.height
+        var place = CGAffineTransform(translationX: centre.x, y: centre.y).scaledBy(x: scale, y: scale)
+            .translatedBy(x: -box.midX, y: -box.midY)
+        return path.copy(using: &place) ?? path
+    }
+
+    // MARK: - feliratok
+
+    /// Sötét tábla a teendővel és nyíllal; a kerete az irány színe.
+    private static func label(_ kind: HoldKind) -> [UInt8]? {
+        let width = labelSpan * cell, height = cell
+        let (arrows, side): ((String, String), BodySide) = switch kind {
+        case .wallLeft: (("", "➡"), .right)
+        case .wallRight: (("⬅", ""), .left)
+        case .wallBoth: (("➡", "⬅"), .both)
+        case .block: (("⬅", "➡"), .both)
+        case .beam: (("⬇", "⬇"), .both)
+        case .stripLeft: (("⬇", ""), .left)
+        case .stripRight: (("", "⬇"), .right)
+        }
+        let title = [arrows.0, kind.title, arrows.1].filter { !$0.isEmpty }.joined(separator: " ")
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let done = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let c = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                    bytesPerRow: width * 4, space: space,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            let colour = NSColor(side.color).usingColorSpace(.sRGB)?.cgColor ?? CGColor(gray: 1, alpha: 1)
+            let plate = CGRect(x: 14, y: 22, width: width - 28, height: height - 44)
+            c.addPath(CGPath(roundedRect: plate, cornerWidth: 80, cornerHeight: 80, transform: nil))
+            c.setFillColor(CGColor(srgbRed: 0.05, green: 0.02, blue: 0.14, alpha: 0.9))
+            c.setStrokeColor(colour)
+            c.setLineWidth(16)
+            c.drawPath(using: .fillStroke)
+            func line(_ size: CGFloat) -> CTLine {
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .init(kCTFontAttributeName as String): NSFont.systemFont(ofSize: size, weight: .black) as CTFont,
+                    .init(kCTForegroundColorAttributeName as String): colour,
+                ]
+                return CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: attributes))
+            }
+            var text = line(150)
+            let wide = CTLineGetImageBounds(text, c).width
+            if wide > plate.width - 90 { text = line(150 * (plate.width - 90) / wide) }
+            c.textPosition = .zero
+            let box = CTLineGetImageBounds(text, c)
+            c.textPosition = CGPoint(x: CGFloat(width) / 2 - box.midX, y: CGFloat(height) / 2 - box.midY)
+            CTLineDraw(text, c)
+            return true
+        }
+        return done ? bytes : nil
     }
 
     // MARK: - természetes cellák
@@ -298,21 +390,9 @@ enum SpriteAtlas {
                 c.strokeEllipse(in: box)
             }
             switch kind {
-            case .palmBadge, .fistBadge, .clapBadge:
+            case .clapBadge:
                 disc()
                 text(kind.emoji!, height: 1.22, at: .zero, in: c)
-            case .footBadge:
-                // saját fehér cipő: az emoji sötét korongon 3 méterről elveszne
-                disc()
-                let shoe = drawing(.shoe)
-                c.scaleBy(x: 0.64, y: 0.64)
-                c.addPath(shoe.body)
-                c.setFillColor(white)
-                c.fillPath()
-                c.addPath(shoe.lines)
-                c.setStrokeColor(dark)
-                c.setLineWidth(0.09)
-                c.strokePath()
             case .leanBadge:
                 disc()
                 // két nyíl jobbra; balra tükrözve rajzoljuk

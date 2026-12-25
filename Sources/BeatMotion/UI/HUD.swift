@@ -17,6 +17,8 @@ struct HUDData: Identifiable {
     var bonus = 0
     var judgementCount = 0
     var nextMove: Move?
+    /// Közeledő hosszú akadály; a mozdulat helyett ez látszik.
+    var nextHold: HoldKind?
     var isVisible = true
     var calibration = 1.0
     var legsVisible = true
@@ -48,6 +50,21 @@ struct HUDData: Identifiable {
     }
 
     init(id: PlayerID, name: String) { self.id = id; self.name = name }
+}
+
+extension HoldKind {
+    /// A kijelző ábrája és az irány színe.
+    var sign: (symbol: String, side: BodySide) {
+        switch self {
+        case .wallLeft: ("arrow.right", .right)
+        case .wallRight: ("arrow.left", .left)
+        case .wallBoth: ("arrow.right.and.line.vertical.and.arrow.left", .both)
+        case .block: ("arrow.left.and.right", .both)
+        case .beam: ("arrow.down", .both)
+        case .stripLeft: ("arrow.down.left", .left)
+        case .stripRight: ("arrow.down.right", .right)
+        }
+    }
 }
 
 extension Grade {
@@ -99,16 +116,17 @@ struct PlayerHUD: View {
             }
 
             // Minden felül marad: alul van a célvonal és a beállandó alakok.
-            if let move = data.nextMove {
-                VStack(spacing: 4) {
-                    MovePictogram(move: move, color: data.id.color).frame(width: 96, height: 96)
-                        .neon(data.id.color)
-                    Text(move.title).font(Theme.display(26)).lineLimit(1).minimumScaleFactor(0.6)
+            if let hold = data.nextHold {
+                nextCard(title: hold.title) {
+                    let (symbol, side) = hold.sign
+                    Image(systemName: symbol).font(.system(size: 72, weight: .black)).foregroundStyle(side.color)
+                        .neon(side.color)
                 }
-                .frame(width: 210)
-                .panel(padding: 12, border: data.id.color)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(data.name), következő mozdulat: \(move.title)")
+            } else if let move = data.nextMove {
+                // a mozdulat ábrája az oldal színében, a keret a játékoséban
+                nextCard(title: move.title) {
+                    MovePictogram(move: move, color: BodySide(move).color).neon(BodySide(move).color)
+                }
             }
             if let grade = data.grade {
                 JudgementText(grade: grade, points: data.points, bonus: data.bonus, combo: data.combo,
@@ -116,6 +134,17 @@ struct PlayerHUD: View {
             }
         }
         .frame(maxWidth: 360, maxHeight: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
+    }
+
+    private func nextCard(title: String, @ViewBuilder picture: () -> some View) -> some View {
+        VStack(spacing: 4) {
+            picture().frame(width: 96, height: 96)
+            Text(title).font(Theme.display(26)).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(width: 210)
+        .panel(padding: 12, border: data.id.color)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(data.name), következő mozdulat: \(title)")
     }
 
     private func note(_ text: String) -> some View {
