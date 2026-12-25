@@ -29,12 +29,36 @@ package enum BubbleSnapshots {
             model.playerCount = players
             return AnyView(DiverLayout(model: model, phase: phase, cameraStatus: status, needsStepBack: stepBack, scene: { scene }))
         }
-        func game(_ players: Int, until: Double, _ moves: [Move], _ difficulty: DiveDifficulty = .easy) -> AnyView {
-            let dive = dive(players, until: until, difficulty)
+        func show(_ dive: Dive, _ moves: [Move] = [.clap, .wideStance]) -> AnyView {
+            let players = dive.map.homes.count
             return layout(.diving(dive), players: players,
-                          scene: DiveScene(dive, poses: (0..<players).map { sample(NeonFigure(moves[$0]), x: x($0, players), 0) },
+                          scene: DiveScene(dive, poses: (0..<players).map { sample(NeonFigure(moves[$0 % moves.count]), x: x($0, players), 0) },
                                            name: { players == 2 ? ["Anna", "Bence"][$0] : nil }))
         }
+        // Minden harmadik léket kihagyja, az ütésnyomot nem.
+        let usual = { (_: Dive, leak: Dive.Leak) in leak.kind == .impact || (leak.kind == .crack && (leak.group / 10) % 3 != 2) }
+        let careful = { (_: Dive, leak: Dive.Leak) in leak.kind == .impact || leak.kind == .crack }
+        let idle = { (_: Dive, _: Dive.Leak) in false }
+        func game(_ players: Int, until: Double, _ moves: [Move], _ difficulty: DiveDifficulty = .easy) -> AnyView {
+            show(dive(players, difficulty, touches: usual, until: { $0.now >= until }), moves)
+        }
+        /// Az első hullámban előbújó lény.
+        func creature(_ creature: Dive.Creature, players: Int = 2) -> AnyView {
+            let dive = dive(players, .easy, seed: seed(for: creature) ?? 1, touches: careful, until: { game in
+                game.leaks.contains { $0.kind == .surprise(creature) && game.now - $0.openedAt > 1 }
+            })
+            return show(dive, [.bothHandsUp, .stepLeft])
+        }
+        func flooding(_ level: Double) -> Dive {
+            dive(2, .easy, touches: idle, until: { game in
+                game.water > level && game.isWaveRunning && game.floods.contains { (0.5...0.9).contains(game.now - $0.time) }
+            })
+        }
+        let attacked = { (players: Int, after: Double) in
+            dive(players, .easy, touches: usual, until: { game in game.attack.map { game.now > $0.startedAt + after } ?? false })
+        }
+        let lost = { (players: Int) in dive(players, .hard, touches: idle, until: { $0.isLost && !$0.floods.isEmpty }) }
+        let over = { (players: Int) in dive(players, .hard, touches: idle, until: { _ in false }) }
         let trial = trial()
         let good = TrialReport(latency: 0.084, hands: .init(hits: 31, total: 33), feet: .init(hits: 13, total: 16),
                                anklesVisible: 0.94, swaps: 0, minutes: 1)
@@ -47,8 +71,25 @@ package enum BubbleSnapshots {
             ("3-hullam-jon", game(2, until: 1.2, [.clap, .clap])),
             ("3a-ketten", game(2, until: 7, [.leftHandUp, .wideStance])),
             ("3b-masodik-hullam", game(2, until: 38, [.squat, .bothHandsUp], .normal)),
-            ("3c-egyedul-nehez", game(1, until: 66, [.star], .hard)),
-            ("4-eredmeny", layout(.result(dive(2, until: 500, .easy)))),
+            ("3c-egyedul-nehez", show(dive(1, .hard, touches: careful, until: { $0.now >= 66 }), [.bothHandsUp])),
+            ("4-eredmeny", layout(.result(dive(2, .easy, touches: { _, leak in leak.kind != .crack || (leak.group / 10) % 7 != 6 },
+                                               until: { _ in false })))),
+            ("7a-kozeledik", show(attacked(2, 3.2), [.stepLeft, .bothHandsUp])),
+            ("7b-kozeledik-egyedul", show(attacked(1, 2), [.stepLeft])),
+            ("7c-repedes", show(attacked(2, Dive.approach + 1), [.leftHandUp, .stepLeft])),
+            ("7d-repedes-egyedul", show(attacked(1, Dive.approach + 0.15), [.stepLeft])),
+            ("7e-betores", show(flooding(0.45), [.squat, .stepLeft])),
+            ("7f-sok-viz", show(flooding(0.75), [.bothHandsUp, .stepLeft])),
+            ("7g-tele", show(dive(2, .hard, touches: idle, until: { $0.water > 0.93 }), [.stepLeft, .clap])),
+            ("8a-hal", creature(.fish)),
+            ("8b-polip", creature(.octopus)),
+            ("8c-kacsa", creature(.duck, players: 1)),
+            ("8d-elkapva", show(dive(2, .easy, seed: seed(for: .duck) ?? 1, touches: { _, _ in true }, until: { game in
+                game.seals.contains { seal in seal.points == 200 && game.now - seal.time > 0.15 }
+            }))),
+            ("9a-elontott", show(lost(2), [.stepLeft, .stepLeft])),
+            ("9b-vereseg", layout(.result(over(2)))),
+            ("9c-vereseg-egyedul", layout(.result(over(1)), players: 1)),
             ("5-kameraproba", layout(.trial(trial.0), scene: trial.1)),
             ("5b-jo", layout(.trialDone(good))),
             ("5c-gyenge", layout(.trialDone(weak))),
@@ -66,22 +107,31 @@ package enum BubbleSnapshots {
         return BodyPose(time: time, points: points)
     }
 
-    /// Valódi játék egy ügyes bábuval: minden harmadik léket kihagyja.
-    private static func dive(_ players: Int, until: Double, _ difficulty: DiveDifficulty) -> Dive {
+    /// Valódi játék egy bábuval: azt tömi be, amit a `touches` enged, amíg az `until` nem teljesül.
+    static func dive(_ players: Int, _ difficulty: DiveDifficulty, seed: UInt64 = 11,
+                     touches: (Dive, Dive.Leak) -> Bool, until: (Dive) -> Bool) -> Dive {
         var game = Dive(map: StageMap(spaces: (0..<players).map { space(x($0, players)) }), difficulty: difficulty,
-                        hasLegs: Array(repeating: true, count: players), start: 0, seed: 11)
-        for step in 1...Int(until * 30) where !game.isFinished {
+                        hasLegs: Array(repeating: true, count: players), start: 0, seed: seed)
+        for step in 1...3600 where !game.isFinished && !until(game) {
             let time = Double(step) / 30
             game.add((0..<players).map { i in
                 var pose = sample(.neutral, x: x(i, players), time)
                 let home = SIMD2(x(i, players) - game.map.homes[i], 0)
-                let mine = game.leaks.filter { $0.player == i && time - $0.openedAt > 1.6 && ($0.group / 10) % 3 != 2 }
+                let mine = game.leaks.filter { $0.player == i && time - $0.openedAt > 1.6 && touches(game, $0) }
                 for (leak, joint) in zip(mine.filter { !$0.isFoot }, [BeatCore.Joint.leftWrist, .rightWrist]) { pose.points[joint] = leak.center + home }
                 for (leak, joint) in zip(mine.filter(\.isFoot), [BeatCore.Joint.leftAnkle, .rightAnkle]) { pose.points[joint] = leak.center + home }
                 return pose
             }, time: time)
         }
         return game
+    }
+
+    /// Olyan mag, amelynél az első hullámban ez a lény bújik elő.
+    static func seed(for creature: Dive.Creature) -> UInt64? {
+        (1...60).first { seed in
+            dive(2, .easy, seed: seed, touches: { _, _ in false }, until: { $0.leaks.contains { $0.kind != .crack } })
+                .leaks.contains { $0.kind == .surprise(creature) }
+        }
     }
 
     private static func trial() -> (Trial, DiveScene) {

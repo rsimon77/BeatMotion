@@ -84,12 +84,13 @@ struct DiverLayout: View {
     // MARK: Kezdőképernyő
 
     private var startScreen: some View {
-        VStack(spacing: 30) {
-            Text("Buborékbúvár").font(Theme.display(108)).foregroundStyle(.white).neon(DiverColor.deep, radius: 14)
+        VStack(spacing: 14) {
+            Text("Buborékbúvár").font(Theme.display(92)).foregroundStyle(.white).neon(DiverColor.deep, radius: 14)
                 .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 14) {
                 rule("hand.raised.fill", "Betört a víz! Tartsd a kezed a tenyeres lékre, amíg be nem forr.")
                 rule("shoe.fill", "A cipős lékre a lábadat tedd.")
+                rule("drop.fill", "Ha megtelik vízzel a kupola, vége a merülésnek.")
                 choice("Játékosok") {
                     ForEach(1...2, id: \.self) { count in
                         option(count == 1 ? "Egy játékos" : "Két játékos", isOn: model.playerCount == count) { model.playerCount = count }
@@ -101,7 +102,7 @@ struct DiverLayout: View {
                     }
                 }
             }
-            .panel(padding: 34, border: DiverColor.light.opacity(0.5))
+            .panel(padding: 22, border: DiverColor.light.opacity(0.5))
             .frame(maxWidth: 1180)
             Button("Merülés!") { model.start() }
                 .buttonStyle(BigButtonStyle(kind: .primary, size: 46)).keyboardShortcut(.defaultAction)
@@ -111,7 +112,7 @@ struct DiverLayout: View {
             }
             .buttonStyle(.big)
         }
-        .padding(40)
+        .padding(16)
     }
 
     private func rule(_ icon: String, _ text: String) -> some View {
@@ -154,16 +155,19 @@ struct DiverLayout: View {
     }
 
     private func diving(_ game: Dive) -> some View {
-        ZStack {
+        let banner = DiveBanner(game)
+        return ZStack {
             VStack {
                 HStack(alignment: .top) {
-                    HStack(spacing: 26) {
+                    HStack(spacing: 14) {
                         stat("\(game.wave + 1)/\(Dive.waveCount)", "hullám")
                         stat(game.isWaveRunning ? "\(Int(game.remaining.rounded(.up)))" : "–", "másodperc")
+                        WaterGauge(water: game.water)
                     }
                     .plate()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    camera
+                    // A felirat a kamerakép helyére kerül: lejjebb léket takarna.
+                    camera.opacity(banner == nil ? 1 : 0)
                     stat(game.score.formatted(.number.locale(Locale(identifier: "hu_HU"))), "pont").frame(minWidth: 200).plate()
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -174,7 +178,20 @@ struct DiverLayout: View {
                 }
             }
             .padding(30)
-            if !game.isWaveRunning { announcement(game) }
+            // A felirat a kamerakép helyére kerül: lejjebb léket takarna. Ha középen nem fér el, a két tábla közé csúszik.
+            if let banner {
+                ViewThatFits(in: .horizontal) {
+                    BannerCard(banner: banner).fixedSize().padding(.horizontal, 505)
+                    BannerCard(banner: banner).padding(.leading, 505).padding(.trailing, 290)
+                }
+                .frame(maxWidth: .infinity).padding(.top, 30).frame(maxHeight: .infinity, alignment: .top)
+            }
+            if game.isLost {
+                Text("Elöntött a víz!").font(Theme.display(84)).foregroundStyle(.white)
+                    .panel(padding: 40, border: DiverColor.light)
+            } else if !game.isWaveRunning {
+                announcement(game)
+            }
         }
     }
 
@@ -238,32 +255,179 @@ extension DiveDifficulty {
     }
 }
 
-/// A kör vége: csillagok és a közös pont.
+/// Figyelmeztetés merülés közben. Egyszerre egy: a repedés és az állat fontosabb, a vízszintet a mérő is mutatja.
+struct DiveBanner: Equatable {
+    var title: String
+    var detail: String?
+    var icon: String
+
+    static let highWater = 0.7
+
+    init?(approaching animal: Dive.Animal?, isImpactOpen: Bool, water: Double, players: Int) {
+        let seal = players == 1 ? "Tömd be" : "Tömjétek be"
+        if isImpactOpen {
+            (title, detail, icon) = ("Megrepedt az üveg!", "\(seal)!", "hand.raised.fill")
+        } else if let animal {
+            let name = switch animal {
+            case .whale: "bálna"
+            case .fish: "óriáshal"
+            case .turtle: "teknős"
+            case .manta: "rája"
+            }
+            (title, detail, icon) = ("\(players == 1 ? "Vigyázz" : "Vigyázzatok"),", "jön egy \(name)!", "exclamationmark.triangle.fill")
+        } else if water > Self.highWater {
+            (title, detail, icon) = ("Sok a víz!", "\(seal) gyorsan!", "drop.fill")
+        } else {
+            return nil
+        }
+    }
+
+    init?(_ game: Dive) {
+        guard !game.isLost else { return nil }
+        let coming = game.attack.flatMap { game.isWaveRunning && game.now < $0.hitsAt ? $0.animal : nil }
+        self.init(approaching: coming, isImpactOpen: game.leaks.contains { $0.kind == .impact }, water: game.water,
+                  players: game.map.homes.count)
+    }
+}
+
+private struct BannerCard: View {
+    let banner: DiveBanner
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: banner.icon).font(.system(size: 36, weight: .bold)).foregroundStyle(Theme.gold)
+            VStack(spacing: 2) {
+                Text(banner.title).font(Theme.body(32, .black)).foregroundStyle(.white)
+                if let detail = banner.detail { Text(detail).font(Theme.body(30, .bold)).foregroundStyle(Theme.gold) }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background(DiverColor.deep.opacity(0.9), in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(Theme.gold, lineWidth: 3))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Függőleges cső a vízzel; 70% fölött figyelmeztető színű.
+private struct WaterGauge: View {
+    let water: Double
+
+    var body: some View {
+        let isHigh = water > DiveBanner.highWater, color = isHigh ? Theme.sun : DiverColor.light
+        HStack(spacing: 8) {
+            ZStack(alignment: .bottom) {
+                Capsule().fill(.white.opacity(0.12))
+                Rectangle().fill(color).frame(height: 84 * min(1, max(0, water)))
+            }
+            .frame(width: 28, height: 84)
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(isHigh ? Theme.sun : .white.opacity(0.7), lineWidth: 3))
+            VStack(spacing: 0) {
+                Text("\(Int((water * 100).rounded()))%").font(Theme.display(34)).monospacedDigit()
+                    .foregroundStyle(isHigh ? Theme.sun : .white)
+                Text("víz").font(Theme.body(24))
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(width: 92)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Víz a kupolában: \(Int((water * 100).rounded())) százalék")
+    }
+}
+
+/// A kör végének címe és, vereségnél, a vigasztaló sor.
+struct DiveResultText {
+    var title: String
+    var line: String?
+
+    init(isLost: Bool, stars: Int, players: Int) {
+        if isLost {
+            title = "Elöntött a víz!"
+            line = players == 1 ? "Ezt most elvesztetted. Próbáld újra!" : "Ezt most mindketten elvesztettétek. Próbáljátok újra!"
+        } else {
+            title = ["Szép merülés!", "Nagyszerű merülés!", "Hibátlan búvármunka!"][min(3, max(1, stars)) - 1]
+        }
+    }
+}
+
+/// A kör vége: csillagok és a közös pont, vagy a közös vereség.
 struct DiveResult: View {
     let game: Dive
     let again: () -> Void
     let back: () -> Void
 
     var body: some View {
-        VStack(spacing: 28) {
-            Text(["Szép merülés!", "Nagyszerű merülés!", "Hibátlan búvármunka!"][game.stars - 1]).font(Theme.display(64)).foregroundStyle(.white)
-            HStack(spacing: 34) {
-                ForEach(1...3, id: \.self) { i in
-                    Image(systemName: i <= game.stars ? "star.fill" : "star").font(.system(size: 120, weight: .bold))
-                        .foregroundStyle(i <= game.stars ? Theme.gold : Theme.text.opacity(0.35))
-                }
+        let text = DiveResultText(isLost: game.isLost, stars: game.stars, players: game.map.homes.count)
+        VStack(spacing: game.isLost ? 22 : 28) {
+            if game.isLost { FloatingDuck().frame(width: 360, height: 170) }
+            Text(text.title).font(Theme.display(64)).foregroundStyle(.white)
+            if let line = text.line {
+                Text(line).font(Theme.body(34, .bold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            } else {
+                stars
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(game.stars) csillag a háromból")
-            Text("\(game.score.formatted(.number.locale(Locale(identifier: "hu_HU")))) pont").font(Theme.display(76)).foregroundStyle(Theme.gold)
-            Text("\(game.sealed) lék betömve, \(game.missed) kimaradt").font(Theme.body(32))
+            Text("\(game.score.formatted(.number.locale(Locale(identifier: "hu_HU")))) pont")
+                .font(Theme.display(game.isLost ? 60 : 76)).foregroundStyle(Theme.gold)
+            VStack(spacing: 8) {
+                Text("\(game.sealed) lék betömve, \(game.missed) kimaradt")
+                if !game.isLost, game.surprises > 0 { Text("\(game.surprises) meglepetés elkapva") }
+            }
+            .font(Theme.body(32))
             HStack(spacing: 28) {
                 Button("Újra!", action: again).buttonStyle(BigButtonStyle(kind: .primary, size: 40)).keyboardShortcut(.defaultAction)
                 Button("Vissza", action: back).buttonStyle(BigButtonStyle(size: 32))
             }
         }
-        .panel(padding: 50, border: DiverColor.light.opacity(0.6))
-        .padding(40)
+        .panel(padding: game.isLost ? 36 : 50, border: DiverColor.light.opacity(0.6))
+        .padding(30)
+    }
+
+    private var stars: some View {
+        HStack(spacing: 34) {
+            ForEach(1...3, id: \.self) { i in
+                Image(systemName: i <= game.stars ? "star.fill" : "star").font(.system(size: 120, weight: .bold))
+                    .foregroundStyle(i <= game.stars ? Theme.gold : Theme.text.opacity(0.35))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(game.stars) csillag a háromból")
+    }
+}
+
+/// Hullámokon ringatózó gumikacsa: a vereség se legyen ijesztő.
+private struct FloatingDuck: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    var body: some View {
+        TimelineView(.animation(paused: isSnapshot || reduceMotion)) { timeline in
+            let clock = isSnapshot || reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                let r = size.height * 0.52
+                var duck = context
+                duck.translateBy(x: size.width / 2, y: size.height * 0.52 + sin(clock * 1.6) * 5)
+                duck.rotate(by: .radians(sin(clock * 1.1) * 0.07))
+                CreatureArt.draw(.duck, in: duck, radius: r, look: sin(clock * 0.9), isBlinking: false, clock: clock)
+                for layer in 0..<2 {
+                    var wave = Path()
+                    for step in 0...48 {
+                        let x = Double(step) / 48
+                        let y = size.height * (0.76 + 0.11 * Double(layer)) + sin(x * 19 + clock * (1.5 + Double(layer))) * 6
+                        let p = CGPoint(x: x * size.width, y: y)
+                        if step == 0 { wave.move(to: p) } else { wave.addLine(to: p) }
+                    }
+                    var body = wave
+                    body.addLine(to: CGPoint(x: size.width, y: size.height))
+                    body.addLine(to: CGPoint(x: 0, y: size.height))
+                    body.closeSubpath()
+                    context.fill(body, with: .color(DiverColor.water.opacity(layer == 0 ? 0.85 : 0.95)))
+                    context.stroke(wave, with: .color(DiverColor.light), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
