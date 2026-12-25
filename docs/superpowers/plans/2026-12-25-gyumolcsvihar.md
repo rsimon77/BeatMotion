@@ -74,7 +74,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - `Sources/FruitStorm/Sound/FruitCue.swift`: `package enum FruitCue: CaseIterable, Sendable { swish, slice, kick, cactus, combo, giantHit, giantBurst, waveEnd, finish }`.
   - Tesztek: `huszFeleMozdulatVan`, `aGyumolcsFelidobenACelnalVan`, `aDinnyeACelnalMegall`.
 
-- [ ] **3. Ütésfelismerés** *(párhuzamos)*. `Sources/FruitCore/StrikeDetector.swift`, `Tests/FruitCoreTests/StrikeDetectorTests.swift`.
+- [x] **3. Ütésfelismerés** *(párhuzamos)*. `Sources/FruitCore/StrikeDetector.swift`, `Tests/FruitCoreTests/StrikeDetectorTests.swift`.
   ```swift
   public struct Strike: Sendable {
       public let player: Int, limb: Limb
