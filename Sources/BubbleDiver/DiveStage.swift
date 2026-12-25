@@ -210,6 +210,23 @@ struct DiveStage: View {
         let reach = (r * 2.4 + drop * 0.22) * (0.55 + 0.45 * power), lift = r * 1.5 * power
         func at(_ u: Double) -> CGPoint { CGPoint(x: c.x + side * reach * u, y: c.y - lift * u + (drop + lift) * u * u) }
 
+        // Csipkés szélű lyuk az üvegben; a sugár ebből tör elő.
+        var hole = Path(), shards = Path()
+        for i in 0..<14 {
+            let angle = Double(i) / 14 * 2 * .pi, out = r * (i % 2 == 0 ? 0.62 : 0.4) * (0.85 + 0.3 * random(350 + i))
+            let p = CGPoint(x: c.x + cos(angle) * out, y: c.y + sin(angle) * out)
+            if i == 0 { hole.move(to: p) } else { hole.addLine(to: p) }
+            guard i % 2 == 0 else { continue }
+            let far = r * (0.95 + 0.45 * random(370 + i)), bend = angle + 0.2 * (random(390 + i) - 0.5)
+            shards.move(to: p)
+            shards.addLine(to: CGPoint(x: c.x + cos(bend) * far, y: c.y + sin(bend) * far))
+        }
+        hole.closeSubpath()
+        let fade = min(1, power * 2)
+        context.fill(hole, with: .color(DiverColor.deep.opacity(0.85 * fade)))
+        context.stroke(hole, with: .color(.white.opacity(0.9 * fade)), style: StrokeStyle(lineWidth: 3, lineJoin: .miter))
+        context.stroke(shards, with: .color(.white.opacity(0.75 * fade)), lineWidth: 2.5)
+
         // A sugár eleje kilő, a végén elszakad a léktől.
         let head = reduceMotion ? 1 : min(1, flood.age / 0.3)
         let tail = reduceMotion ? 0 : max(0, (flood.age - 1.7) / (Dive.floodTime - 1.7))
@@ -256,14 +273,6 @@ struct DiveStage: View {
             let p = at(u), jitter = r * (0.25 + 0.7 * u)
             let q = CGPoint(x: p.x + (random(260 + i) - 0.5) * jitter * 1.6, y: p.y + (random(290 + i) - 0.5) * jitter * 1.6)
             context.fill(disc(q, r * (0.04 + 0.06 * random(320 + i)) * power), with: .color(.white.opacity(0.9 * power)))
-        }
-
-        // Habos torok a lyuknál.
-        context.fill(disc(c, r * 0.5 * power), with: .color(DiverColor.deep.opacity(0.85)))
-        for i in 0..<9 {
-            let angle = Double(i) / 9 * 2 * .pi + (reduceMotion ? 0 : sin(clock * 5 + Double(i)) * 0.3)
-            let p = CGPoint(x: c.x + cos(angle) * r * 0.42, y: c.y + sin(angle) * r * 0.42)
-            context.fill(disc(p, r * (0.13 + 0.1 * random(350 + i)) * power), with: .color(.white.opacity(0.85 * power)))
         }
 
         if isUnder {
