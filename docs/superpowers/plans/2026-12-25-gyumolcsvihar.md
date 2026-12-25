@@ -91,7 +91,7 @@ Minden hossz „alakméter”, ahogy a `BodySpace` számolja: a padló y = 0, a 
   - A sebesség a `window` alatti elmozdulás a `root`-hoz képest; a `from`–`to` szakasz a színpadon értendő. Amíg a mozdulat gyors, minden képkocka ad egy szakaszt.
   - Tesztek: `aGyorsKezUt` (3 m/s), `aLassuKezNemUt` (1 m/s), `aGyorsLabRug` (2 m/s), `aSetaNemUtes` (az egész test 1,5 m/s-mal megy), `azUgrasNemUtes`, `aKetTizedesKiesestAthidalja` (0,2 mp), `hosszuKiesesUtanUjrakezdi` (0,4 mp), `azUtKozbenErintettGyumolcsIsTalalat` (30 kép/mp, a két végpont kívül esik).
 
-- [ ] **4. Profil és feladatválasztó** *(párhuzamos)*. `Sources/BeatCore/PlayerProfile.swift`, `ProfileStore.swift`, `TaskPicker.swift` és tesztjeik a `BeatCoreTests`-ben.
+- [x] **4. Profil és feladatválasztó** *(párhuzamos)*. `Sources/BeatCore/PlayerProfile.swift`, `ProfileStore.swift`, `TaskPicker.swift` és tesztjeik a `BeatCoreTests`-ben.
   ```swift
   public struct MoveStats: Codable, Equatable, Sendable { attempts = 0; rate = 0.6 }
   public struct PlayerProfile: Codable, Equatable, Sendable {
