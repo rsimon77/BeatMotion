@@ -47,14 +47,25 @@ import Testing
             #expect(r.track.items.filter { $0.beat < edge } == before.filter { $0.beat < edge }, "ami látszik, az marad")
             let times = r.track.items.map(\.time)
             #expect(zip(times.dropFirst(), times).allSatisfy { $0 - $1 < 1.2 }, "váltáskor sincs várakozás")
-            dances[section] = r.track.items.filter { $0.beat > edge + 4 }
+            // a hosszú akadályok alatt szűkebb a választék, az arányok a többi részre szólnak
+            dances[section] = r.track.items.filter { item in
+                item.beat > edge + 4 && !r.holds.contains { item.beat >= $0.hold.beat && item.beat < $0.hold.end }
+            }
         }
         let calm = dances[.calm]!, intense = dances[.intense]!
         #expect(share(intense, \.isJump) > 1.8 * share(calm, \.isJump))
         #expect(share(calm, \.usesArms) > share(intense, \.usesArms))
         #expect(share(calm, \.usesLegs) > 0.4)
         // nehéz fokozaton a nyugodt rész is minden ütésre ad mozdulatot
-        if d == .easy { #expect(Double(intense.count) > 1.1 * Double(calm.count)) }
+        if d == .easy {
+            var all: [Int] = []
+            for section in [MusicSection.calm, .intense] {
+                var r = round(d)
+                r.follow(section, now: 60, grid: grid, duration: 240, seed: 11, jumping: true)
+                all.append(r.track.items.filter { $0.beat > grid.beat(at: 60) + Road.previewBeats + 4 }.count)
+            }
+            #expect(Double(all[1]) > 1.1 * Double(all[0]))
+        }
     }
 
     @Test func theSectionSurvivesALevelUpButNotARestart() {
