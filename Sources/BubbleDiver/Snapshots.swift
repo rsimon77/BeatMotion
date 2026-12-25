@@ -99,7 +99,7 @@ package enum BubbleSnapshots {
     }
 
     // Az egységnyi léptékű tér a figura méterét adja vissza, így a minta közvetlenül testhelyzet.
-    private static func space(_ x: Double) -> BodySpace { BodySpace(torso: 0.72, hipHeight: 1.12, homeX: x) }
+    static func space(_ x: Double) -> BodySpace { BodySpace(torso: 0.72, hipHeight: 1.12, homeX: x) }
     private static func x(_ i: Int, _ players: Int) -> Double { players == 1 ? 0 : i == 0 ? -1.4 : 1.4 }
 
     private static func sample(_ figure: NeonFigure, x: Double, _ time: Double) -> BodyPose {
@@ -109,8 +109,8 @@ package enum BubbleSnapshots {
     }
 
     /// Kamera nélkül a testhelyzetből készült emberalak; képmagasság-egységben számol, a minta viszont méterben van.
-    private static func outline(_ pose: BodyPose) -> Outline {
-        let shape = BodyShape.outline(of: BodyPose(time: 0, points: pose.points.mapValues { $0 * 0.4 }))
+    static func outline(_ pose: BodyPose) -> Outline {
+        let shape = BodyShape.outline(of: BodyPose(time: 0, points: pose.points.mapValues { $0 * 0.4 }), build: DiverOutlines.fallbackBuild)
         return Outline(loops: shape.loops.map { $0.map { $0 / 0.4 } })
     }
 

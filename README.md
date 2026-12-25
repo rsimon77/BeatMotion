@@ -129,3 +129,7 @@ tovább szól, de a lejátszó a YouTube szabályai miatt 200×200 pontos méret
 belehallgatás viszont a YouTube felhasználási feltételei szempontjából **szürke zóna**: a hangot nem mentjük
 és nem adjuk tovább, de a YouTube feltételei ezt kifejezetten nem is engedik meg. Saját, otthoni
 használatra készült; ha biztosra akarsz menni, játssz helyi zenefájllal.
+
+## Demóvideók
+
+`scripts/demo-video.sh` mindkét játékról 30 másodperces videót készít a `build/demo` mappába. Nem nyit ablakot, és nem használ kamerát: két bábu játszik a valódi szabályok szerint, saját zenére. Az `ffmpeg` kell hozzá.

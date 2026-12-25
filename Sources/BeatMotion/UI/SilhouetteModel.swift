@@ -34,6 +34,8 @@ final class SilhouetteModel {
     private var last = 0.0
     /// Ennyi pontra mintázzuk a külső körvonalat az átmenethez.
     private static let samples = 160
+    /// A testhelyzetből rajzolt alak karcsúsága.
+    private static let build = 0.72
 
     /// - Parameter everyone: a képen látott összes alak, a nézelődők kiszűréséhez.
     func step(players states: [SilhouettePlayer], frame latest: SilhouetteFrame?, everyone: [BodyPose],
@@ -85,7 +87,7 @@ final class SilhouetteModel {
             } else {
                 // Maszk még nincs: a testhelyzetből rajzolunk alakot.
                 if players[state.name]?.body?.time != pose.time {
-                    players[state.name]?.body = (pose.time, BodyShape.outline(of: pose))
+                    players[state.name]?.body = (pose.time, BodyShape.outline(of: pose, build: Self.build))
                 }
                 source = pose.time
                 target = players[state.name]?.body?.outline ?? Outline(loops: [])
@@ -126,7 +128,7 @@ final class SilhouetteModel {
             }
             let appear = players[state.name]?.appear ?? 0
             if poses[i] == nil {
-                let outline = BodyShape.outline(of: BodyShape.standing(x: x, floor: 0.03, height: 0.86))
+                let outline = BodyShape.outline(of: BodyShape.standing(x: x, floor: 0.03, height: 0.86), build: Self.build)
                 figures.insert(SilhouetteFigure(isGhost: true, outline: outline, colors: [state.color],
                                                 opacity: 1 - appear), at: 0)
             }

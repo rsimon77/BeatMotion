@@ -159,7 +159,7 @@ private struct JudgementText: View {
         }
             .foregroundStyle(color)
             .shadow(color: Theme.night, radius: 0, x: 3, y: 3)
-            .scaleEffect(isBig && !reduceMotion ? 1.25 : 1)
+            .scaleEffect(isBig && !reduceMotion ? 1.25 : 1, anchor: alignment == .leading ? .leading : .trailing)
             .opacity(isSnapshot || shownCount == count ? 1 : 0)
             .task(id: count) {
                 shownCount = count

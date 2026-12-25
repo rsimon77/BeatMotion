@@ -237,7 +237,7 @@ final class GameSession {
         }
     }
 
-    private static func event(_ item: EventTrack.Item) -> SceneState.Event {
+    static func event(_ item: EventTrack.Item) -> SceneState.Event {
         let outcome: SceneState.Event.Outcome = switch item.outcome {
         case .upcoming: .upcoming
         case .skipped: .skipped

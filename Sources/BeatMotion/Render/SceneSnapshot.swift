@@ -9,6 +9,15 @@ enum SceneSnapshot {
     /// A GPU-időt adja vissza másodpercben.
     @discardableResult
     @MainActor static func png(of scene: SceneState, width: Int, height: Int, at url: URL) throws -> Double {
+        let (image, seconds) = try image(of: scene, width: width, height: height)
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+        else { throw Failure.writeFailed }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw Failure.writeFailed }
+        return seconds
+    }
+
+    @MainActor static func image(of scene: SceneState, width: Int, height: Int) throws -> (CGImage, gpu: Double) {
         guard let pipeline = NeonPipeline.shared, let renderer = NeonRenderer(pipeline: pipeline) else {
             throw Failure.noMetal
         }
@@ -35,11 +44,8 @@ enum SceneSnapshot {
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
                                   bytesPerRow: width * 4, space: space, bitmapInfo: info, provider: provider,
-                                  decode: nil, shouldInterpolate: false, intent: .defaultIntent),
-              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+                                  decode: nil, shouldInterpolate: false, intent: .defaultIntent)
         else { throw Failure.writeFailed }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw Failure.writeFailed }
-        return command.gpuEndTime - command.gpuStartTime
+        return (image, command.gpuEndTime - command.gpuStartTime)
     }
 }

@@ -1,8 +1,23 @@
+import BeatCore
 import SwiftUI
 
 extension EnvironmentValues {
     /// PNG-rajzoláskor a kamera, a videó és a 3D pálya helyett helykitöltő látszik.
     @Entry package var isSnapshot = false
+    /// Demóvideó képkockája: ilyenkor az állóképek is haladnak az idővel.
+    @Entry package var demoFrame: DemoFrame?
+}
+
+package struct DemoFrame {
+    /// A videó kezdete óta eltelt idő.
+    package var time: Double
+    /// A kamerakép helyén látszó alakok, a kamera koordinátáiban.
+    package var outlines: [Outline]
+
+    package init(time: Double, outlines: [Outline] = []) {
+        self.time = time
+        self.outlines = outlines
+    }
 }
 
 package struct BigButtonStyle: ButtonStyle {

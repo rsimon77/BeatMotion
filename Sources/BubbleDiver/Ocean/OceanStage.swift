@@ -8,6 +8,7 @@ package struct OceanStage: View {
     private let light: Double
     private let visitor: OceanVisitor?
     @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.demoFrame) private var demo
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
@@ -26,7 +27,7 @@ package struct OceanStage: View {
             if isSnapshot {
                 GeometryReader { geometry in
                     if geometry.size.width >= 8, geometry.size.height >= 8,
-                       let shot = OceanRenderer.image(time: 37, width: Int(geometry.size.width), height: Int(geometry.size.height), light: Float(light),
+                       let shot = OceanRenderer.image(time: 37 + (demo?.time ?? 0), width: Int(geometry.size.width), height: Int(geometry.size.height), light: Float(light),
                                                       visitor: visitor, tau: -(visitor?.hitsAt ?? 0)) {
                         Image(decorative: shot.image, scale: 1).resizable()
                     }

@@ -33,7 +33,7 @@ extension SceneState {
     }
 
     /// Szintetikus testhelyzet: ütemre rugózik, és a soron lévő mozdulatba hajlik.
-    private static func demoPose(time: Double, move: Move, weight: Double, lane: Int) -> BodyPose {
+    static func demoPose(time: Double, move: Move, weight: Double, lane: Int) -> BodyPose {
         let base = NeonFigure.neutral, target = NeonFigure(move)
         let unit = 0.22 / 0.72, centre = 0.6 + Double(lane) * 0.6
         let bounce = 0.04 * abs(sin(time * 2 * .pi))

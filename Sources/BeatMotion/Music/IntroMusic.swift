@@ -60,6 +60,45 @@ enum IntroMusic {
         return mix.master(fadeFrom: at(8.8))
     }
 
+    /// Táncolható folytatás a demóvideóhoz, ugyanezekkel a hangszerekkel.
+    /// - Parameters:
+    ///   - finale: ezen az ütésen a záró akkord; utána már csak cseng.
+    ///   - change: itt lép szintet a játékos: rövid felvezetés, majd sűrűbb kíséret.
+    static func groove(finale: Int, change: Int, seconds: Double) -> Stereo {
+        var mix = Mixer(rate: sampleRate, seconds: seconds)
+        let beat = IntroTimeline.beat
+        func at(_ beats: Double) -> Double { beats * beat }
+        // Am – F – C – G
+        let roots = [45, 41, 48, 43]
+        let chords = [[57, 60, 64, 69], [57, 60, 65, 69], [55, 60, 64, 67], [55, 59, 62, 67]]
+        let line = [0, 2, 3, 2, 1, 3, 2, 3]
+        for b in 0..<finale {
+            let start = Double(b), bar = b / 4 % 4, isBreak = b >= change - 4 && b < change, isFull = b >= change
+            if b == 0 || b == change { mix.crash(at: at(start), length: 1.1, gain: 0.26) }
+            if !isBreak || b % 2 == 0 { mix.kick(at: at(start), gain: 1) }
+            if b % 2 == 1, !isBreak { mix.clap(at: at(start), gain: 0.36) }
+            if isBreak { for k in 0..<4 { mix.snare(at: at(start + Double(k) / 4), gain: 0.10 + 0.05 * Double(b - change + 4)) } }
+            if !isBreak {
+                mix.snare(at: at(start + 0.5), gain: 0.10)
+                mix.bass(roots[bar], at: at(start + 0.5), length: beat * 0.38, gain: 0.36)
+                if b % 4 == 3 { mix.bass(roots[bar] + 12, at: at(start + 0.75), length: beat * 0.2, gain: 0.26) }
+            }
+            if b % 4 == 0 || (b % 4 == 1 && isFull) { mix.stab(chords[bar], at: at(start + (b % 4 == 1 ? 0.5 : 0)), length: 0.26, gain: 0.28) }
+            for k in 0..<(isFull ? 4 : 2) {
+                let step = Double(k) / (isFull ? 4 : 2)
+                let note = chords[bar][line[(b * 2 + k) % 8]] + (isFull && k % 2 == 1 ? 24 : 12)
+                mix.pluck(note, at: at(start + step), length: 0.22, gain: 0.17, pan: k % 2 == 0 ? -0.45 : 0.45)
+            }
+        }
+        mix.riser(from: at(Double(change - 4)), to: at(Double(change)), gain: 0.2)
+        let end = at(Double(finale))
+        mix.kick(at: end, gain: 1.15)
+        mix.crash(at: end, length: 1.6, gain: 0.28)
+        mix.stab([57, 60, 64, 69, 72, 76], at: end, length: 3, gain: 0.42)
+        mix.bass(45, at: end + 0.05, length: 2.4, gain: 0.26)
+        return mix.master(fadeFrom: seconds - 1.2)
+    }
+
     static func wav(_ music: Stereo, sampleRate: Double = IntroMusic.sampleRate) -> Data { music.wav(sampleRate: sampleRate) }
 }
 

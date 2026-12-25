@@ -21,6 +21,7 @@ package struct CameraPanel: View {
     let colors: [Color]
     let outlines: [Outline?]?
     @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.demoFrame) private var demo
 
     /// - Parameter outlines: játékosonként a sziluett; ha meg van adva, a csontváz helyett ez látszik.
     package init(camera: CameraController, colors: [Color], outlines: [Outline?]? = nil) {
@@ -31,13 +32,16 @@ package struct CameraPanel: View {
 
     package var body: some View {
         ZStack {
-            if isSnapshot {
+            if let demo {
+                Color.black
+                Silhouettes(outlines: demo.outlines, aspect: 16 / 9, colors: colors)
+            } else if isSnapshot {
                 Placeholder(text: "Kamerakép")
                 let samples = Self.samplePoses(count: colors.count)
                 if outlines == nil {
                     Skeletons(poses: samples, aspect: 16 / 9, colors: colors)
                 } else {
-                    Silhouettes(outlines: samples.map(BodyShape.outline), aspect: 16 / 9, colors: colors)
+                    Silhouettes(outlines: samples.map { BodyShape.outline(of: $0, build: 0.66) }, aspect: 16 / 9, colors: colors)
                 }
             } else {
                 Color.black

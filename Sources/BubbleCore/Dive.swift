@@ -60,7 +60,7 @@ public struct Dive: Sendable {
         public internal(set) var progress = 0.0
         /// Mikor látszott utoljára olyan végtag, amelyik betömheti.
         var seenAt: Double
-        var isSurprise: Bool { if case .surprise = kind { true } else { false } }
+        public var isSurprise: Bool { if case .surprise = kind { true } else { false } }
         /// Hány képen volt nyitva, és ebből hányon látszott játékos; csak az ütésnyomnál számoljuk.
         var frames = 0, present = 0
     }
