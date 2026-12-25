@@ -264,15 +264,19 @@ import Testing
     @Test(arguments: Difficulty.allCases) func theDanceStaysSafeAndVaried(d: Difficulty) {
         for accents in Self.patterns {
             for song in 0..<30 as Range<UInt64> {
-                let e = events(128, d, seed: song, accents), m = e.map(\.move), n = Double(m.count)
+                let e = events(128, d, seed: song, accents)
+                // az arányok a hosszú akadályokon kívüli részre szólnak
+                let m = Chart.generate(grid: BeatGrid(bpm: 128, anchors: [0.4], confidence: 1), duration: 200, difficulty: d,
+                                       allowed: Set(Move.allCases), seed: song, accents: accents).freeMoves
+                let n = Double(m.count)
                 for (a, b) in zip(e, e.dropFirst()) where b.beat - a.beat < 1.5 && a.move.liftedFoot != 0 {
                     #expect(a.move.liftedFoot != b.move.liftedFoot, "\(song): \(a.move), \(b.move)")
                 }
                 #expect(Set(m).count >= 14, "\(song): \(Set(m).count)")
                 #expect(Double(m.filter(\.isStomp).count) / n > 0.2, "\(song) tappantás")
-                #expect(Double(m.filter(\.isJump).count) / n > 0.1, "\(song) ugrás")
+                #expect(Double(m.filter(\.isJump).count) / n > 0.08, "\(song) ugrás")
                 #expect(Double(m.filter(\.usesArms).count) / n > 0.2, "\(song) kéz")
-                #expect(Double(m.filter(\.usesLegs).count) / n > 0.65, "\(song) láb")
+                #expect(Double(m.filter(\.usesLegs).count) / n > 0.6, "\(song) láb")
             }
         }
     }

@@ -61,9 +61,12 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
     func dance(_ round: inout PlayerRound, legs: Bool = true, lead: (Move, Double) -> Double) -> [Judgement] {
         let items = round.track.items
         var results: [Judgement] = []
+        let holds = round.holds
         for i in 0..<(180 * 30) {
             let t = Double(i) / 30
-            var x = 0.9, move: Move?
+            // hosszú akadálynál a kért helyre áll; a mozdulat közben is jöhet
+            let hold = holds.first { t >= $0.start - 0.2 && t < $0.end }?.hold.kind
+            var x = 0.9 + (hold == .wallLeft ? 0.12 : hold == .wallRight ? -0.12 : 0), move: Move?
             for (k, item) in items.enumerated() {
                 let gap = k > 0 ? item.time - items[k - 1].time : 4
                 let start = item.time - lead(item.move, gap)
@@ -71,7 +74,15 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
                     x += (item.move == .stepLeft ? -0.25 : 0.25) * min(1, max(0, (t - start) / 0.3))
                 } else if t >= start, t < item.time + 0.2 { move = item.move }
             }
-            results += round.play(pose: dancing(move, x: x, time: t, legs: legs), songTime: t, grid: grid)
+            var pose = dancing(move, x: x, time: t, legs: legs)
+            switch hold {
+            case .block: pose.points[.leftAnkle]?.x = x - 0.17; pose.points[.rightAnkle]?.x = x + 0.17
+            case .beam: for j in pose.points.keys where move != .squat && j != .leftAnkle && j != .rightAnkle { pose.points[j]!.y -= 0.1 }
+            case .stripLeft: pose.points[.leftAnkle]?.x = x - 0.15
+            case .stripRight: pose.points[.rightAnkle]?.x = x + 0.15
+            default: break
+            }
+            results += round.play(pose: pose, songTime: t, grid: grid)
         }
         return results
     }
@@ -82,14 +93,17 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         let results = dance(&round, legs: legs) { move, _ in move == .stepLeft || move == .stepRight ? 0.3 : 0.1 }
         #expect(results.count == round.track.items.count)
         for r in results where r.grade != .perfect { Issue.record("\(r.event.beat) \(r.event.move): \(r.grade)") }
+        // a hosszú akadályok is ugyanabba a sorozatba számítanak
+        let total = results.count + round.holds.count
+        #expect(round.holds.allSatisfy { $0.outcome == .judged(.perfect) }, "\(round.holds.filter { $0.outcome != .judged(.perfect) })")
         var expected = 0
-        for combo in 1...results.count { expected += Int((1000 * Judge.multiplier(for: combo)).rounded()) }
+        for combo in 1...total { expected += Int((1000 * Judge.multiplier(for: combo)).rounded()) }
         // a vicces alakzatok szorzó nélküli külön pontja
         let funny = results.count { $0.event.isFunny }
         expected += funny * Judge.funnyBonus
         #expect(funny > 0 && results.allSatisfy { $0.bonus == ($0.event.isFunny ? Judge.funnyBonus : 0) })
-        #expect(round.judge.score == expected && round.judge.score == results.map(\.points).reduce(0, +))
-        #expect(round.judge.combo == results.count)
+        #expect(round.judge.score == expected)
+        #expect(round.judge.combo == total)
     }
 
     /// A gyerek rögtön felveszi a következő kapun látott testhelyzetet, és megvárja az ütemet.
@@ -162,30 +176,6 @@ private func dancing(_ move: Move?, x: Double = 0.9, time: Double, legs: Bool = 
         for i in 0..<30 { _ = d.update(standing(time: Double(i) / 30)) }
         let jump = standing(time: 1, legs: false) { p in for j in p.keys { p[j]!.y += 0.06 } }
         #expect(d.update(jump) == [.jump, .hop])
-    }
-}
-
-@Suite struct StepsInTheChartTests {
-    let grid = BeatGrid(bpm: 128, anchors: [0.4], confidence: 1)
-    func events(_ d: Difficulty, _ seed: UInt64, allowed: Set<Move> = Set(Move.allCases)) -> [ChartEvent] {
-        Chart.generate(grid: grid, duration: 180, difficulty: d, allowed: allowed, seed: seed).events
-    }
-
-    @Test(arguments: Difficulty.allCases) func stepsComeToo(d: Difficulty) {
-        for seed in 0..<30 as Range<UInt64> {
-            let e = events(d, seed), n = Double(e.count)
-            #expect(Double(e.filter(\.move.isStep).count) / n > 0.03, "\(seed)")
-        }
-    }
-
-    @Test func stepsNeverLeadOutOfThePicture() {
-        for seed in 0..<30 as Range<UInt64> {
-            var place = 0
-            for e in events(.normal, seed) {
-                place += e.move == .stepLeft ? -1 : e.move == .stepRight ? 1 : 0
-                #expect(abs(place) <= 1)
-            }
-        }
     }
 }
 

@@ -144,6 +144,16 @@ public struct Judge: Sendable {
         return results
     }
 
+    /// Hosszú akadály eredménye: ugyanaz a sorozat, szorzó és számlálás. A kapott pontot adja vissza.
+    mutating func add(hold grade: Grade) -> Int {
+        combo = grade == .miss ? 0 : combo + 1
+        bestCombo = max(bestCombo, combo)
+        counts[grade, default: 0] += 1
+        let points = Int((Double(grade.points) * Self.multiplier(for: combo)).rounded())
+        score += points
+        return points
+    }
+
     private func delay(of span: Span, due: Double) -> Double? {
         guard !span.used, due - span.start <= holdLimit else { return nil }
         if span.start > due { return span.start - due }
@@ -155,12 +165,9 @@ public struct Judge: Sendable {
     }
 
     private mutating func record(_ event: ChartEvent, _ grade: Grade) -> Judgement {
-        combo = grade == .miss ? 0 : combo + 1
-        bestCombo = max(bestCombo, combo)
-        counts[grade, default: 0] += 1
         let bonus = event.isFunny && grade != .miss ? Self.funnyBonus : 0
-        let points = Int((Double(grade.points) * Self.multiplier(for: combo)).rounded()) + bonus
-        score += points
+        let points = add(hold: grade) + bonus
+        score += bonus
         return Judgement(event: event, grade: grade, bonus: bonus, points: points)
     }
 }
