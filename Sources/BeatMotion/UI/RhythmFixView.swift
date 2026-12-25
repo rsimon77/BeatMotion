@@ -63,7 +63,7 @@ final class RhythmModel {
     }
 
     func saveAndPlay(app: AppModel) {
-        guard save(), !isHandedOver else { return }
+        guard app.saveRhythm(self), !isHandedOver else { return }
         isHandedOver = true
         app.startGame(song: song, player: player, listener: listener)
     }
@@ -86,7 +86,7 @@ struct RhythmFixView: View {
                      screenDelay: app.library.settings.screenDelay, failure: failure,
                      actions: .init(halve: { model.scale(by: 0.5) }, double: { model.scale(by: 2) },
                                     tap: { model.tap() }, restart: { model.restartMusic() },
-                                    save: { if model.save() { app.goHome() } },
+                                    save: { if app.saveRhythm(model) { app.goHome() } },
                                     play: { model.saveAndPlay(app: app) }, back: { app.goHome() }))
             .background { SongBackdrop(song: model.song) }
             .task { await model.begin() }

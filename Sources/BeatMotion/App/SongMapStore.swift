@@ -44,5 +44,12 @@ struct SongMapStore: Sendable {
         return result
     }
 
+    /// A játékos által javított ritmus az előkészített zenénél is érvényes.
+    func replaceGrid(_ grid: BeatGrid, for id: UUID) {
+        guard var map = load(id) else { return }
+        map.grid = grid
+        store(map, for: id)
+    }
+
     func remove(_ id: UUID) { try? FileManager.default.removeItem(at: file(id)) }
 }

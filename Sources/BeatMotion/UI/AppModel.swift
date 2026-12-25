@@ -126,6 +126,14 @@ final class AppModel {
 
     func fixRhythm(_ model: RhythmModel) { show(.rhythm(model)) }
 
+    /// Elmenti a kézzel javított ritmust; az előkészített térkép is ezt használja ezután.
+    @discardableResult
+    func saveRhythm(_ model: RhythmModel) -> Bool {
+        guard model.save() else { return false }
+        if let grid = model.song.grid { maps.replaceGrid(grid, for: model.song.id) }
+        return true
+    }
+
     /// A lejátszó és a belehallgatás átkerül a játékhoz.
     func startGame(song: Song, player: any MusicPlayer, listener: RhythmListener?) {
         var song = song
@@ -135,7 +143,7 @@ final class AppModel {
         // Mentett YouTube-zenénél is kell figyelő, hogy játék közben pontosodjon a ritmus.
         var listener = listener
         if listener == nil, player is YouTubePlayer { listener = RhythmListener() }
-        show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library, maps: SongMapStore())))
+        show(.game(GameSession(song: song, player: player, camera: camera, listener: listener, library: library, maps: maps)))
     }
 
     /// YouTube-zenéknél az előkészítés képernyőjén, fájloknál a háttérben fut.

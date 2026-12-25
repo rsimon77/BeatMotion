@@ -87,6 +87,15 @@ struct GameSessionMapTests {
         #expect(session.song.grid == grid)
     }
 
+    @Test func aKezzelJavitottRitmusATerkepbeIsBekerul() throws {
+        let song = song, better = BeatGrid(bpm: 100, anchors: [0.3], confidence: 1)
+        store.store(map, for: song.id)
+        store.replaceGrid(better, for: song.id)
+        let saved = try #require(store.load(song.id))
+        #expect(saved.grid == better)
+        #expect(saved.sections == map.sections)
+    }
+
     @Test func terkepNelkulIsElindul() {
         let player = FakePlayer(), session = session(song, player)
         #expect(session.phase == .playing)
