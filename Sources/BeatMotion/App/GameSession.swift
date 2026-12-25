@@ -119,6 +119,9 @@ final class GameSession {
 
     private var now: Double { CACurrentMediaTime() }
 
+    /// Az utolsó másodperc dobütései a fényekhez, a látott zenei időben.
+    @ObservationIgnored private var recentHits: [SectionFollower.Hit] = []
+
     private var playerFailed: Bool {
         if case .failed = player.status { return true }
         return false
@@ -224,9 +227,15 @@ final class GameSession {
             return SceneState.Player(id: players[i].id, events: sceneEvents[i].events,
                                      pose: rounds[i].pose(at: host), combo: rounds[i].judge.combo)
         }
-        return SceneState(songTime: time, beat: grid.beat(at: time), players: states, road: road,
+        var scene = SceneState(songTime: time, beat: grid.beat(at: time), players: states, road: road,
                           seed: song.seed &+ play, sound: song.sound ?? .neutral, isWinter: song.isWinter, isTouring: true, levelBeats: levelBeats,
                           section: rounds.first?.section ?? .groove, intro: intro(at: time), loudness: phase == .playing ? listener?.loudness : nil)
+        // szünetben és várakozásnál a boombox megáll; hallgatás nélkül (`nil`) a ritmus szerint villog
+        let isSounding = phase == .playing && !isPaused && player.clock.isRunning
+        scene.isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        scene.lights = .at(time: time, grid: grid, hits: recentHits, loudness: isSounding ? listener?.loudness : 0,
+                           section: scene.section, isCalm: scene.isCalm)
+        return scene
     }
 
     /// A visszaszámlálás alatt fényalagútban repülünk, a zene indulására nyílik ki az első helyszín.
@@ -279,6 +288,7 @@ final class GameSession {
         road = Road(origin: danceStart, difficulty: rounds.contains { $0.difficulty == .kids } ? .kids : .normal,
                     isCalm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         levelBeats = []
+        recentHits = []
         accentFollower = AccentFollower()
         announcement = nil
         // minden játék új koreográfia és új útvonal, de a két játékos ugyanazt táncolja
@@ -426,13 +436,24 @@ final class GameSession {
 
     /// Ha a dobok mintája érezhetően más lett, a még nem látható mozdulatok ahhoz igazodnak, hír nélkül.
     private func followDrums(at time: Double, host: Double) {
-        accentFollower.add(listener?.takeHits() ?? [], grid: grid)
+        let hits = listener?.takeHits() ?? []
+        accentFollower.add(hits, grid: grid)
+        remember(hits, at: time + settings.screenDelay)
         guard let accents = accentFollower.change(from: rounds.first?.accents, at: host) else { return }
         for i in rounds.indices {
             rounds[i].follow(accents: accents, now: time, grid: grid, duration: player.duration, seed: song.seed,
                              jumping: settings.jumpingAllowed)
             players[i].judge = rounds[i].judge
             players[i].nextMove = rounds[i].track.nextMove
+        }
+    }
+
+    /// A későn érkező ütés a mostani pillanattól számít, hogy a lámpa ne egyből teljes fénnyel gyulladjon ki.
+    private func remember(_ hits: [SectionFollower.Hit], at time: Double) {
+        recentHits.removeAll { $0.time < time - 1 || $0.time > time + 0.5 }
+        for var hit in hits where hit.isHigh {
+            hit.time = max(hit.time, time)
+            if hit.time - (recentHits.last?.time ?? -.infinity) >= BeatLights.gap { recentHits.append(hit) }
         }
     }
 

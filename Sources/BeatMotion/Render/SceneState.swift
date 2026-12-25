@@ -63,4 +63,8 @@ struct SceneState {
     var intro = 0.0
     /// A zene pillanatnyi ereje 0…1; `nil`, ha nem halljuk.
     var loudness: Double?
+    /// A boombox ütemfényei.
+    var lights = BeatLights.off
+    /// A „mozgás csökkentése” beállítás.
+    var isCalm = false
 }

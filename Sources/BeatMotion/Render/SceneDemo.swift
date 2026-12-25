@@ -29,7 +29,12 @@ extension SceneState {
                           pose: demoPose(time: time, move: current.move, weight: weight, lane: lane),
                           combo: max(0, Int((time - 1) / spacing)))
         }
-        return SceneState(songTime: time, beat: time * 2, players: players, seed: seed, sound: sound, isWinter: isWinter)
+        var scene = SceneState(songTime: time, beat: time * 2, players: players, seed: seed, sound: sound, isWinter: isWinter)
+        // pergő a 2. és 4. ütésen
+        let snares = (-1...1).map { SectionFollower.Hit(time: time.rounded(.down) + Double($0) + 0.5, isLow: false, isHigh: true) }
+        scene.lights = .at(time: time, grid: BeatGrid(bpm: 120, anchors: [0], confidence: 1), hits: snares,
+                           loudness: 0.85, section: scene.section, isCalm: false)
+        return scene
     }
 
     /// Szintetikus testhelyzet: ütemre rugózik, és a soron lévő mozdulatba hajlik.

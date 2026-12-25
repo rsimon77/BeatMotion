@@ -203,9 +203,20 @@ struct NeonComposer {
         let angular = world.sound.punch > 0.5
         let count = Int(60 / spacing)
 
+        // a hangfaltornyok a díszlet közé, mélység szerint kerülnek
+        var towers = boomboxDepths(scene)[...]
+        func towersBehind(_ limit: Float) {
+            while let depth = towers.first, depth > limit {
+                boombox(depth, edge: edge, palette: palette, scene: scene)
+                towers.removeFirst()
+            }
+        }
+
         for i in stride(from: count, through: 0, by: -1) {
             let z = 3 + Float(i) * Float(spacing) - offset
             guard z > 2 else { continue }
+            // a fényvonat hosszanti elemei a következő helyig érnek, ezért ott a torony utánuk jön
+            towersBehind(world.isWinter && world.roadside == .lightTrain ? z + Float(spacing) : z)
             // a tárgy saját sorszáma, hogy görgetés közben ne változzon a mérete
             var rng = SplitMix64(seed: UInt64(bitPattern: Int64(first) &+ Int64(i)) &+ 97)
             let r1 = Float(rng.next() % 1000) / 1000, r2 = Float(rng.next() % 1000) / 1000
@@ -267,6 +278,8 @@ struct NeonComposer {
                 }
             }
         }
+        towersBehind(2)
+        edgeWave(edge: edge, palette: palette, lights: scene.lights)
     }
 
     // MARK: - tömör akadály
