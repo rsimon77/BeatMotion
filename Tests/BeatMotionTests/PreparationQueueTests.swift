@@ -169,8 +169,8 @@ import Testing
     @Test func aKepprobaKapcsoloEsAzItelet() {
         #expect(Command(["BeatMotion", "--video-probe", "abc", "/tmp/j"]) == .videoProbe(videoID: "abc", report: "/tmp/j"))
         #expect(Command(["BeatMotion", "--video-probe", "abc"]) == .unknown("--video-probe"))
-        let black = VideoProbe.stats(rgba: [UInt8](repeating: 0, count: 64))
-        let mixed = VideoProbe.stats(rgba: (0..<16).flatMap { i -> [UInt8] in i % 2 == 0 ? [0, 0, 0, 255] : [255, 255, 255, 255] })
+        let black = VideoFrame.stats(rgba: [UInt8](repeating: 0, count: 64))
+        let mixed = VideoFrame.stats(rgba: (0..<16).flatMap { i -> [UInt8] in i % 2 == 0 ? [0, 0, 0, 255] : [255, 255, 255, 255] })
         #expect(black.isBlank && !mixed.isBlank && abs(mixed.luminance - 0.5) < 0.001)
         #expect(VideoProbe.verdict([black, black]).contains("nem használható"))
         #expect(!VideoProbe.verdict([black, mixed]).contains("nem használható"))

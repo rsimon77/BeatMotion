@@ -22,10 +22,12 @@ public struct SongMap: Codable, Equatable, Sendable {
     public var highs: [Double]
     /// Az 1 értékű `levels` valódi ereje; 0, ha nem ismert (élő játék).
     public var peak: Double
+    /// A videó képe számokban; `nil`, ha nincs (fájl, élő játék, régi térkép).
+    public var look: SongLook?
 
     public init(duration: Double, grid: BeatGrid, sections: [SectionSpan] = [], hits: [SectionFollower.Hit] = [],
                 levels: [Double] = [], heard: [ClosedRange<Double>] = [], sound: SoundProfile = .neutral,
-                danceStart: Double = 0, lows: [Double] = [], highs: [Double] = [], peak: Double = 0) {
+                danceStart: Double = 0, lows: [Double] = [], highs: [Double] = [], peak: Double = 0, look: SongLook? = nil) {
         self.duration = duration
         self.grid = grid
         self.sections = sections
@@ -37,6 +39,7 @@ public struct SongMap: Codable, Equatable, Sendable {
         self.lows = lows
         self.highs = highs
         self.peak = peak
+        self.look = look
     }
 
     /// A tánc kezdete utáni résznek ekkora hányadát hallottuk, 0…1.
@@ -100,6 +103,9 @@ public struct SongMap: Codable, Equatable, Sendable {
 
     /// Amit bármelyik hallott, megmarad; ahol mindkettő, ott a meglévő. A már kiosztott ütemek nem csúsznak el.
     public mutating func merge(_ other: SongMap) {
+        // A kép mintái akkor is bekerülnek, ha hangból nincs új rész.
+        let joinedLook = SongLook.merged(look, other.look)
+        defer { look = joinedLook }
         guard !other.heard.isEmpty else { return }
         guard !heard.isEmpty else { self = other; return }
         let old = self
