@@ -1,5 +1,6 @@
 import BeatCore
 import Foundation
+import MotionKit
 
 /// Az indító intro saját zenéje: kódból szintetizált, 125 BPM, tíz ütem, minta és ismert dallam nélkül.
 ///
@@ -8,10 +9,7 @@ import Foundation
 enum IntroMusic {
     static let sampleRate = 44_100.0
 
-    struct Stereo: Equatable {
-        var left: [Float]
-        var right: [Float]
-    }
+    typealias Stereo = StereoSound
 
     static func render(sampleRate: Double = IntroMusic.sampleRate) -> Stereo {
         var mix = Mixer(rate: sampleRate, seconds: IntroTimeline.duration)
@@ -62,22 +60,7 @@ enum IntroMusic {
         return mix.master(fadeFrom: at(8.8))
     }
 
-    /// 16 bites sztereó WAV a memóriában; lemezre semmi nem kerül.
-    static func wav(_ music: Stereo, sampleRate: Double = IntroMusic.sampleRate) -> Data {
-        let bytes = music.left.count * 4
-        var data = Data(capacity: 44 + bytes)
-        func text(_ s: String) { data.append(contentsOf: s.utf8) }
-        func put<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        text("RIFF"); put(UInt32(36 + bytes)); text("WAVE")
-        text("fmt "); put(UInt32(16)); put(UInt16(1)); put(UInt16(2))
-        put(UInt32(sampleRate)); put(UInt32(sampleRate) * 4); put(UInt16(4)); put(UInt16(16))
-        text("data"); put(UInt32(bytes))
-        for (l, r) in zip(music.left, music.right) {
-            put(Int16(max(-1, min(1, l)) * 32_767))
-            put(Int16(max(-1, min(1, r)) * 32_767))
-        }
-        return data
-    }
+    static func wav(_ music: Stereo, sampleRate: Double = IntroMusic.sampleRate) -> Data { music.wav(sampleRate: sampleRate) }
 }
 
 /// Egyszerű hangszerek két csatornára; minden determinisztikus.

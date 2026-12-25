@@ -12,6 +12,6 @@ let package = Package(
         .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit", "BubbleDiver"]),
         .testTarget(name: "BeatCoreTests", dependencies: ["BeatCore"]),
         .testTarget(name: "BubbleCoreTests", dependencies: ["BubbleCore", "BeatCore"]),
-        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleDiver"]),
+        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleCore", "MotionKit", "BubbleDiver"]),
     ]
 )
