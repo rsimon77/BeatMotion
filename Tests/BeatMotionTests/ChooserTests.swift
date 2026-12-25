@@ -69,7 +69,8 @@ struct DiverModelTests {
         }
         #expect(sawLeak)
         guard case .result(let game) = model.phase else { return #expect(Bool(false), "nem ért véget a játék") }
-        #expect(game.isFinished && game.sealed + game.missed > 10)
+        // Aki csak áll, azt elönti a víz.
+        #expect(game.isFinished && game.isLost && game.missed > 5)
     }
 
     @Test func aBeallitasokMegmaradnak() throws {
