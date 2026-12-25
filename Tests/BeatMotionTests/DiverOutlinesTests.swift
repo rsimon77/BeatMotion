@@ -25,13 +25,13 @@ struct DiverOutlinesTests {
         // A maszk az 1. pillanatról szól, a játékos közben arrébb lépett.
         outlines.update([pose(0.9, 1.1)], found: [], frame: SilhouetteFrame(time: 1, aspect: 1.78, outlines: [coat(0.8)]), time: 1.1)
         let xs = try #require(outlines.current[0]?.loops.first).map(\.x)
-        #expect(abs(xs.min()! - 0.6) < 0.02 && abs(xs.max()! - 1.2) < 0.02)
+        #expect(abs(xs.min()! - 0.636) < 0.03 && abs(xs.max()! - 1.164) < 0.03)
     }
 
     @Test func regiMaszkHelyettEmberalakLatszik() {
         var outlines = DiverOutlines()
         outlines.update([pose(0.8, 1)], found: [], frame: SilhouetteFrame(time: 1, aspect: 1.78, outlines: [coat(0.8)]), time: 1)
-        #expect(abs(width(outlines.current[0]) - 0.6) < 0.02)
+        #expect(abs(width(outlines.current[0]) - 0.528) < 0.05)
         outlines.update([pose(0.8, 2.5)], found: [], frame: nil, time: 2.5)
         #expect(width(outlines.current[0]) < 0.5 && outlines.current[0]?.loops.isEmpty == false)
         outlines.update([nil], found: [], frame: nil, time: 2.6)

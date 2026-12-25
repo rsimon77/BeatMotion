@@ -18,6 +18,10 @@ struct DiverOutlines {
         var takenAt: Double, shownAt: Double
     }
 
+    /// A lágy maszk széle és a fénylő körvonal kövérít: ennyivel karcsúbbra rajzoljuk a valódi sziluettet.
+    private static let build = 0.88
+    /// A testhelyzetből rajzolt, karcsú emberalak vastagsága.
+    static let fallbackBuild = 0.66
     private static let samples = 260, blend = 0.1
     /// Ennyi ideig használható egy maszk; utána a testhelyzetből rajzolunk emberalakot.
     private static let lifetime = 0.8
@@ -55,10 +59,10 @@ struct DiverOutlines {
         }
         current = poses.indices.map { i in
             guard let pose = poses[i] else { return nil }
-            guard let mask = masks[i], time - mask.takenAt < Self.lifetime else { return BodyShape.outline(of: pose) }
-            var outline = mask.rig.outline(for: pose)
+            guard let mask = masks[i], time - mask.takenAt < Self.lifetime else { return BodyShape.outline(of: pose, build: Self.fallbackBuild) }
+            var outline = mask.rig.outline(for: pose, build: Self.build)
             let mix = (time - mask.shownAt) / Self.blend + 0.35
-            if mix < 1, let old = mask.previous?.outline(for: pose).loops.first, let new = outline.loops.first, old.count == new.count {
+            if mix < 1, let old = mask.previous?.outline(for: pose, build: Self.build).loops.first, let new = outline.loops.first, old.count == new.count {
                 outline.loops[0] = zip(old, new).map { $0 + ($1 - $0) * mix }
             }
             return outline

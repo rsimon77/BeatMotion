@@ -34,4 +34,21 @@ import Testing
         let outline = BodyShape.outline(of: still), moved = SilhouetteRig(outline, pose: still).outline(for: next)
         for (a, b) in zip(outline.loops[0], moved.loops[0]) { #expect(distance(a + [0.1, 0], b) < 0.02) }
     }
+
+    /// A karcsúbb alak keskenyebb, de a kéz és a láb helye nem változik.
+    @Test(arguments: [0.4, 0.66, 1]) func theTorsoHasNoHoles(build: Double) {
+        let body = BodyShape.outline(of: still, build: build)
+        #expect(body.loops.count == 1)
+        for joint in [Joint.leftHip, .rightHip] {
+            #expect(body.contains((still[.neck]! + still[.root]! + still[joint]! * 2) / 4))
+        }
+    }
+
+    @Test func aSlimmerBuildKeepsTheLimbsInside() {
+        let full = BodyShape.outline(of: still), rig = SilhouetteRig(full, pose: still)
+        for slim in [BodyShape.outline(of: still, build: 0.66), rig.outline(for: still, build: 0.88)] {
+            #expect(abs(Contour.area(slim.loops[0])) < abs(Contour.area(full.loops[0])) * 0.95)
+            #expect(slim.contains(still[.leftWrist]!) && slim.contains(still[.rightAnkle]!) && slim.contains(still[.nose]!))
+        }
+    }
 }

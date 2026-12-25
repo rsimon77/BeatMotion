@@ -40,7 +40,8 @@ public struct SilhouetteRig: Sendable {
     }
 
     /// A körvonal az új testhelyzetben.
-    public func outline(for new: BodyPose) -> Outline {
+    /// - Parameter build: a csontoktól oldalra mért távolság szorzója; 1 alatt karcsúbb.
+    public func outline(for new: BodyPose, build: Double = 1) -> Outline {
         // Ami most nem látszik, az a törzzsel együtt mozog.
         let shift = new.center.flatMap { a in pose.center.map { a - $0 } } ?? .zero
         let frames = Self.bones.map { a, b -> (SIMD2<Double>, SIMD2<Double>, SIMD2<Double>)? in
@@ -56,7 +57,7 @@ public struct SilhouetteRig: Sendable {
                 var sum = SIMD2<Double>.zero, total = 0.0
                 for bond in bonds {
                     guard let (from, along, dir) = frames[bond.bone] else { continue }
-                    sum += (from + along * bond.ratio + dir * bond.over + SIMD2(-dir.y, dir.x) * bond.side) * bond.weight
+                    sum += (from + along * bond.ratio + dir * bond.over + SIMD2(-dir.y, dir.x) * (bond.side * build)) * bond.weight
                     total += bond.weight
                 }
                 return total > 0 ? sum / total : shift

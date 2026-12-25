@@ -96,12 +96,13 @@ struct DiveStage: View {
     let scene: @MainActor () -> DiveScene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.demoFrame) private var demo
 
     var body: some View {
         TimelineView(.animation(paused: isSnapshot)) { timeline in
             let scene = scene()
             Canvas { context, size in
-                let clock = isSnapshot ? 7.3 : timeline.date.timeIntervalSinceReferenceDate * (reduceMotion ? 0.3 : 1)
+                let clock = isSnapshot ? 7.3 + (demo?.time ?? 0) : timeline.date.timeIntervalSinceReferenceDate * (reduceMotion ? 0.3 : 1)
                 let view = StageView(size: size, players: scene.divers.count)
                 let shake = DiveScene.shake(age: scene.hitAge, height: size.height, reduceMotion: reduceMotion)
                 var context = context
@@ -340,14 +341,14 @@ struct DiveStage: View {
         let box = shape.boundingRect
         // Sötét perem választja el a színes tengertől; a fej felől világosabb.
         let line = { (width: Double) in StrokeStyle(lineWidth: view.scale * width, lineCap: .round, lineJoin: .round) }
-        context.stroke(shape, with: .color(DiverColor.deep.opacity(0.55)), style: line(0.13))
+        context.stroke(shape, with: .color(DiverColor.deep.opacity(0.55)), style: line(0.075))
         context.fill(shape, with: .color(DiverColor.deep.opacity(0.55)), style: FillStyle(eoFill: true))
         context.fill(shape, with: .linearGradient(Gradient(colors: [diver.color.opacity(0.8), diver.color.opacity(0.42)]),
                                                   startPoint: CGPoint(x: 0, y: box.minY), endPoint: CGPoint(x: 0, y: box.maxY)),
                      style: FillStyle(eoFill: true))
-        context.stroke(shape, with: .color(diver.color.opacity(0.4)), style: line(0.09))
-        context.stroke(shape, with: .color(diver.color), style: line(0.045))
-        context.stroke(shape, with: .color(.white.opacity(0.85)), style: line(0.014))
+        context.stroke(shape, with: .color(diver.color.opacity(0.4)), style: line(0.05))
+        context.stroke(shape, with: .color(diver.color), style: line(0.028))
+        context.stroke(shape, with: .color(.white.opacity(0.85)), style: line(0.010))
     }
 
     private func limbs(_ context: GraphicsContext, _ diver: DiveScene.Diver, _ view: StageView) {

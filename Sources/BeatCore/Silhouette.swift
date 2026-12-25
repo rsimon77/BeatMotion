@@ -255,13 +255,14 @@ public enum BodyShape {
         return BodyPose(time: 0, points: layout.mapValues { SIMD2(x, floor) + $0 * height })
     }
 
-    public static func outline(of pose: BodyPose) -> Outline {
+    /// - Parameter build: a törzs és a végtagok vastagsága; 1 a zömök, kis méretben is olvasható alak.
+    public static func outline(of pose: BodyPose, build: Double = 1) -> Outline {
         // Törzshossz nélkül a váll- vagy csípőszélességből becsülünk.
         let width = pose[.leftShoulder].flatMap { l in pose[.rightShoulder].map { distance(l, $0) * 1.25 } }
         let unit = max(0.06, min(0.45, pose.torso ?? width ?? 0.22))
         var capsules: [Capsule] = []
         func bone(_ a: Joint, _ b: Joint, _ ra: Double, _ rb: Double) {
-            if let p = pose[a], let q = pose[b] { capsules.append(Capsule(a: p, b: q, ra: ra * unit, rb: rb * unit)) }
+            if let p = pose[a], let q = pose[b] { capsules.append(Capsule(a: p, b: q, ra: ra * unit * build, rb: rb * unit * build)) }
         }
         bone(.neck, .root, 0.25, 0.22)
         bone(.leftShoulder, .rightShoulder, 0.15, 0.15)
@@ -273,12 +274,14 @@ public enum BodyShape {
         bone(.leftHip, .leftKnee, 0.19, 0.13); bone(.leftKnee, .leftAnkle, 0.13, 0.085)
         bone(.rightHip, .rightKnee, 0.19, 0.13); bone(.rightKnee, .rightAnkle, 0.13, 0.085)
         for wrist in [Joint.leftWrist, .rightWrist] {
-            if let p = pose[wrist] { capsules.append(Capsule(a: p, b: p, ra: 0.10 * unit, rb: 0.10 * unit)) }
+            if let p = pose[wrist] { capsules.append(Capsule(a: p, b: p, ra: 0.10 * unit * build, rb: 0.10 * unit * build)) }
         }
         if let head = pose[.nose] ?? pose[.neck].map({ $0 + [0, 0.38 * unit] }) {
             let top = head + [0, 0.07 * unit]
-            capsules.append(Capsule(a: head, b: top, ra: 0.27 * unit, rb: 0.27 * unit))
-            if let neck = pose[.neck] { capsules.append(Capsule(a: neck, b: head, ra: 0.11 * unit, rb: 0.11 * unit)) }
+            // A fej kevésbé karcsúsodik, mint a test.
+            let r = 0.27 * unit * (1 + build) / 2
+            capsules.append(Capsule(a: head, b: top, ra: r, rb: r))
+            if let neck = pose[.neck] { capsules.append(Capsule(a: neck, b: head, ra: 0.11 * unit * build, rb: 0.11 * unit * build)) }
         }
         guard !capsules.isEmpty else { return Outline(loops: []) }
 
@@ -311,6 +314,14 @@ public enum BodyShape {
                     let old = field[y * columns + x], h = max(0, blend - abs(old - d)) / blend
                     field[y * columns + x] = min(old, d) - h * h * blend / 4
                 }
+            }
+        }
+        // A törzs teli: karcsú alaknál se nyíljon rés a gerinc és a törzs széle között.
+        if let ls = pose[.leftShoulder], let rs = pose[.rightShoulder], let lh = pose[.leftHip], let rh = pose[.rightHip] {
+            let halves = [Outline(loops: [[ls, rs, rh]]), Outline(loops: [[ls, rh, lh]])]
+            for i in field.indices where field[i] > -unit * 0.05 {
+                let p = low + SIMD2(Double(i % columns) + 0.5, Double(i / columns) + 0.5) * cell
+                if halves.contains(where: { $0.contains(p) }) { field[i] = -unit * 0.05 }
             }
         }
         let loops = Contour.trace(field.map { Float(-$0 / unit) }, width: columns, height: rows, level: 0)
