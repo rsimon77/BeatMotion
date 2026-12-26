@@ -233,7 +233,7 @@ public struct Glass: Sendable {
     // MARK: Mérés
 
     /// A feloldott koszú felület aránya; soha nem csökken magától.
-    public var foamedShare: Double { share { $0.y >= Self.loose } }
+    public var foamedShare: Double { share(Self.isLoose) }
     /// A tiszta felület aránya; a vízcsík nem számít kosznak.
     public var wipedShare: Double { share(Self.isClean) }
     public var streakShare: Double { share { $0.w >= Self.wet } }
@@ -244,6 +244,7 @@ public struct Glass: Sendable {
         return Double(count) / Double(cells.count)
     }
 
+    static func isLoose(_ cell: GlassCell) -> Bool { cell.y >= loose }
     private static func isClean(_ cell: GlassCell) -> Bool { cell.x < clean && cell.z < clean }
 
     /// Az üveg állapota egy ponton; `nil`, ha a pont az üvegen kívül van.

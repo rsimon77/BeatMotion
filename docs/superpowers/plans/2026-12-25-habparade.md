@@ -55,6 +55,7 @@ A terv ezekről nem beszél külön, de játék közben a legvalószínűbbek:
 | `Sources/FoamCore/Glass.swift` | rács: dörzsölés, lehúzás, csorgás, arányok |
 | `Sources/FoamCore/ToolTracker.swift` | testhelyzet → a kezek és lábak útja az üvegen |
 | `Sources/FoamCore/FoamTrial.swift` | kamerapróba és naplója |
+| `Sources/FoamCore/Pedal.swift` | padlópedál, a próbának és a játéknak is |
 | `Sources/FoamCore/FoamRules.swift` | fokozatok, pontok, minden szám egy helyen |
 | `Sources/FoamCore/Stain.swift`, `Pane.swift` | foltok; egy játékos ablaka és szakaszai |
 | `Sources/FoamCore/FoamGame.swift` | menet: idő, két ablak, meglepetések, pont, hiányzó játékos |
@@ -174,7 +175,7 @@ public struct FoamTrial {
     public private(set) var result: FoamTrialResult?
 }
 public struct FoamTrialResult: Codable, Equatable, Sendable {
-    public var offset: Double, coverage: Double, pedals: Int, idleArea: Double, latency: Double?
+    public var offset: Double?, coverage: Double, pedals: Int, idleArea: Double, latency: Double?
     public var isOffsetGood, isCoverageGood, arePedalsGood, isIdleGood, isLatencyGood, isGood: Bool { get }
 }
 public enum FoamTrialLog {
@@ -183,11 +184,11 @@ public enum FoamTrialLog {
 }
 ```
 
-**Döntések:** 9 mp hullámvonal bal, 9 mp jobb kézzel (y = 1,3 ± 0,35 m, 0,45 m/s, a játékostól legfeljebb 0,55 m-re), 6 pedál felváltva x = ±0,85, y = 0,10, sugár 0,22, egyenként legfeljebb 2 mp, majd 10 mp állás. Vezetésenként 1,5 mp felkészülés, ez nem számít a 40 mp-be. A pedál akkor számít újra, ha a láb legalább 0,1 m-rel elhagyta. Határok: eltérés középértéke ≤ 0,12 m, lefedettség ≥ 0,85, pedál ≥ 5, véletlen felület ≤ 0,10 m², késés ≤ 0,12 mp. A késést a modell tölti ki (4. feladat). Az óra csak látható játékosnál jár.
+**Döntések:** 9 mp hullámvonal bal, 9 mp jobb kézzel (y = 1,3 ± 0,35 m, 0,45 m/s, a játékostól legfeljebb 0,55 m-re, oda-vissza, éles forduló nélkül), 6 pedál felváltva x = ±0,85, y = 0,10, sugár 0,22, egyenként legfeljebb 2 mp, majd 10 mp állás. Vezetésenként, a pedálok és az állás előtt 1,5 mp felkészülés, ez nem számít a 40 mp-be. A pedál akkor számít újra, ha a láb legalább 0,1 m-rel elhagyta. Határok: eltérés középértéke ≤ 0,12 m, lefedettség ≥ 0,85, pedál ≥ 5, véletlen felület ≤ 0,10 m², késés ≤ 0,12 mp. A késést a modell tölti ki (4. feladat). Az óra csak látható játékosnál jár.
 
 **Lépések:**
-- [ ] Bukó tesztek: `aPontosKezAtmegy`, `aKesoKezEltereseLatszik` (0,2 m-rel lemaradó kéz: `isOffsetGood == false`), `hatPedalbolOtEleg`, `aRajtaAlloLabEgyszerSzamit`, `alloKezzelNincsVeletlenFelulet`, `kiesesKozbenAllAzOra`, `azEredmenybenCsakSzamVan` (a JSON-ban nincs név és pont), `aNaploHozzafuz` (ideiglenes fájl).
-- [ ] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
+- [x] Bukó tesztek: `aPontosKezAtmegy`, `aKesoKezEltereseLatszik` (0,2 m-rel lemaradó kéz: `isOffsetGood == false`), `hatPedalbolOtEleg`, `aRajtaAlloLabEgyszerSzamit`, `alloKezzelNincsVeletlenFelulet`, `kiesesKozbenAllAzOra`, `azEredmenybenCsakSzamVan` (a JSON-ban nincs név és pont), `aNaploHozzafuz` (ideiglenes fájl).
+- [x] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
 
 ### 4. feladat: Próbaképernyő az appban
 
