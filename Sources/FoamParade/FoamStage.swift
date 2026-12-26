@@ -56,43 +56,29 @@ struct FoamScene {
     }
 }
 
-/// A próba egyszerű rajza: házfal, üveg, szivacs, vezetőpont, pedálok és a játékos sziluettje.
+/// A próba képe: a 3D-s ablak, előtte szivacs, vezetőpont, pedálok és a játékos sziluettje.
 struct FoamStage: View {
-
     let scene: FoamScene
 
     var body: some View {
-        Canvas { context, size in draw(context, size) }
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
+        ZStack {
+            GlassView(scene: window)
+            Canvas { context, size in draw(context, size) }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 
-    /// A színpad métereiből képernyőpontok.
-    private struct Viewport {
-        let size: CGSize
-        let scale: Double
-
-        init(_ size: CGSize) {
-            self.size = size
-            scale = min(size.height / 3.2, size.width / 4.2)
-        }
-
-        func point(_ p: SIMD2<Double>) -> CGPoint { CGPoint(x: size.width / 2 + p.x * scale, y: size.height - (p.y + 0.36) * scale) }
-
-        func box(_ origin: SIMD2<Double>, _ size: SIMD2<Double>) -> CGRect {
-            let corner = point([origin.x, origin.y + size.y])
-            return CGRect(x: corner.x, y: corner.y, width: size.x * scale, height: size.y * scale)
-        }
+    /// A cirmos szobája; a macska a mosó kezet figyeli.
+    private var window: GlassScene {
+        var window = GlassScene(room: .livingRoom, hand: scene.tools.first { $0.isTouching }?.center)
+        if let glass = scene.glass { window.panes = [.init(origin: glass.origin, size: glass.size, glass: glass)] }
+        if let hand = window.hand { window.viewpoint = hand.x * 0.4 }
+        return window
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
-        let view = Viewport(size), floor = view.point([0, 0]).y
-        FoamArt.wall(context, CGRect(origin: .zero, size: size))
-        context.fill(Path(CGRect(x: 0, y: floor - view.scale * 0.03, width: size.width, height: size.height - floor + view.scale * 0.03)),
-                     with: .linearGradient(Gradient(colors: [Color(red: 0.30, green: 0.36, blue: 0.48), Color(red: 0.14, green: 0.18, blue: 0.30)]),
-                                           startPoint: CGPoint(x: 0, y: floor), endPoint: CGPoint(x: 0, y: size.height)))
-        guard let glass = scene.glass else { return }
-        window(context, glass, view)
+        let view = FoamViewport(size)
         // A játékos rajta áll a pedálon.
         if scene.showsPedals { for side in [-1.0, 1] { pedal(context, side, view) } }
         if let outline = scene.outline { figure(context, outline, view) }
@@ -100,14 +86,8 @@ struct FoamStage: View {
         if let guide = scene.guide { lead(context, guide, view) }
     }
 
-    private func window(_ context: GraphicsContext, _ glass: FoamCore.Glass, _ view: Viewport) {
-        let box = view.box(glass.origin, glass.size), frame = view.scale * 0.07
-        FoamArt.window(context, box, frame: frame)
-        if let image = FoamArt.surface(glass) { context.draw(Image(decorative: image, scale: 1).interpolation(.high), in: box) }
-    }
-
     /// Karcsú, teli sziluett; kissé áttetsző, hogy a test előtt megmosott üveg is látsszon.
-    private func figure(_ context: GraphicsContext, _ outline: Outline, _ view: Viewport) {
+    private func figure(_ context: GraphicsContext, _ outline: Outline, _ view: FoamViewport) {
         let shape = outline.solidPath(view.point)
         guard !shape.isEmpty else { return }
         let line = { (width: Double) in StrokeStyle(lineWidth: view.scale * width, lineCap: .round, lineJoin: .round) }
@@ -119,7 +99,7 @@ struct FoamStage: View {
     }
 
     /// Lapos fellépő a járdán; a kért pedál arany, az eltalált zöld.
-    private func pedal(_ context: GraphicsContext, _ side: Double, _ view: Viewport) {
+    private func pedal(_ context: GraphicsContext, _ side: Double, _ view: FoamViewport) {
         let c = view.point([side * Pedal.offset, Pedal.height]), r = view.scale * Pedal.radius
         let isPressed = scene.pressed == side, isAsked = scene.pedal == side
         let color = isPressed ? Color(red: 0.35, green: 0.90, blue: 0.45) : isAsked ? Theme.gold : Color(red: 0.45, green: 0.52, blue: 0.64)
@@ -140,7 +120,7 @@ struct FoamStage: View {
     }
 
     /// Pontosan akkora, amekkora sávot mos.
-    private func sponge(_ context: GraphicsContext, _ tool: FoamScene.Tool, _ view: Viewport) {
+    private func sponge(_ context: GraphicsContext, _ tool: FoamScene.Tool, _ view: FoamViewport) {
         let c = view.point(tool.center), wide = view.scale * FoamTrial.sponge, tall = wide * 0.62
         let box = CGRect(x: c.x - wide / 2, y: c.y - tall / 2, width: wide, height: tall)
         let shape = Path(roundedRect: box, cornerRadius: wide * 0.14)
@@ -156,7 +136,7 @@ struct FoamStage: View {
     }
 
     /// A vezetőpont a szivacs fölött is látszik; előtte halványuló pontsor mutatja az utat.
-    private func lead(_ context: GraphicsContext, _ guide: SIMD2<Double>, _ view: Viewport) {
+    private func lead(_ context: GraphicsContext, _ guide: SIMD2<Double>, _ view: FoamViewport) {
         func disc(_ p: SIMD2<Double>, _ radius: Double) -> Path {
             let c = view.point(p), r = view.scale * radius
             return Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
@@ -226,30 +206,5 @@ enum FoamArt {
                           with: .color(colors[(i + row * 2) % colors.count].opacity(0.85)))
             }
         }
-    }
-
-    /// A rács képe: barnásszürke por, rajta fehér hab. Ahol oldódott a kosz, ott átlátszik a szoba.
-    static func surface(_ glass: FoamCore.Glass) -> CGImage? {
-        var pixels = [UInt8](repeating: 0, count: glass.columns * glass.rows * 4)
-        for row in 0..<glass.rows {
-            // A rács alulról, a kép felülről indul.
-            let from = (glass.rows - 1 - row) * glass.columns
-            for column in 0..<glass.columns {
-                let cell = glass.cells[from + column], i = (row * glass.columns + column) * 4
-                let dirt = cell.x * (1 - cell.y) * 0.9
-                // A hab szemcsés, hogy ne sima fehér folt legyen.
-                var noise = UInt32(truncatingIfNeeded: (from + column) / 2 &* 0x9E3779B1)
-                noise = (noise ^ (noise >> 15)) &* 0x85EBCA6B
-                let grain = Float((noise ^ (noise >> 13)) & 0xFF) / 255
-                let foam = cell.z * (0.62 + 0.2 * grain), alpha = foam + dirt * (1 - foam)
-                let dust: SIMD3<Float> = [0.43, 0.40, 0.36], white: SIMD3<Float> = [0.94, 0.98, 1]
-                let color = white * foam + dust * dirt * (1 - foam)
-                for (k, value) in [color.x, color.y, color.z, alpha].enumerated() { pixels[i + k] = UInt8(max(0, min(1, value)) * 255) }
-            }
-        }
-        guard let data = CGDataProvider(data: Data(pixels) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return CGImage(width: glass.columns, height: glass.rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: glass.columns * 4,
-                       space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data,
-                       decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }

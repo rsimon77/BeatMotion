@@ -61,7 +61,9 @@ A terv ezekről nem beszél külön, de játék közben a legvalószínűbbek:
 | `Sources/FoamCore/FoamGame.swift` | menet: idő, két ablak, meglepetések, pont, hiányzó játékos |
 | `Sources/FoamParade/FoamModel.swift`, `FoamView.swift` | képernyők, kamera, mentés |
 | `Sources/FoamParade/FoamStage.swift`, `FoamHUD.swift` | jelenet, szerszámok, sziluett; feliratok |
-| `Sources/FoamParade/Glass/` | `GlassPipeline`, `GlassRenderer`, `GlassShaders`, `FoamMesh`, `Facade` |
+| `Sources/SolidKit/` | közös 3D-alap: hálók, anyagok, mozgásfüggvények, árnyalók (a Gyümölcsvihar tájai is ezt használják) |
+| `Sources/FoamParade/Glass/` | `GlassPipeline` és `GlassRenderer`, `GlassShaders`, `GlassScene`, `GlassView`, `Facade` |
+| `Sources/FoamParade/FoamShowcase.swift` | a kezdőlap háttere: a szobák sorban, habbal és lehúzással váltva |
 | `Sources/FoamParade/Rooms/` | `Room.swift` és szobánként egy fájl |
 | `Sources/FoamParade/Sound/` | `FoamCue`, `FoamEffects`, `FoamMusic`, `FoamSound` |
 | `Sources/FoamParade/FoamDemo.swift`, `Snapshots.swift` | demóvideó, mintaképek |
@@ -315,6 +317,8 @@ public struct FoamGame {
 
 ### 7. feladat: Élethű üveg, ház és a macskás nappali
 
+> **Sorrendcsere (2026. 12. 26., kérésre):** a hátterek előre kerültek, a 7., 11. és 12. feladat képi része az 5. és 6. előtt készült el, minden szoba gegekkel. A foltok (`stains`), a csöpögő cseppek és a szerszámok rajza az 5. feladat után jön, mert a `Stain` ott születik. A `Room` végleges felülete: `parts()`, `look`, `pose(_ moment: RoomMoment)`; a pillanatból mindig ugyanaz a kép lesz.
+
 **Fájlok:** `Glass/*`, `Rooms/Room.swift`, `Rooms/LivingRoom.swift`, `Snapshots.swift`; teszt: `Tests/BeatMotionTests/GlassRendererTests.swift`.
 
 **Ad:**
@@ -328,7 +332,7 @@ package struct GlassScene {
 }
 package struct ToolLook { var kind: Kind /* sponge, squeegee, brush, wideSqueegee */; var blade: Blade; var velocity: SIMD2<Double>; var width: Double; var isTouching: Bool }
 package enum RoomKind: Int, CaseIterable, Sendable { case bakery, livingRoom, aquarium, toyShop, museum, rehearsal }
-protocol Room { static func mesh() -> FoamMesh; static func instances(at time: Double, watching hand: SIMD2<Double>?, party: Double, calm: Bool) -> [RoomInstance] }
+protocol Room { static var look: RoomLook { get }; static func parts() -> [SolidPart]; static func pose(_ now: RoomMoment) -> [SolidInstance] }
 @MainActor final class GlassRenderer {
     init?(pipeline: GlassPipeline)
     func encode(_ scene: GlassScene, players: Int, into: any MTLTexture) -> (any MTLCommandBuffer)?
@@ -419,8 +423,8 @@ package enum FoamLoop: CaseIterable, Sendable { case sponge, squeak, water }
 **Fájlok:** `Rooms/Bakery.swift`, `Rooms/Aquarium.swift`, `Rooms/ToyShop.swift`; teszt: `RoomTests.swift`.
 
 - Cukrászda: mackó cukrász tortát díszít, `party`-nál felmutatja. Akvárium: halraj és teknős a `hand` felé úszik, legfeljebb 0,8 m/s. Játékbolt: vonat körpályán, 9 mp-enként kör, `party`-nál ugráló játékok.
-- [ ] Bukó tesztek szobánként, paraméterezve: `aSzobaMozog` (két időpont eltér), `aSzobaFolytonos` (1/60 mp alatt egyik elem sem ugrik 0,1 m-nél többet), `aSzobaKiferAPufferben`, `kettoAblaknalMindkettoMogottVanLatnivalo` (mindkét ablak képe legalább 20%-ban eltér az üres faltól).
-- [ ] Megvalósítás, zöld, képek megnézése koszosan és tisztán, commit.
+- [x] Bukó tesztek szobánként, paraméterezve: `aSzobaMozog` (két időpont eltér), `aSzobaFolytonos` (1/60 mp alatt egyik elem sem ugrik 0,1 m-nél többet), `aSzobaKiferAPufferben`, `kettoAblaknalMindkettoMogottVanLatnivalo` (mindkét ablak képe legalább 20%-ban eltér az üres faltól).
+- [x] Megvalósítás, zöld, képek megnézése koszosan és tisztán, commit.
 
 ### 12. feladat: Múzeum, próbaterem, napszakok *(a 11.-kel párhuzamos)*
 
@@ -428,8 +432,8 @@ package enum FoamLoop: CaseIterable, Sendable { case sponge, squeak, water }
 
 - Múzeum: a dinoszaurusz feje 2 mp mozdulatlan kéz után fordul el, új mozdulatra visszafordul. Próbaterem: dobos, bőgős és billentyűs robot, 104 BPM-re.
 - Napszak: `daylight` 0…3; a nap iránya, az ég színe, a tükröződő város és a szobai lámpák folytonosan váltanak, az esti ablakok nem villognak.
-- [ ] Bukó tesztek: a négy szobateszt mindkét szobára, `aNapszakFolytonos` (0,02-es lépésenként az átlagos fényerő ≤ 2%-ot változik).
-- [ ] Megvalósítás, zöld, mind a négy napszak képének megnézése, commit.
+- [x] Bukó tesztek: a négy szobateszt mindkét szobára, `aNapszakFolytonos` (0,02-es lépésenként az átlagos fényerő ≤ 2%-ot változik).
+- [x] Megvalósítás, zöld, mind a négy napszak képének megnézése, commit.
 
 ### 13. feladat: Demó, mintaképek, leírás
 

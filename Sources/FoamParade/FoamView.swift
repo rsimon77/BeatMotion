@@ -67,8 +67,8 @@ struct FoamLayout: View {
             // A kijelző ütemére rajzol, így a mért késés a valódi.
             if isSnapshot { FoamStage(scene: scene()) } else { TimelineView(.animation) { _ in FoamStage(scene: scene()) } }
         } else {
-            FoamPoster()
-            FoamArt.ink.opacity(0.65).ignoresSafeArea()
+            FoamShowcase()
+            FoamArt.ink.opacity(0.30).ignoresSafeArea()
         }
     }
 

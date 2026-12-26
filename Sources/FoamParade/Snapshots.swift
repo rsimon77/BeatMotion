@@ -18,12 +18,62 @@ package enum FoamSnapshots {
     static func write(to directory: URL) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try rooms(into: directory)
         let pages = pages()
         for (suffix, size) in [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 720))] {
             for (name, view) in pages {
                 try SnapshotImage.write(view, size: size, to: directory.appending(path: "hab-\(name)-\(suffix).png"))
             }
         }
+    }
+
+    /// A szobák tiszta üvegen át, három pillanatban és három napszakban; a fájl neve: `szoba-<szoba>-<mp>.png`.
+    /// A `HAB_SZOBA` és a `HAB_IDO` környezeti változóval egy szoba tetszőleges pillanatai is kérhetők: `HAB_SZOBA=museum HAB_IDO=3,8.5`.
+    /// `HAB_NAPSZAK` 0…3, `HAB_UNNEP` 0…1 az ünneplés, `HAB_JATEKOSOK=2` két ablakot ad.
+    private static func rooms(into directory: URL) throws {
+        let wish = ProcessInfo.processInfo.environment
+        let times = wish["HAB_IDO"]?.split(separator: ",").compactMap { Double($0) } ?? [3, 12.8, 21]
+        for kind in RoomKind.allCases where wish["HAB_SZOBA"] == nil || wish["HAB_SZOBA"] == "\(kind)" {
+            for (i, time) in times.enumerated() {
+                var scene = GlassScene(room: kind, daylight: wish["HAB_NAPSZAK"].flatMap(Double.init) ?? [0.6, 2, 3][i % 3], hand: i % 3 == 0 ? [-0.5, 1.5] : nil)
+                scene.party = wish["HAB_UNNEP"].flatMap(Double.init) ?? 0
+                if wish["HAB_JATEKOSOK"] == "2" { scene.panes = [-1.7, 0.3].map { .init(origin: [$0, 0.3], size: [1.4, 1.9]) } }
+                guard let shot = GlassRenderer.image(scene, GlassWatcher.still(scene, time: time), width: 1920, height: 1080),
+                      let png = NSBitmapImageRep(cgImage: shot.image).representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+                try png.write(to: directory.appending(path: "szoba-\(kind)-\(time).png"))
+                print("\(kind) \(time): \((shot.gpu * 10000).rounded() / 10) ms")
+            }
+        }
+        for (name, step) in [("koszos", 0), ("habos", 1), ("felig", 2)] {
+            let kind = wish["HAB_SZOBA"].flatMap { name in RoomKind.allCases.first { "\($0)" == name } } ?? .livingRoom
+            guard let shot = GlassRenderer.image(washed(kind, step), GlassWatcher.still(washed(kind, step), time: 3), width: 1920, height: 1080),
+                  let png = NSBitmapImageRep(cgImage: shot.image).representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+            try png.write(to: directory.appending(path: "uveg-\(name).png"))
+            print("üveg, \(name): \((shot.gpu * 10000).rounded() / 10) ms")
+        }
+        if wish["HAB_SZOBA"] != nil { exit(0) }
+    }
+
+    /// 0: poros, 1: a bal fele habos, 2: a közepe már le van húzva.
+    private static func washed(_ kind: RoomKind, _ step: Int) -> GlassScene {
+        var glass = FoamCore.Glass(origin: [-1.1, 0.3], size: [2.2, 1.9], seed: 7)
+        if step > 0 {
+            for pass in 0..<3 {
+                for i in 0..<9 {
+                    let y = 0.45 + Double(i) * 0.2, shift = Double(pass) * 0.04
+                    glass.rub(from: [-1.0, y + shift], to: [step == 1 ? 0.35 : 0.9, y + 0.1 + shift], width: 0.24)
+                }
+            }
+        }
+        if step > 1 {
+            for i in 0..<30 {
+                let y = { (k: Int) in 2.1 - Double(k) * 0.05 }
+                glass.pull(from: Blade(center: [-0.45, y(i)], across: [1, 0]), to: Blade(center: [-0.45, y(i + 1)], across: [1, 0]), width: 0.42)
+                glass.pull(from: Blade(center: [0.02, y(i) - 0.1], across: [1, 0]), to: Blade(center: [0.02, y(i + 1) - 0.1], across: [1, 0]), width: 0.42)
+            }
+        }
+        for _ in 0..<150 { glass.advance() }
+        return GlassScene(room: kind, panes: [.init(origin: glass.origin, size: glass.size, glass: glass)], hand: [0.3, 1.5])
     }
 
     private static func pages() -> [(String, AnyView)] {

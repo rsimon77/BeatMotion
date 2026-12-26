@@ -166,14 +166,16 @@ A számítás 60-szor fut másodpercenként, állandó lépésközzel, magból i
 
 **A szobák** háromdimenziósak: ha a játékos oldalra lép, a nézőpont kicsit elmozdul, és a bútorok egymás mögül bukkannak elő. Az első változatban hat szoba van, egy menet ezekből négyet mutat, ismétlés nélkül:
 
-| Szoba | Ki lakik benne | Mit csinál |
-|---|---|---|
-| Cukrászda | mackó cukrász | tortát díszít; a végén felmutatja |
-| Nappali | cirmos macska | a szemével és a mancsával követi a szivacsot |
-| Akváriumterem | halak, teknős | odaúsznak a kéz elé |
-| Játékbolt | villanyvasút, ugráló játékok | a vonat a tiszta sávon átfutva füttyent |
-| Múzeum | dinoszauruszcsontváz | ha senki nem törli, lopva elfordítja a fejét |
-| Próbaterem | robotzenekar | a zene dobjára játszik |
+| Szoba | Ki lakik benne | Mit csinál | Gegek |
+|---|---|---|---|
+| Cukrászda | mackó cukrász | tortát díszít; a végén felmutatja | az eldugult habzsák az orrára lő; az egér ellopja a cseresznyét, és tortadísznek tetteti magát; a kelt tészta kinyomja a kemence ajtaját |
+| Nappali | cirmos macska | a szemével és a mancsával követi a szivacsot | lelöki a vázát, de az egér a robotporszívón elkapja és visszadobja; a kutya portréja kinyújtja a nyelvét; a kakukk napszemüveges |
+| Akvárium | halak, teknős, polip | odaúsznak a kéz elé | a polip belülről mossa az üveget, és habszakálla nő; a gömbhal felfújódik, majd pörögve leereszt; a ládából napszemüveges rák int; a teknős nekiúszik az üvegnek |
+| Játékbolt | villanyvasút, ugráló játékok | a vonat körbejár | a béka a dobozból ráijeszt a macira; a kacsa ledönti a tornyot; a malacpersely sapkában jön ki az alagútból; a nyuszi csak akkor dobol, ha nem figyelik |
+| Múzeum | dinoszauruszcsontváz | ha senki nem figyeli, lopva megmozdul | akkorát tüsszent, hogy leesik az állkapcsa, és a farkával pöccinti vissza; a birka átsétál a szomszéd festménybe; a bagoly teremőr mindenről lemarad |
+| Próbaterem | robotzenekar | a zene dobjára játszik | a cintányér elszáll, és kalap lesz belőle; a rádió pirítóst lő ki, a dobos elkapja; a basszista beszippantja a kottát, és konfettit tüsszent; az egér a nagydobban aludna |
+
+Két játékosnál a két ablak a szoba egymás melletti részét mutatja, a falköz kimarad: így a középen zajló jelenet is látszik.
 
 Emberalak egyikben sincs, így nem téveszthető össze a játékosokkal.
 
@@ -232,7 +234,8 @@ Csak számokat ment, ide: `~/Library/Application Support/Habparade/proba.json`. 
 | Rész | Feladata |
 |---|---|
 | `FoamCore` (→ `BeatCore`) | üvegrács, szerszámok, szakaszok, foltok, meglepetések, pont, kamerapróba; képernyő nélkül tesztelhető |
-| `FoamParade` (→ `BeatCore`, `FoamCore`, `MotionKit`) | képernyők, Metal-üveg, ház, szobák, hang, demó, mintaképek |
+| `FoamParade` (→ `BeatCore`, `FoamCore`, `MotionKit`, `SolidKit`) | képernyők, Metal-üveg, ház, szobák, hang, demó, mintaképek |
+| `SolidKit` | közös 3D-alap: hálók, anyagok, mozgásfüggvények, árnyalók; a Gyümölcsvihar tájai is ezt használják |
 | `BeatCore` | ide költözik a `FruitCore`-ból a `StrikeDetector`, mert a suhintáshoz itt is kell; a viselkedése nem változik |
 
 - **Változatlanul használja:** `CameraController`, `PlayerOutlines`, `Lineup`, `HandTracker`, `StageMap`, `PlayerProfile`, `TaskPicker`, `RenderQuality`, `Synth`.
