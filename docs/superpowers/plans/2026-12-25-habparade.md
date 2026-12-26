@@ -150,12 +150,12 @@ public struct ToolTracker: Sendable {
 - Lábnál nincs lelógás-szabály; hogy meddig mos, azt az ablak dönti el.
 
 **Lépések:**
-- [ ] Bukó tesztek, a `StrikeDetectorTests` testkészítőjének mintájára, 30 kép/mp:
+- [x] Bukó tesztek, a `StrikeDetectorTests` testkészítőjének mintájára, 30 kép/mp:
   - `aMozgoKezUtjaHezagNelkuli` (egymás utáni szakaszok végei azonosak), `aLelogoKezNemEr`, `jarasKozbenLengoKarNemEr` (oldalra 1 m/s, a kéz ±0,15 m-t leng 1 m/s-mal), `guggolvaAzAlsoSavbanEr` (0,6 m/s-os kézmozgás álló csípővel), `aFejFolottiNyugvoKezIsEr`.
   - `aKetTizedesKiesestAthidalja`, `hosszuKiesesUtanUjUtIndul`.
   - `aKiugroCsukloNemHuzCsikot`: egyetlen képkockán 1,5 m-re ugró csukló; az összes út < 0,1 m.
   - `azElMerolegesAMozgasra`, `odaVisszaAzElNemFordulAt`.
-- [ ] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
+- [x] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
 
 ### 3. feladat: Kamerapróba szabályai
 
