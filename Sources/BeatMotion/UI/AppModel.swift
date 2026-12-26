@@ -1,5 +1,6 @@
 import BeatCore
 import BubbleDiver
+import FoamParade
 import Foundation
 import FruitStorm
 import MotionKit
@@ -15,6 +16,7 @@ final class AppModel {
         case chooser
         case diver(DiverModel)
         case fruit(FruitModel)
+        case foam(FoamModel)
         /// A táncjáték kezdőlapja.
         case home
         case preparing(PreparingModel)
@@ -187,6 +189,12 @@ final class AppModel {
         return settings.needsNames ? [] : settings.namedPlayers.map(settings.name(of:))
     }
 
+    /// A „Helycsere” utáni sorrendben; egy táncosnál marad a rögzített.
+    private var orderedNames: [String] {
+        let settings = library.settings
+        return settings.players.count == 2 && !settings.needsNames ? settings.players.map(settings.name(of:)) : playerNames
+    }
+
     func dive() {
         close()
         show(.diver(DiverModel(camera: camera, cameraID: library.settings.cameraID, names: playerNames, defaults: defaults)))
@@ -194,11 +202,14 @@ final class AppModel {
 
     func fruit() {
         close()
-        // A Gyümölcsvihar a „Helycsere” utáni sorrendet követi; egy táncosnál marad a rögzített.
-        let settings = library.settings
-        let names = settings.players.count == 2 && !settings.needsNames ? settings.players.map(settings.name(of:)) : playerNames
-        show(.fruit(FruitModel(camera: camera, cameraID: settings.cameraID, names: names, defaults: defaults,
+        show(.fruit(FruitModel(camera: camera, cameraID: library.settings.cameraID, names: orderedNames, defaults: defaults,
                                store: profiles)))
+    }
+
+    func foam() {
+        close()
+        show(.foam(FoamModel(camera: camera, cameraID: library.settings.cameraID, names: orderedNames, defaults: defaults,
+                             store: profiles)))
     }
 
     /// Leállítja, ami a mostani képernyőn fut.
@@ -209,6 +220,7 @@ final class AppModel {
         case .mapping: preparation.cancel()
         case .diver(let model): model.close()
         case .fruit(let model): model.close()
+        case .foam(let model): model.close()
         case .preparing(let model): model.close()
         case .rhythm(let model): model.close()
         case .game(let session): session.close()
@@ -261,11 +273,13 @@ struct RootView: View {
             } else {
                 switch model.screen {
                 case .chooser:
-                    ChooserView(dance: model.goHome, dive: model.dive, fruit: model.fruit)
+                    ChooserView(dance: model.goHome, dive: model.dive, fruit: model.fruit, foam: model.foam)
                 case .diver(let diver):
                     DiverView(model: diver, leave: model.chooseGame).id(ObjectIdentifier(diver))
                 case .fruit(let fruit):
                     FruitView(model: fruit, leave: model.chooseGame).id(ObjectIdentifier(fruit))
+                case .foam(let foam):
+                    FoamView(model: foam, leave: model.chooseGame).id(ObjectIdentifier(foam))
                 case .home:
                     HomeView(model: model)
                 case .preparing(let preparing):

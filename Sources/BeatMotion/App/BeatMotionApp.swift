@@ -1,5 +1,6 @@
 import AppKit
 import BubbleDiver
+import FoamParade
 import FruitStorm
 import MotionKit
 import SwiftUI
@@ -10,6 +11,7 @@ enum Command: Equatable {
     case obstacleSnapshots(String, only: String?)
     case bubbleSnapshots(String)
     case fruitSnapshots(String)
+    case foamSnapshots(String)
     case demoVideo(String, first: Int, count: Int)
     case demoSound(String, into: String)
     case analyze(videoID: String, report: String, start: Double, end: Double?, isPatch: Bool)
@@ -30,6 +32,8 @@ enum Command: Equatable {
             self = .bubbleSnapshots(path)
         } else if let i = arguments.firstIndex(of: "--fruit-snapshots"), let path = argument(i + 1) {
             self = .fruitSnapshots(path)
+        } else if let i = arguments.firstIndex(of: "--foam-snapshots"), let path = argument(i + 1) {
+            self = .foamSnapshots(path)
         } else if let i = arguments.firstIndex(of: "--demo-video"), i + 3 < arguments.count,
                   let first = Int(arguments[i + 2]), let count = Int(arguments[i + 3]) {
             self = .demoVideo(arguments[i + 1], first: first, count: count)
@@ -61,6 +65,8 @@ enum BeatMotionMain {
             BubbleSnapshots.run(into: URL(filePath: path, directoryHint: .isDirectory))
         case .fruitSnapshots(let path):
             FruitSnapshots.run(into: URL(filePath: path, directoryHint: .isDirectory))
+        case .foamSnapshots(let path):
+            FoamSnapshots.run(into: URL(filePath: path, directoryHint: .isDirectory))
         // Rejtett kapcsoló: `dance`, `dive` vagy `fruit`, az első képkocka és a darabszám; nyers képek a kimenetre.
         case .demoVideo(let game, let first, let count):
             DemoVideo.frames(of: game, first..<first + count)

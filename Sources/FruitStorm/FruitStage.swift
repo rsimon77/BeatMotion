@@ -152,15 +152,9 @@ package struct FruitStage: View {
 
     // MARK: Játékos
 
-    /// Karcsú, teli sziluett. A hurkok egyesítve egy tömör alakot adnak, így nem maradhat rajta lyuk.
+    /// Karcsú, teli sziluett.
     private func figure(_ context: GraphicsContext, _ outline: Outline, _ color: Color, _ view: FruitViewport) {
-        var shape = Path()
-        for loop in outline.loops where loop.count > 2 {
-            var path = Path()
-            path.addLines(loop.map(view.point))
-            path.closeSubpath()
-            shape = shape.isEmpty ? path : shape.union(path)
-        }
+        let shape = outline.solidPath(view.point)
         guard !shape.isEmpty else { return }
         let box = shape.boundingRect
         let line = { (width: Double) in StrokeStyle(lineWidth: view.scale * width, lineCap: .round, lineJoin: .round) }

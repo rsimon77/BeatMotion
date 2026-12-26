@@ -49,12 +49,15 @@ public struct FoamTrial {
     public var step: Step {
         guard result == nil else { return .done }
         switch Self.parts[part] {
-        case .wipe(let limb): return elapsed < 0 ? .ready(limb) : .follow(limb, guide: Self.guide(limb, at: elapsed / Self.wipeTime))
+        case .wipe(let limb): return elapsed < 0 ? .ready(limb) : .follow(limb, guide: Self.guide(limb, at: wipeShare))
         case .pedals: return elapsed < 0 ? .ready(.leftFoot) : .pedal(index: pedalIndex, side: Self.side(pedalIndex))
         // Felkészülés közben engedi le a kezét.
         case .still: return .still(remaining: min(Self.stillTime, Self.stillTime - elapsed))
         }
     }
+
+    /// A vezetett vonal megtett része, 0…1.
+    public var wipeShare: Double { min(1, max(0, elapsed / Self.wipeTime)) }
 
     private static func side(_ pedal: Int) -> Double { pedal % 2 == 0 ? -1 : 1 }
 

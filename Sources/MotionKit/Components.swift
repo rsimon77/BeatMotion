@@ -204,3 +204,43 @@ package struct ChoiceStyle: ButtonStyle {
         }
     }
 }
+
+/// 1920×1080-ra tervezett tartalom, kisebb ablakban arányosan kicsinyítve.
+package struct Fitted<Content: View>: View {
+    private let content: Content
+
+    package init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    package var body: some View {
+        GeometryReader { geometry in
+            let scale = min(geometry.size.width / 1920, geometry.size.height / 1080)
+            content
+                .frame(width: geometry.size.width / scale, height: geometry.size.height / scale)
+                .scaleEffect(scale)
+                .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+    }
+}
+
+extension View {
+    /// Sötét alátét színes kerettel, hogy minden háttér előtt olvasható legyen.
+    package func plate(_ ink: Color, border: Color) -> some View {
+        padding(.horizontal, 26).padding(.vertical, 12)
+            .background(ink.opacity(0.82), in: RoundedRectangle(cornerRadius: 26))
+            .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(border, lineWidth: 4))
+    }
+}
+
+extension Outline {
+    /// A hurkok egyesítve egy tömör alakot adnak, így nem maradhat rajta lyuk.
+    package func solidPath(_ point: (SIMD2<Double>) -> CGPoint) -> Path {
+        var shape = Path()
+        for loop in loops where loop.count > 2 {
+            var path = Path()
+            path.addLines(loop.map(point))
+            path.closeSubpath()
+            shape = shape.isEmpty ? path : shape.union(path)
+        }
+        return shape
+    }
+}

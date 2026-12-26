@@ -22,21 +22,6 @@ package struct FruitView: View {
     }
 }
 
-/// 1920×1080-ra tervezett tartalom, kisebb ablakban arányosan kicsinyítve.
-private struct Fitted<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        GeometryReader { geometry in
-            let scale = min(geometry.size.width / 1920, geometry.size.height / 1080)
-            content
-                .frame(width: geometry.size.width / scale, height: geometry.size.height / scale)
-                .scaleEffect(scale)
-                .frame(width: geometry.size.width, height: geometry.size.height)
-        }
-    }
-}
-
 struct FruitLayout: View {
     static let colors = [Theme.violet, Theme.turquoise]
     private static let ink = Color(red: 0.07, green: 0.03, blue: 0.14)
@@ -549,15 +534,6 @@ private struct CardStyle: ButtonStyle {
                 .opacity(configuration.isPressed ? 0.7 : 1)
                 .contentShape(shape)
         }
-    }
-}
-
-extension View {
-    /// Sötét alátét színes kerettel, hogy minden helyszín előtt olvasható legyen.
-    fileprivate func plate(_ ink: Color, border: Color) -> some View {
-        padding(.horizontal, 26).padding(.vertical, 12)
-            .background(ink.opacity(0.82), in: RoundedRectangle(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(border, lineWidth: 4))
     }
 }
 

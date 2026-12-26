@@ -206,15 +206,15 @@ package struct FoamView: View { package init(model: FoamModel, leave: @escaping 
 package struct FoamPoster: View
 ```
 
-- A `FruitModel` beállási és próbamenetét követi. A próba rajza egyszerű `Canvas`: üveg, tisztított sáv, vezetőpont, szerszám, sziluett. A kezdőlapon egyelőre csak a **Kamerapróba** gomb él; mellette ez áll: „A játék még készül.”
+- A `FruitModel` beállási és próbamenetét követi. A próba rajza egyszerű `Canvas`: üveg, tisztított sáv, vezetőpont, szerszám, sziluett. A kezdőlapon egyelőre csak a **Kamerapróba** gomb él; mellette ez áll: „A játék még készül.” A próbán még nincs hang (9. feladat).
 - A késés a kirajzoláskor mért `CACurrentMediaTime() − pose.time` középértéke, ahogy a `DiverModel` csinálja.
 - Választó: `ChooserView(dance:dive:fruit:foam:)`, negyedik plakát „Habparádé”, „Mossátok csillogóra az ablakokat!”, `4`-es billentyű. Négy plakátnál a címnek 1280 pontos szélességben is egy sorban, vágás nélkül kell elférnie. `AppModel.foam()`, `case foam(FoamModel)`; a névsorrend a `fruit()` szerinti.
 - Kapcsoló: `Command.foamSnapshots(String)` ← `--foam-snapshots <mappa>`.
 
 **Lépések:**
-- [ ] Bukó tesztek: `aNegyesGombAHabparadetNyitja`, `aBeallasUtanJonAProba`, `aProbaEredmenyeMentodik` (ideiglenes fájl), `kilepeskorLeallAKamera`, `aHabKapcsoloMappatKer` (mappa nélkül `.unknown`).
-- [ ] Megvalósítás, zöld, teljes tesztkör.
-- [ ] `swift build -c release`, majd a programmal `--foam-snapshots` és `--ui-snapshots … 1920`: a választó, a próba három lépése és az eredmény képét **meg kell nézni**. `scripts/build-app.sh`. Commit.
+- [x] Bukó tesztek: `aNegyesGombAHabparadetNyitja`, `aBeallasUtanJonAProba`, `aProbaEredmenyeMentodik` (ideiglenes fájl), `kilepeskorLeallAKamera`, `aHabKapcsoloMappatKer` (mappa nélkül `.unknown`).
+- [x] Megvalósítás, zöld, teljes tesztkör.
+- [x] `swift build -c release`, majd a programmal `--foam-snapshots` és `--ui-snapshots … 1920`: a választó, a próba három lépése és az eredmény képét **meg kell nézni**. `scripts/build-app.sh`. Commit.
 
 > ### Megálló: tévés próba
 > Te indítod el, és mindkét gyerek végigcsinálja a kamerapróbát. A `proba.json` alapján döntünk. Ha valami nem elég jó, előbb a szerszám szélességén, a lelógó kéz határain és a pedál sugarán állítunk, és újra próbálunk.

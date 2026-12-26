@@ -1,35 +1,52 @@
 import BubbleDiver
+import FoamParade
 import FruitStorm
 import MotionKit
 import SwiftUI
 
-/// Az intro után: melyik játék induljon. Mindhárom plakát a játék saját, mozgó világa.
+/// Az intro után: melyik játék induljon. Mindegyik plakát a játék saját, mozgó világa.
 struct ChooserView: View {
     let dance: () -> Void
     let dive: () -> Void
     let fruit: () -> Void
+    let foam: () -> Void
+
+    static let titles = ["BeatMotion", "Buborékbúvár", "Gyümölcsvihar", "Habparádé"]
+
+    /// A betűk a plakáttal nőnek, így minden cím egyforma nagy, és egy sorban elfér.
+    static func titleSize(poster width: Double) -> Double { width * 0.085 }
+    static func margin(poster width: Double) -> Double { width * 0.04 }
 
     var body: some View {
+        GeometryReader { geometry in posters(width: geometry.size.width / Double(Self.titles.count)) }
+            .ignoresSafeArea()
+    }
+
+    private func posters(width: Double) -> some View {
         ZStack(alignment: .top) {
             HStack(spacing: 0) {
                 Button(action: dance) {
-                    poster("BeatMotion", "Táncoljatok bármilyen zenére!", "figure.dance", Theme.sun) {
+                    poster(width, 0, "Táncoljatok bármilyen zenére!", "figure.dance", Theme.sun) {
                         SongBackdrop(song: nil, dim: 0.1, playerCount: 2)
                     }
                 }
                 .keyboardShortcut("1", modifiers: [])
                 Button(action: dive) {
-                    poster("Buborékbúvár", "Tömjétek be a lékeket a tenger mélyén!", "bubbles.and.sparkles.fill", Theme.turquoise) {
+                    poster(width, 1, "Tömjétek be a lékeket a tenger mélyén!", "bubbles.and.sparkles.fill", Theme.turquoise) {
                         OceanStage()
                     }
                 }
                 .keyboardShortcut("2", modifiers: [])
                 Button(action: fruit) {
-                    poster("Gyümölcsvihar", "Szeljétek és rúgjátok a gyümölcsöket!", "leaf.fill", Theme.gold) {
+                    poster(width, 2, "Szeljétek és rúgjátok a gyümölcsöket!", "leaf.fill", Theme.gold) {
                         FruitPoster()
                     }
                 }
                 .keyboardShortcut("3", modifiers: [])
+                Button(action: foam) {
+                    poster(width, 3, "Mossátok csillogóra az ablakokat!", "sparkles", Theme.turquoise) { FoamPoster() }
+                }
+                .keyboardShortcut("4", modifiers: [])
             }
             .buttonStyle(PosterStyle())
             Text("Mit játsszunk?")
@@ -39,21 +56,21 @@ struct ChooserView: View {
                 .padding(.top, 40)
                 .accessibilityAddTraits(.isHeader)
         }
-        .ignoresSafeArea()
     }
 
-    private func poster(_ title: String, _ line: String, _ icon: String, _ color: Color,
+    private func poster(_ width: Double, _ index: Int, _ line: String, _ icon: String, _ color: Color,
                         @ViewBuilder _ world: () -> some View) -> some View {
-        Color.clear
+        let title = Self.titles[index]
+        return Color.clear
             .overlay { world() }
             .overlay(alignment: .bottom) {
                 VStack(spacing: 14) {
-                    Image(systemName: icon).font(.system(size: 84, weight: .bold)).foregroundStyle(.white).neon(color)
+                    Image(systemName: icon).font(.system(size: width * 0.17, weight: .bold)).foregroundStyle(.white).neon(color)
                         .accessibilityHidden(true)
-                    Text(title).font(Theme.display(72)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(.white).neon(color, radius: 18)
-                    Text(line).font(Theme.body(30)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Theme.text)
+                    Text(title).font(Theme.display(Self.titleSize(poster: width))).lineLimit(1).fixedSize().foregroundStyle(.white).neon(color, radius: 18)
+                    Text(line).font(Theme.body(width * 0.058)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).foregroundStyle(Theme.text)
                 }
-                .padding(.horizontal, 40).padding(.top, 120).padding(.bottom, 70)
+                .padding(.horizontal, Self.margin(poster: width)).padding(.top, 120).padding(.bottom, 70)
                 .frame(maxWidth: .infinity)
                 .background(LinearGradient(colors: [.clear, Theme.night.opacity(0.85), Theme.night], startPoint: .top, endPoint: .bottom))
             }

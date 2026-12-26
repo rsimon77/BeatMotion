@@ -220,7 +220,7 @@ enum UISnapshots {
             (name, AnyView(IntroLayout(frame: IntroTimeline(time: beat * IntroTimeline.beat, reduceMotion: still))))
         }
         let pages: [(String, AnyView)] = [
-            ("00-valaszto", AnyView(ChooserView(dance: {}, dive: {}, fruit: {}))),
+            ("00-valaszto", AnyView(ChooserView(dance: {}, dive: {}, fruit: {}, foam: {}))),
             ("01-fooldal", AnyView(HomeView(model: full))),
             ("02-fooldal-ures", AnyView(HomeView(model: empty))),
             ("02b-fooldal-egyedul", AnyView(HomeView(model: AppModel(library: soloLibrary)))),

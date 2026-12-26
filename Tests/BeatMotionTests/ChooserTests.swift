@@ -1,7 +1,9 @@
 import BeatCore
 @testable import BeatMotion
+import AppKit
 import BubbleCore
 @testable import BubbleDiver
+@testable import FoamParade
 import Foundation
 import MotionKit
 import Testing
@@ -35,6 +37,27 @@ struct ChooserTests {
         model.goHome()
         model.chooseGame()
         guard case .chooser = model.screen else { return #expect(Bool(false), "nem jött vissza a választó") }
+    }
+
+    @Test func aNegyesGombAHabparadetNyitja() {
+        let model = model(names: ["Anna", "Bence"])
+        model.endIntro()
+        model.foam()
+        guard case .foam(let foam) = model.screen else { return #expect(Bool(false), "nem indult a Habparádé") }
+        #expect(foam.names == ["Anna", "Bence"])
+        model.chooseGame()
+        guard case .chooser = model.screen else { return #expect(Bool(false), "nem jött vissza a választó") }
+    }
+
+    /// Négy plakátnál, 1280 pontos ablakban is elférnek a címek egy sorban, vágás nélkül.
+    @Test(arguments: [1280.0, 1920]) func aCimekKifernek(width: Double) {
+        #expect(ChooserView.titles.count == 4)
+        let poster = width / 4
+        let font = NSFont.systemFont(ofSize: ChooserView.titleSize(poster: poster), weight: .black, width: .expanded)
+        for title in ChooserView.titles {
+            let wide = NSAttributedString(string: title, attributes: [.font: font]).size().width
+            #expect(wide <= poster - 2 * ChooserView.margin(poster: poster), "\(title): \(wide)")
+        }
     }
 }
 
