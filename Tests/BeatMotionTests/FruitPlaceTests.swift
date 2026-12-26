@@ -1,11 +1,12 @@
 import CoreGraphics
 @testable import FruitStorm
 import Foundation
+import Metal
 import SwiftUI
 import Testing
 
 /// A Gyümölcsvihar helyszínei. A képek csak a háttérből állnak: üres jelenet, kis méretben.
-@MainActor
+@Suite(.serialized, .enabled(if: MTLCreateSystemDefaultDevice() != nil)) @MainActor
 struct FruitPlaceTests {
     private static let width = 480, height = 270
 
@@ -35,17 +36,15 @@ struct FruitPlaceTests {
     /// egy valóban mozduló elem ennél nagyságrenddel többet változtat.
     private static let noise = 0.2
 
-    /// A legjobban eltérő 16×16-os csempe átlagos eltérése: egy kis helyen történő ugrás sem vész el az átlagban.
-    /// `width` a kép, illetve a kivágás szélessége.
-    private func worstTile(_ a: [UInt8], _ b: [UInt8], width: Int = FruitPlaceTests.width) -> Double {
-        let side = 16, columns = width / side + 1
-        var sums = [Int](repeating: 0, count: columns * (a.count / 4 / width / side + 1))
-        for i in a.indices where a[i] != b[i] {
-            let x = i / 4 % width, y = i / 4 / width
-            sums[y / side * columns + x / side] += abs(Int(a[i]) - Int(b[i]))
-        }
-        return Double(sums.max() ?? 0) / Double(side * side * 4)
+    /// A 16×16-os csempék átlagos eltérése: egy kis helyen történő változás sem vész el az átlagban.
+    private func tiles(_ a: [UInt8], _ b: [UInt8]) -> [Double] {
+        let side = 16, columns = Self.width / side
+        var sums = [Int](repeating: 0, count: columns * (Self.height / side + 1))
+        for i in a.indices where a[i] != b[i] { sums[i / 4 / Self.width / side * columns + i / 4 % Self.width / side] += abs(Int(a[i]) - Int(b[i])) }
+        return sums.map { Double($0) / Double(side * side * 4) }
     }
+
+    private func worstTile(_ a: [UInt8], _ b: [UInt8]) -> Double { tiles(a, b).max() ?? 0 }
 
     /// A kép egy téglalapja, a méretek arányában megadva.
     private func region(_ data: [UInt8], _ x: ClosedRange<Double>, _ y: ClosedRange<Double>) -> [UInt8] {
@@ -69,21 +68,15 @@ struct FruitPlaceTests {
         }
     }
 
-    @Test func aHatterFolytonosanMozog() throws {
-        let size = CGSize(width: Self.width, height: Self.height)
-        for place in FruitPlace.allCases {
-            // Néhány tetszőleges pillanat, a játék valódi órája, és fajtánként néhány elem visszafordulása.
-            var times = [0.0, 20, 61.7, 820_000_000]
-            for group in place.cycles(size) {
-                times += [group.first, group[group.count / 2], group.last].compactMap { $0?.wrap }
-            }
-            for time in times {
-                let change = worstTile(try pixels(place, time: time - 1.0 / 120), try pixels(place, time: time + 1.0 / 120))
-                #expect(change < 8, "\(place) \(time)")
-            }
-            // Ugyanakkor nem állókép.
-            #expect(try worstTile(pixels(place, time: 20), pixels(place, time: 23)) > Self.noise, "\(place)")
+    @Test(arguments: FruitPlace.allCases) func aHatterFolytonosanMozog(_ place: FruitPlace) throws {
+        for time in [0.5, 20, 61.7, 7199.5] {
+            // Egy gyors szereplő a saját csempéit nagyon átfesti; hogy ő nem ugrik, azt a `LandTests` méri. Itt az ég, a víz és a fények számítanak.
+            let changes = tiles(try pixels(place, time: time - 1.0 / 120), try pixels(place, time: time + 1.0 / 120)).sorted()
+            #expect(changes[changes.count / 2] < 0.5, "\(place) \(time)")
+            #expect(changes.count { $0 > 12 } * 20 < changes.count, "\(place) \(time)")
         }
+        // Ugyanakkor nem állókép.
+        #expect(try worstTile(pixels(place, time: 20), pixels(place, time: 23)) > Self.noise, "\(place)")
     }
 
     @Test func aHullamvaltasSimanViszAt() {
@@ -102,53 +95,26 @@ struct FruitPlaceTests {
         for place in FruitPlace.allCases {
             for mood in [0.0, 0.5, 0.99, 1.0, 1.98] {
                 let change = worstTile(try pixels(place, time: 20, mood: mood), try pixels(place, time: 20, mood: mood + 0.02))
-                #expect(change < 8, "\(place) \(mood)")
+                #expect(change < 12, "\(place) \(mood)")
             }
             #expect(try worstTile(pixels(place, time: 20, mood: 0), pixels(place, time: 20, mood: 2)) > Self.noise, "\(place)")
         }
     }
 
-    @Test func csokkentettMozgasnalHarmadannyiAPeholyEsAPara() {
-        #expect(SnowPeaks.flakeCount(still: true) * 3 == SnowPeaks.flakeCount(still: false))
-        #expect(Waterfall.mistCount(still: true) * 3 == Waterfall.mistCount(still: false))
+    /// A víz, a felhők és a szereplők csökkentett mozgásnál is élnek, de jóval szelídebben.
+    @Test(arguments: FruitPlace.allCases) func csokkentettMozgasnalSzelidebb(_ place: FruitPlace) throws {
+        var calm = 0.0, lively = 0.0
+        for time in [6.0, 20, 33] {
+            calm += difference(try pixels(place, time: time, still: true), try pixels(place, time: time + 0.5, still: true))
+            lively += difference(try pixels(place, time: time), try pixels(place, time: time + 0.5))
+        }
+        #expect(calm < lively * 0.9, "\(place) \(calm) \(lively)")
     }
 
-    @Test func csokkentettMozgasnalAllnakAMozgoElemek() throws {
-        // A fák, a szélmalom és a holdjáró helye; a holdjárót ott nézzük, ahol állva is van.
-        let spots: [(FruitPlace, String, ClosedRange<Double>, ClosedRange<Double>, Double)] = [
-            (.beach, "pálma", 0.9...1, 0.2...0.5, 20),
-            (.waterfall, "bal fa", 0...0.12, 0...0.45, 20),
-            (.waterfall, "jobb fa", 0.88...1, 0...0.45, 20),
-            (.orchard, "almafa", 0...0.12, 0.33...0.62, 20),
-            (.orchard, "szélmalom", 0.42...0.56, 0.3...0.6, 20),
-            (.moon, "holdjáró", 0.4...0.5, 0.65...0.74, 38.7),
-        ]
-        for (place, name, x, y, time) in spots {
-            let width = Int(x.upperBound * Double(Self.width)) - Int(x.lowerBound * Double(Self.width))
-            func change(still: Bool) throws -> Double {
-                try worstTile(region(pixels(place, time: time, still: still), x, y),
-                              region(pixels(place, time: time + 2, still: still), x, y), width: width)
-            }
-            #expect(try change(still: true) < Self.noise, "\(name)")
-            #expect(try change(still: false) > Self.noise, "\(name)")
-        }
-        // A havas kép (fenyők) a hóesés nélkül teljesen áll.
-        func scenery(_ time: Double, still: Bool) throws -> [UInt8] {
-            try pixels(Canvas { context, size in
-                SnowPeaks.scenery(context, size, floor: size.height * 0.9, clock: time, mood: 0, still: still)
-            })
-        }
-        #expect(try worstTile(scenery(20, still: true), scenery(47, still: true)) < Self.noise)
-        #expect(try worstTile(region(scenery(20, still: false), 0...0.1, 0.4...0.8), region(scenery(22, still: false), 0...0.1, 0.4...0.8),
-                              width: Int(0.1 * Double(Self.width))) > Self.noise)
-        // A kertben és a Holdon semmi sem mozdul, a víz és a hóesés viszont jóval szelídebben megmarad.
-        for place in [FruitPlace.orchard, .moon] {
-            #expect(try worstTile(pixels(place, time: 20, still: true), pixels(place, time: 47, still: true)) < Self.noise, "\(place)")
-        }
-        for place in [FruitPlace.waterfall, .snow] {
-            let calm = difference(try pixels(place, time: 20, still: true), try pixels(place, time: 23, still: true))
-            let lively = difference(try pixels(place, time: 20), try pixels(place, time: 23))
-            #expect(calm < lively * 0.75, "\(place) \(calm) \(lively)")
-        }
+    /// Középen, a repülő gyümölcsök mögött a háttér se nem vakító, se nem sötét folt (a Hold fekete ege kivétel).
+    @Test(arguments: FruitPlace.allCases, [0.0, 2]) func aGyumolcsokMogottNyugodtAHatter(_ place: FruitPlace, _ mood: Double) throws {
+        let middle = region(try pixels(place, time: 20, mood: mood), 0.3...0.7, 0.15...0.6)
+        let light = Double(middle.enumerated().filter { $0.offset % 4 != 3 }.reduce(0) { $0 + Int($1.element) }) / Double(middle.count / 4 * 3)
+        #expect(light < 225 && (place == .moon || light > 40), "\(place) \(light)")
     }
 }

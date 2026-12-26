@@ -108,15 +108,27 @@ package struct FruitStage: View {
     }
 
     private func canvas(clock: Double) -> some View {
-        Canvas { context, size in draw(context, size, clock) }
+        GeometryReader { geometry in
+            let shake = shake(geometry.size.height)
+            ZStack {
+                LandView(place: scene.place, mood: scene.mood, focus: focus, players: players, still: isSnapshot ? clock : nil, calm: reduceMotion)
+                    // Remegéskor se látsszon ki a széle; a talaj vonala a helyén marad.
+                    .scaleEffect(1.02, anchor: UnitPoint(x: 0.5, y: 0.89))
+                Canvas { context, size in draw(context, size) }
+            }
+            .offset(shake)
+        }
     }
 
-    private func draw(_ context: GraphicsContext, _ size: CGSize, _ clock: Double) {
+    /// A repülő gyümölcsök közepe; a táj állatai ezt követik a szemükkel.
+    private var focus: SIMD2<Double>? {
+        let flying = scene.fruits.filter { $0.state == .flying && isShown($0, at: scene.time) }
+        guard !flying.isEmpty else { return nil }
+        return flying.map { $0.position(at: scene.time) }.reduce(.zero, +) / Double(flying.count)
+    }
+
+    private func draw(_ context: GraphicsContext, _ size: CGSize) {
         let view = FruitViewport(size: size, players: players)
-        var context = context
-        let shake = shake(size.height)
-        context.translateBy(x: shake.width, y: shake.height)
-        scene.place.draw(context, size, floor: view.floor, clock: clock, mood: scene.mood, still: reduceMotion)
 
         let shown = scene.fruits.filter { $0.state != .gone }
         // A foltok és az árnyékok a játékosok mögött, a gyümölcsök előttük.

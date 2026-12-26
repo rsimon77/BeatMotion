@@ -97,6 +97,8 @@ A harmadik játék (a játékválasztóban a **3** billentyű): repülő gyümö
 kókuszt lábbal elrúgni, a kaktuszhoz pedig nem szabad érni. Három hullám, 1–2 játékos, három fokozat, közös pont; a
 hullámok vége felé óriásdinnye jön, amelyet ketten egyszerre (egyedül háromszor) kell megütni. A kezdőlapon öt helyszín
 közül választhattok (tengerpart, őserdei vízesés, gyümölcsöskert, havas hegyek, holdbázis), vagy kérhettek meglepetést.
+A helyszínek háromdimenziósak és élnek: az állatok a szemükkel követik a repülő gyümölcsöket, és közben megy a saját
+bohózatuk – például a napozó rák ernyőjéről lepattanó kókuszdióból ital lesz.
 
 Ha egyedül játszol és két név van megadva, a **Ki játszik?** sorban választhatod ki, kié legyen a kör. Ketten a
 táncjáték „Helycsere” utáni sorrendje szerint kapjátok a neveteket.

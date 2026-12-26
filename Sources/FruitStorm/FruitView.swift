@@ -192,10 +192,7 @@ struct FruitLayout: View {
     @ViewBuilder private func thumbnail(_ choice: FruitPlaceChoice) -> some View {
         switch choice {
         case .fixed(let place):
-            Canvas { context, size in
-                place.draw(context, size, floor: size.height * 0.89, clock: 0, mood: 0, still: true)
-            }
-            .accessibilityHidden(true)
+            LandThumbnail(place: place).accessibilityHidden(true)
         case .surprise:
             ZStack {
                 LinearGradient(colors: [Theme.violet, Theme.sun, Theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -555,8 +552,9 @@ package struct FruitPoster: View {
 
     package var body: some View {
         GeometryReader { geometry in
+            LandThumbnail(place: .beach, width: 900, height: 1200)
+                .frame(width: geometry.size.width, height: geometry.size.height).clipped()
             Canvas { context, size in
-                Beach.draw(context, size, floor: size.height * 0.9, clock: 0, mood: 0, still: true)
                 let r = size.width * 0.11
                 let fruits: [(FruitKind, Double, Double, Double)] = [
                     (.pineapple, 0.22, 0.27, -0.3), (.orange, 0.74, 0.22, 0.4), (.melon, 0.5, 0.39, 0.2),

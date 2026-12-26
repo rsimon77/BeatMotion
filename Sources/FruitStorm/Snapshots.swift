@@ -11,6 +11,7 @@ package enum FruitSnapshots {
     static let fullSizes = [("1920", CGSize(width: 1920, height: 1080)), ("1280", CGSize(width: 1280, height: 720))]
 
     package static func write(to directory: URL) throws {
+        try lands(into: directory)
         try write(to: directory, sizes: fullSizes)
         for (suffix, size) in fullSizes {
             for (name, view) in pages() {
@@ -213,5 +214,24 @@ package enum FruitSnapshots {
         ], giantHits: [1, 0])
         return [("hullam-1", first, false), ("hullam-2", second, false), ("hullam-3", third, false),
                 ("kaktusz", prickly, false), ("oriasdinnye", giant, false), ("nyugodt", second, true)]
+    }
+}
+
+extension FruitSnapshots {
+    /// A helyszínek játékosok és gyümölcsök nélkül; a fájl neve: `taj-<hely>-<mp>.png`.
+    /// `GYUM_HELY=beach GYUM_IDO=7.8,12 GYUM_VIHAR=0…1 GYUM_JATEKOSOK=1` egy helyszín tetszőleges pillanatait adja, más kép nélkül.
+    static func lands(into directory: URL) throws {
+        let wish = ProcessInfo.processInfo.environment, times = wish["GYUM_IDO"]?.split(separator: ",").compactMap { Double($0) } ?? [3, 12, 21]
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for place in FruitPlace.allCases where wish["GYUM_HELY"] == nil || wish["GYUM_HELY"] == place.rawValue {
+            for time in times {
+                let moment = LandMoment(time: time, mood: wish["GYUM_VIHAR"].flatMap(Float.init) ?? 0)
+                guard let shot = LandRenderer.image(place, moment, players: wish["GYUM_JATEKOSOK"] == "1" ? 1 : 2, width: 1920, height: 1080),
+                      let png = NSBitmapImageRep(cgImage: shot.image).representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+                try png.write(to: directory.appending(path: "taj-\(place.rawValue)-\(time).png"))
+                print("\(place.rawValue) \(time): \((shot.gpu * 10000).rounded() / 10) ms")
+            }
+        }
+        if wish["GYUM_HELY"] != nil { exit(0) }
     }
 }
