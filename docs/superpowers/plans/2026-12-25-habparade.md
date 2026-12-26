@@ -258,9 +258,17 @@ public struct Pane: Sendable {
 - Szivacs: a két kéz és a láb közös 8 m-e; szárazon `strength` 0,4. A `refill` vízsugara 1,0 m széles sávban teljes habot ad az üveg közepén.
 - Láb csak y < 0,60-nál dolgozik, 0,24 m széles kefével, minden fokozaton: `foam` alatt `rub`, `wipe` alatt `pull`. Ha `hasFeet == false`: nem szárad, és az alsó sáv szakaszonként magától kész.
 
+**Megvalósítás közben eldöntve:**
+- A `window` 1-től számol. Az ablak szélességét a `Pane.width(players:profile:adapts:)` adja, ezt kell az `init`-nek átadni.
+- A pedál vízsugara csak látható habot ad (`z = 1`), a koszt a kéznek kell feloldania. Különben egyetlen taposás az ablak 70%-át megoldaná. Lehúzás közben csak a szivacsot tölti fel.
+- A matricát a `corner` pontján kell megfogni. Rossz irányba 0,12 m-nél messzebb húzva, vagy 0,25 mp-nél hosszabb kiesés után kicsúszik a kézből, és elölről kell kezdeni.
+- A szivacsot csak az üvegen megtett út szárítja, és csak a `foam` szakaszban. A foltokat láb nem tisztítja.
+- A `rinse()` maga rögzíti az addigi tisztaságot, többször hívva sem változik.
+- A 6. feladatnak kell: a `Pane` még nem mondja meg, ki hány m²-t törölt (`washed`); a `Glass.pull` visszatérési értékéből kell továbbadni.
+
 **Lépések:**
-- [ ] Bukó tesztek: `aSzakaszokSorbanJonnek`, `foltNelkulNemLepTovabb`, `aHabBefutAMaradekra` (váltáskor `foamedShare == 1`), `aLehuzoMindenholTisztit`, `aSarHatvanCentitKer`, `aPottyIranyvaltastKer`, `aHalotSuhintasViszi`, `aMatricaCsakAzIranybanValikLe`, `aSzarazSzivacsIsHaboz`, `aPedalUjratolti`, `aCsikraHaromMasodpercJar`, `lathatatlanBokavalIsVegigmegy`, `aLabCsakAzAlsoSavotMossa`, `aFoltokNemErnekOssze` (1000 mag), `azElsoAblakbanNincsMatrica`, `ketJatekosnalAzAblakNemSzelesebb`.
-- [ ] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
+- [x] Bukó tesztek: `aSzakaszokSorbanJonnek`, `foltNelkulNemLepTovabb`, `aHabBefutAMaradekra` (váltáskor `foamedShare == 1`), `aLehuzoMindenholTisztit`, `aSarHatvanCentitKer`, `aPottyIranyvaltastKer`, `aHalotSuhintasViszi`, `aMatricaCsakAzIranybanValikLe`, `aSzarazSzivacsIsHaboz`, `aPedalUjratolti`, `aCsikraHaromMasodpercJar`, `lathatatlanBokavalIsVegigmegy`, `aLabCsakAzAlsoSavotMossa`, `aFoltokNemErnekOssze` (1000 mag), `azElsoAblakbanNincsMatrica`, `ketJatekosnalAzAblakNemSzelesebb`.
+- [x] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
 
 ### 6. feladat: A menet
 

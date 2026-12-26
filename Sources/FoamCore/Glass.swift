@@ -91,19 +91,25 @@ public struct Glass: Sendable {
 
     /// Szivacs. Egy pont annyit kap, amilyen hosszan a szakasz a közelében jár, ezért a képszám nem számít.
     public mutating func rub(from: SIMD2<Double>, to: SIMD2<Double>, width: Double, strength: Double = 1) {
-        let path = to - from, long = length(path), radius = width / 2
-        guard long > 0 else { return }
-        let direction = path / long
+        let radius = width / 2
+        guard from != to else { return }
         change(from.min(to) - radius, from.max(to) + radius) { p, cell in
-            let toPoint = p - from
-            let along = (toPoint * direction).sum(), square = radius * radius - ((toPoint * toPoint).sum() - along * along)
-            guard square > 0 else { return }
-            let half = square.squareRoot()
-            let contact = (min(long, along + half) - max(0, along - half)) * strength
+            let contact = Self.contact(from: from, to: to, near: p, radius: radius) * strength
             guard contact > 0 else { return }
             cell.y = min(1, cell.y + Float(contact / Self.dustPath))
             cell.z = min(1, cell.z + Float(contact / Self.foamPath))
         }
+    }
+
+    /// Milyen hosszan jár a szakasz a pont `radius` méteres körében.
+    static func contact(from: SIMD2<Double>, to: SIMD2<Double>, near p: SIMD2<Double>, radius: Double) -> Double {
+        let path = to - from, long = length(path)
+        guard long > 0 else { return 0 }
+        let toPoint = p - from, along = (toPoint * path).sum() / long
+        let square = radius * radius - ((toPoint * toPoint).sum() - along * along)
+        guard square > 0 else { return 0 }
+        let half = square.squareRoot()
+        return max(0, min(long, along + half) - max(0, along - half))
     }
 
     /// Lehúzó: elviszi a habot, a vizet és az oldott koszt, a habos oldalán pedig vízcsíkot hagy.
@@ -143,6 +149,16 @@ public struct Glass: Sendable {
             cells[i].y = 1
             cells[i].z = 1
         }
+    }
+
+    /// Vízsugár: friss hab a téglalapra; a kosz ettől még nem oldódik fel.
+    mutating func spray(_ low: SIMD2<Double>, _ high: SIMD2<Double>) {
+        change(low, high) { _, cell in cell.z = 1 }
+    }
+
+    /// A téglalap magától habos lesz, illetve megtisztul.
+    mutating func finish(_ low: SIMD2<Double>, _ high: SIMD2<Double>, wiped: Bool) {
+        change(low, high) { _, cell in cell = wiped ? [0, 1, 0, 0] : [cell.x, 1, 1, cell.w] }
     }
 
     /// Az öblítővíz mindent levisz.
