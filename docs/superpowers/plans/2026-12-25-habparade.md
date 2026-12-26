@@ -411,8 +411,8 @@ package enum FoamLoop: CaseIterable, Sendable { case sponge, squeak, water }
 - Zene: 104 BPM, 8 ütem, négy változat, mindegyikben eggyel több hangszer. Ablakváltáskor átúsztat.
 
 **Lépések:**
-- [ ] Bukó tesztek: `mindenJelnekVanHangja`, `semmiNemTorzit` (csúcs ≤ 1), `aHurkokVarratNelkuliek`, `aNyikorgasNemBanto` (3,5 kHz fölötti energia < 5%), `alloKeznelCsend`, `azAblakokZenejeKulonbozik`.
-- [ ] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
+- [x] Bukó tesztek: `mindenJelnekVanHangja`, `semmiNemTorzit` (csúcs ≤ 1), `aHurkokVarratNelkuliek`, `aNyikorgasNemBanto` (3,5 kHz fölötti energia < 5%), `alloKeznelCsend`, `azAblakokZenejeKulonbozik`.
+- [x] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
 
 ### 10. feladat: Összekötés *(a 6., 8. és 9. után)*
 
