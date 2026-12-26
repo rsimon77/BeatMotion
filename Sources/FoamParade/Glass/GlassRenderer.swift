@@ -23,16 +23,17 @@ final class GlassPipeline {
     static let output = MTLPixelFormat.bgra8Unorm, light = MTLPixelFormat.rgba16Float, samples = 4
 
     let device: any MTLDevice, queue: any MTLCommandQueue
-    fileprivate let body, fur, shadow, glass, facade, drop, corner, merge, final: any MTLRenderPipelineState
+    fileprivate let body, fur, shadow, glass, facade, drop, decal, prop, corner, merge, final: any MTLRenderPipelineState
     fileprivate let solid, look, none: any MTLDepthStencilState
     private var rooms: [RoomKind: [SolidBuffer?]] = [:]
+    private var props: [Props.Part: SolidBuffer?] = [:]
 
     private init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
         self.device = device
         self.queue = queue
         do {
-            let library = try device.makeLibrary(source: glassShaderSource, options: nil)
+            let library = try device.makeLibrary(source: glassShaderSource + propShaderSource, options: nil)
             func state(_ vertex: String, _ fragment: String?, _ format: MTLPixelFormat?, scene: Bool = false, blends: Bool = false) throws -> any MTLRenderPipelineState {
                 let d = MTLRenderPipelineDescriptor()
                 d.vertexFunction = library.makeFunction(name: vertex)
@@ -55,6 +56,8 @@ final class GlassPipeline {
             glass = try state("glassVertex", "glassFragment", Self.light, scene: true)
             facade = try state("bodyVertex", "facadeFragment", Self.light, scene: true)
             drop = try state("dropVertex", "dropFragment", Self.light, scene: true, blends: true)
+            decal = try state("decalVertex", "decalFragment", Self.light, scene: true, blends: true)
+            prop = try state("propVertex", "propFragment", Self.light, scene: true)
             corner = try state("fullVertex", "cornerFragment", .r8Unorm)
             merge = try state("fullVertex", "mergeFragment", Self.light)
             final = try state("fullVertex", "finalFragment", Self.output)
@@ -70,6 +73,13 @@ final class GlassPipeline {
         }
         guard let solid = depth(.less, writes: true), let look = depth(.less, writes: false), let none = depth(.always, writes: false) else { return nil }
         (self.solid, self.look, self.none) = (solid, look, none)
+    }
+
+    fileprivate func mesh(_ part: Props.Part) -> SolidBuffer? {
+        if let made = props[part] { return made }
+        let made = SolidBuffer(Props.mesh(part), device: device)
+        props[part] = made
+        return made
     }
 
     /// A szoba hálói; az első kérésnél készülnek el, vagy előre a `prepare`-rel.
@@ -94,14 +104,15 @@ final class GlassPipeline {
 final class GlassRenderer {
     private static let capacity = 1536, drops = 120, shells = 14, near: Float = 1, far: Float = 16
     /// A néző távolsága az üvegtől és szemmagassága (m).
-    private static let distance: Float = 5, eyeLevel: Float = 1.45
+    nonisolated static let distance: Float = 5
+    private static let eyeLevel: Float = 1.45
 
     private struct Targets {
         var color, depth, front, frontDepth, room, solid, plain, corner, image, small, soft: any MTLTexture
     }
 
     private struct Slot {
-        let instances: any MTLBuffer, drops: any MTLBuffer
+        let instances: any MTLBuffer, drops: any MTLBuffer, props: any MTLBuffer, decals: any MTLBuffer
         var grids: [(any MTLTexture)?] = [nil, nil]
     }
 
@@ -111,7 +122,7 @@ final class GlassRenderer {
     private var index = 0
     private var targets: Targets?
     private let sunMap: any MTLTexture, lampMap: any MTLTexture
-    private var facade: (key: [Float], mesh: SolidBuffer?)?
+    private var facade: (key: [Float], wall: SolidBuffer?, scaffold: SolidBuffer?, ropes: SolidBuffer?)?
     private let residents: [SolidBuffer?]
     private let shrink: MPSImageBilinearScale, blur: MPSImageGaussianBlur
 
@@ -120,8 +131,10 @@ final class GlassRenderer {
         let device = pipeline.device
         slots = (0..<3).compactMap { _ in
             guard let a = device.makeBuffer(length: Self.capacity * MemoryLayout<InstanceData>.stride),
-                  let b = device.makeBuffer(length: Self.drops * MemoryLayout<V4>.stride) else { return nil }
-            return Slot(instances: a, drops: b)
+                  let b = device.makeBuffer(length: Self.drops * MemoryLayout<V4>.stride),
+                  let c = device.makeBuffer(length: Props.instances * MemoryLayout<InstanceData>.stride),
+                  let d = device.makeBuffer(length: Props.decals * MemoryLayout<Decal>.stride) else { return nil }
+            return Slot(instances: a, drops: b, props: c, decals: d)
         }
         func map(_ side: Int) -> (any MTLTexture)? {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: side, height: side, mipmapped: false)
@@ -178,8 +191,10 @@ final class GlassRenderer {
     private static func frame(_ scene: GlassScene, _ moment: RoomMoment, width: Int, height: Int) -> Frame {
         let size = CGSize(width: width, height: height), port = FoamViewport(size, tall: scene.tall, wide: scene.wide)
         let wide = Float(Double(width) / port.scale), tall = Float(Double(height) / port.scale)
-        let bounds: V4 = [-wide / 2, -Float(FoamViewport.below), wide, tall]
-        let eye: V3 = [moment.isCalm ? 0 : Float(scene.viewpoint) * 0.6, eyeLevel, distance]
+        // Emelkedéskor a kamera az állvánnyal együtt megy fel: a ház minden rétege együtt csúszik lefelé.
+        let lift = Float(scene.lift)
+        let bounds: V4 = [-wide / 2, -Float(FoamViewport.below) + lift, wide, tall]
+        let eye: V3 = [moment.isCalm ? 0 : Float(scene.viewpoint) * 0.6, eyeLevel + lift, distance]
         let day = Daylight.at(scene.daylight), look = scene.room.room.look
         func pane(_ i: Int) -> V4 {
             guard scene.panes.indices.contains(i) else { return .zero }
@@ -197,7 +212,7 @@ final class GlassRenderer {
                      sunColor: V4(day.sun, 0), sky: V4(day.sky, Float(scene.daylight)), horizon: V4(day.horizon, 0), lampPlace: V4(look.lamp, day.lamp),
                      lampColor: V4(look.lampColor, 0), wall: V4(look.wall, 0), ground: V4(look.floor, 0), fog: V4(look.fog, look.fogDensity),
                      extra: [look.caustics, Float(scene.curtain), moment.party, Float(scene.wipe)], panes: (pane(0), pane(1)),
-                     dirty: [dirty(0), dirty(1), 0, 0], lights: (light(0), light(1), light(2), light(3)))
+                     dirty: [dirty(0), dirty(1), lift, 0], lights: (light(0), light(1), light(2), light(3)))
     }
 
     // MARK: Feltöltés
@@ -216,12 +231,20 @@ final class GlassRenderer {
         }
     }
 
-    private func wall(_ scene: GlassScene, _ bounds: V4) -> SolidBuffer? {
+    /// A látható cseppek; csökkentett mozgásnál csak minden harmadik.
+    static func drips(of glass: FoamCore.Glass, isCalm: Bool) -> [Drip] {
+        isCalm ? glass.drips.filter { $0.id % 3 == 0 } : glass.drips
+    }
+
+    private func house(_ scene: GlassScene, _ bounds: V4) -> (wall: SolidBuffer?, scaffold: SolidBuffer?, ropes: SolidBuffer?) {
         let key = scene.panes.flatMap { [Float($0.origin.x), Float($0.origin.y), Float($0.size.x), Float($0.size.y)] } + [bounds.z, bounds.w]
-        if let facade, facade.key == key { return facade.mesh }
-        let mesh = SolidBuffer(SolidPart(mesh: Facade.mesh(panes: scene.panes, reach: bounds.z / 2, top: bounds.y + bounds.w)), device: pipeline.device)
-        facade = (key, mesh)
-        return mesh
+        if let facade, facade.key == key { return (facade.wall, facade.scaffold, facade.ropes) }
+        let reach = bounds.z / 2, top = bounds.w - Float(FoamViewport.below)
+        let wall = SolidBuffer(SolidPart(mesh: Facade.wall(panes: scene.panes, reach: reach, top: top)), device: pipeline.device)
+        let scaffold = SolidBuffer(SolidPart(mesh: Facade.scaffold(reach: reach, isShared: scene.panes.count > 1)), device: pipeline.device)
+        let ropes = SolidBuffer(SolidPart(mesh: Facade.ropes(reach: reach, top: top)), device: pipeline.device)
+        facade = (key, wall, scaffold, ropes)
+        return (wall, scaffold, ropes)
     }
 
     /// Az ablakokat befoglaló téglalap képpontban, a homályosításhoz kis ráhagyással.
@@ -231,7 +254,9 @@ final class GlassRenderer {
         let high = panes.map { scene.inward($0.origin + $0.size) }.reduce(SIMD2(repeating: -.infinity)) { simd_max($0, $1) } + 0.12
         func x(_ v: Double) -> Int { min(width, max(0, Int((v - Double(bounds.x)) / Double(bounds.z) * Double(width)))) }
         func y(_ v: Double) -> Int { min(height, max(0, height - Int((v - Double(bounds.y)) / Double(bounds.w) * Double(height)))) }
-        guard !panes.isEmpty, x(high.x) > x(low.x) + 2, y(low.y) > y(high.y) + 2 else { return MTLScissorRect(x: 0, y: 0, width: width, height: height) }
+        guard !panes.isEmpty else { return MTLScissorRect(x: 0, y: 0, width: width, height: height) }
+        // Ha az ablak kint van a képből, a szobát nem kell kirajzolni.
+        guard x(high.x) > x(low.x) + 2, y(low.y) > y(high.y) + 2 else { return MTLScissorRect(x: 0, y: 0, width: 4, height: 4) }
         return MTLScissorRect(x: x(low.x), y: y(high.y), width: x(high.x) - x(low.x), height: y(low.y) - y(high.y))
     }
 
@@ -246,8 +271,9 @@ final class GlassRenderer {
         for (i, pane) in scene.panes.prefix(2).enumerated() { if let glass = pane.glass { upload(glass, slot: index, pane: i) } }
         let slot = slots[index], meshes = pipeline.meshes(of: scene.room)
 
-        // A darabok csoportosítva, egy pufferben; a nulladik a homlokzaté.
-        var instances = [InstanceData()]
+        // A darabok csoportosítva, egy pufferben; a nulladik a homlokzaté, az első az állványé, a második a köteleké.
+        let lift = Float(scene.lift)
+        var instances = [InstanceData(), InstanceData(SolidInstance(part: 0, model: move(0, lift, 0))), InstanceData(Facade.ropes(sway: scene.sway, lift: lift))]
         var groups: [(mesh: SolidBuffer, start: Int, count: Int)] = []
         let posed = Dictionary(grouping: scene.room.room.pose(moment), by: \.part)
         for (part, list) in posed.sorted(by: { $0.key < $1.key }) {
@@ -258,15 +284,34 @@ final class GlassRenderer {
         }
         var outside: [(mesh: SolidBuffer, start: Int, count: Int)] = []
         for item in Facade.pose(moment, panes: scene.panes, daylight: scene.daylight) where instances.count < Self.capacity {
+            // Ha a nagy galamb itt van, a díszgalamb elmegy.
+            if scene.pigeon != nil, item.part > 0 { continue }
             guard let mesh = residents[item.part] else { continue }
             outside.append((mesh, instances.count, 1))
             instances.append(InstanceData(item))
         }
         instances.withUnsafeBytes { slot.instances.contents().copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
-        let drops = scene.panes.flatMap { $0.glass?.drips ?? [] }.prefix(Self.drops).map { V4(Float($0.position.x), Float($0.position.y), Float($0.size), 0) }
+        let drops = scene.panes.flatMap { $0.glass.map { Self.drips(of: $0, isCalm: moment.isCalm) } ?? [] }.prefix(Self.drops).map { V4(Float($0.position.x), Float($0.position.y), Float($0.size), 0) }
         drops.withUnsafeBytes { if let from = $0.baseAddress { slot.drops.contents().copyMemory(from: from, byteCount: $0.count) } }
 
         var frame = Self.frame(scene, moment, width: output.width, height: output.height)
+
+        // Ami az ablak előtt van: foltok, árnyékok, majd a tárgyak.
+        let eye = V3(frame.eye.x, frame.eye.y, frame.eye.z)
+        let tools = Props.tools(scene.tools, eye: eye, lift: lift, time: moment.time, isCalm: moment.isCalm)
+        let pedals = Props.pedals(scene.pedals, eye: eye, lift: lift, time: moment.time)
+        let pigeon = scene.pigeon.map { Props.pigeon($0, isCalm: moment.isCalm) }
+        let decals = Array((Props.stains(scene.panes) + pedals.shadows + (pigeon?.shadows ?? []) + tools.shadows).prefix(Props.decals))
+        decals.withUnsafeBytes { if let from = $0.baseAddress { slot.decals.contents().copyMemory(from: from, byteCount: $0.count) } }
+        var things: [(mesh: SolidBuffer, start: Int)] = [], placed: [InstanceData] = []
+        for item in (pedals.items + (pigeon?.items ?? []) + tools.items).prefix(Props.instances) {
+            guard let mesh = pipeline.mesh(item.part) else { continue }
+            things.append((mesh, placed.count))
+            var data = InstanceData(SolidInstance(part: 0, model: item.model, tint: item.tint))
+            data.fur = [item.bend.x, item.bend.y, 0, 0]
+            placed.append(data)
+        }
+        placed.withUnsafeBytes { if let from = $0.baseAddress { slot.props.contents().copyMemory(from: from, byteCount: $0.count) } }
         let size = MemoryLayout<Frame>.stride, stride = MemoryLayout<InstanceData>.stride
 
         func draw(_ encoder: any MTLRenderCommandEncoder, _ mesh: SolidBuffer, _ start: Int, _ count: Int) {
@@ -343,8 +388,26 @@ final class GlassRenderer {
             }
             encoder.setRenderPipelineState(pipeline.facade)
             encoder.setFragmentTexture(sunMap, index: 0)
-            if let mesh = wall(scene, frame.bounds) { draw(encoder, mesh, 0, 1) }
+            let house = house(scene, frame.bounds)
+            if let mesh = house.wall { draw(encoder, mesh, 0, 1) }
+            if let mesh = house.scaffold { draw(encoder, mesh, 1, 1) }
+            if let mesh = house.ropes { draw(encoder, mesh, 2, 1) }
             for group in outside { draw(encoder, group.mesh, group.start, group.count) }
+            if !decals.isEmpty {
+                encoder.setDepthStencilState(pipeline.none)
+                encoder.setRenderPipelineState(pipeline.decal)
+                encoder.setVertexBuffer(slot.decals, offset: 0, index: 0)
+                encoder.setFragmentBuffer(slot.decals, offset: 0, index: 1)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: decals.count)
+                encoder.setDepthStencilState(pipeline.solid)
+            }
+            encoder.setRenderPipelineState(pipeline.prop)
+            for thing in things {
+                encoder.setVertexBuffer(thing.mesh.vertices, offset: 0, index: 0)
+                encoder.setVertexBuffer(slot.props, offset: thing.start * stride, index: 1)
+                encoder.drawIndexedPrimitives(type: .triangle, indexCount: thing.mesh.count, indexType: .uint32, indexBuffer: thing.mesh.indices,
+                                              indexBufferOffset: 0)
+            }
             encoder.endEncoding()
         }
         shrink.encode(commandBuffer: command, sourceTexture: targets.image, destinationTexture: targets.small)
@@ -368,9 +431,12 @@ final class GlassRenderer {
         encoder.endEncoding()
     }
 
+    private static var offscreen: GlassRenderer?
+
     /// Képernyőn kívüli kép, a GPU-idővel együtt.
     static func image(_ scene: GlassScene, _ moment: RoomMoment, width: Int, height: Int) -> (image: CGImage, gpu: Double)? {
-        guard let pipeline = GlassPipeline.shared, let renderer = GlassRenderer(pipeline: pipeline) else { return nil }
+        guard let pipeline = GlassPipeline.shared, let renderer = offscreen ?? GlassRenderer(pipeline: pipeline) else { return nil }
+        offscreen = renderer
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: GlassPipeline.output, width: width, height: height, mipmapped: false)
         d.usage = .renderTarget
         d.storageMode = .shared

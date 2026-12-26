@@ -1,5 +1,6 @@
 import BeatCore
 import BubbleDiver
+import FoamParade
 import FruitStorm
 import MotionKit
 import SwiftUI
@@ -20,6 +21,7 @@ enum DemoVideo {
         let sound: StereoSound? = switch game {
         case "dive": DiveDemo()?.sound()
         case "fruit": FruitDemo()?.sound()
+        case "foam": FoamDemo()?.sound()
         case "dance": DanceDemo.sound()
         default: nil
         }
@@ -34,6 +36,9 @@ enum DemoVideo {
             return { demo.view(at: Double($0) / FrameRecorder.rate) }
         case "fruit":
             guard let demo = FruitDemo() else { return nil }
+            return { demo.view(at: Double($0) / FrameRecorder.rate) }
+        case "foam":
+            guard let demo = FoamDemo() else { return nil }
             return { demo.view(at: Double($0) / FrameRecorder.rate) }
         case "dance":
             let demo = DanceDemo()

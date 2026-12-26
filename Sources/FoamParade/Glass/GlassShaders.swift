@@ -163,15 +163,50 @@ fragment float4 roomFragment(Varying in [[stage_in]], bool front [[front_facing]
 
 // MARK: Homlokzat
 
+// A ház emeletenként ismétlődik (`Facade.floor`): emelkedéskor a tégla és a fények nem ugranak.
+constant float storey = 6.8, courses = 90;
+
+static float3 wrapped(float x, float y, float scale) {
+    float a = y / storey * 6.28318, r = storey / 6.28318;
+    return float3(x, r * cos(a), r * sin(a)) * scale;
+}
+
+static void brickwork(thread Skin &s, Varying in) {
+    float3 p = in.local, m = abs(in.flatNormal);
+    float2 u = m.y > 0.7 ? p.xz : (m.x > m.z ? p.zy : p.xy);
+    float tall = storey / courses, row = floor(u.y / tall), course = fmod(row + courses * 10, courses);
+    float2 c = float2(u.x / 0.24 + 0.5 * fmod(course, 2.0), u.y / tall), e = float2(fract(c.x) * 0.24, fract(c.y) * tall);
+    float edge = min(min(e.x, 0.24 - e.x), min(e.y, tall - e.y)) + (cloud(wrapped(u.x, u.y, 60)) - 0.5) * 0.004;
+    float joint = 1 - smoothstep(0.004, 0.0065, edge);
+    float id = hash2(float2(floor(c.x), course));
+    float3 albedo = in.color.rgb * (0.62 + 0.62 * id) * (0.72 + 0.5 * cloud(wrapped(u.x, u.y, 28) + id * 9));
+    albedo = mix(albedo, float3(0.27, 0.235, 0.20) * (0.7 + 0.5 * noise(wrapped(u.x, u.y, 130))), joint);
+    // Kormos, esőverte foltok.
+    albedo *= 0.62 + 0.55 * cloud(wrapped(u.x * 1.5, u.y, 0.8) + 3) - 0.12 * smoothstep(0.55, 0.8, noise(wrapped(u.x * 10, u.y, 0.7) + 5));
+    s.albedo = albedo;
+    s.rough = 0.92;
+    float top = smoothstep(0.010, 0.004, tall - e.y), low = smoothstep(0.010, 0.004, e.y);
+    float3 bump = float3((smoothstep(0.010, 0.004, 0.24 - e.x) - smoothstep(0.010, 0.004, e.x)) * 0.5, (top - low) * 0.6, 0) * (1 - joint);
+    bump += (float3(noise(wrapped(u.x, u.y, 90) + 4), noise(wrapped(u.x, u.y, 90) + 8), 0.5) - 0.5) * 0.35;
+    s.normal = normalize(normalize(in.normal) + bump);
+}
+
 fragment float4 facadeFragment(Varying in [[stage_in]], constant Frame &f [[buffer(0)]], depth2d<float> sunMap [[texture(0)]]) {
-    Skin s = skin(in);
+    // A téglát itt rajzoljuk meg, a közös anyagminta helyett.
+    bool brick = int(in.material.z + 0.5) == 9;
+    Varying plain = in;
+    if (brick) plain.material.z = 0;
+    Skin s = skin(plain);
+    if (brick) brickwork(s, in);
     float3 p = in.world, v = normalize(f.eye.xyz - p);
+    // Az emeleten belüli magasság.
+    float level = p.y - storey * floor((p.y - 1.25 + storey / 2) / storey);
     // Kint a nap szemből, oldalról jön; a keret és a párkány árnyékot vet a falra.
     float3 l = normalize(float3(f.sunDir.x, f.sunDir.y, max(0.35, f.sunDir.z)));
     float shade = 1;
     for (int i = 0; i < int(f.size.z); i++) {
         float4 r = f.panes[i];
-        float2 q = p.xy + l.xy / l.z * max(0.0, 0.10 - p.z);
+        float2 q = float2(p.x, level) + l.xy / l.z * max(0.0, 0.10 - p.z);
         float2 lowSill = float2(r.x - 0.14, r.y - 0.17), highSill = float2(r.x + r.z + 0.14, r.y - 0.08);
         float2 a = smoothstep(lowSill - 0.02, lowSill + 0.02, q) * (1 - smoothstep(highSill - 0.02, highSill + 0.02, q));
         if (p.z < 0.09 && in.normal.z > 0.5) shade = min(shade, 1 - 0.75 * a.x * a.y);
@@ -182,12 +217,12 @@ fragment float4 facadeFragment(Varying in [[stage_in]], constant Frame &f [[buff
     // Este az ablakból kiszűrődő fény a kereten és a párkányon.
     for (int i = 0; i < int(f.size.z); i++) {
         float4 r = f.panes[i];
-        float2 d = max(max(r.xy - p.xy, p.xy - r.xy - r.zw), 0.0);
+        float2 at = float2(p.x, level), d = max(max(r.xy - at, at - r.xy - r.zw), 0.0);
         c += s.albedo * f.lampColor.rgb * f.lampPlace.w * 0.26 * exp(-length(d) * 3.6) * smoothstep(1.0, 3.0, f.sky.w);
     }
     // A két fali lámpa fénye.
     float2 lamps = float2(f.panes[0].x - 0.92, f.panes[int(f.size.z) - 1].x + f.panes[int(f.size.z) - 1].z + 0.92);
-    for (int i = 0; i < 2; i++) c += s.albedo * f.lampColor.rgb * smoothstep(1.6, 3.0, f.sky.w) * 0.9 * exp(-length(p.xy - float2(lamps[i], 1.62)) * 2.6);
+    for (int i = 0; i < 2; i++) c += s.albedo * f.lampColor.rgb * smoothstep(1.6, 3.0, f.sky.w) * 0.9 * exp(-length(float2(p.x, level) - float2(lamps[i], 1.62)) * 2.6);
     float3 r = reflect(-v, s.normal), f0 = mix(float3(0.04), s.albedo, s.metal);
     c += mix(f.horizon.rgb, f.sky.rgb, saturate(r.y)) * (f0 + (1 - f0) * pow(1 - saturate(dot(s.normal, v)), 5.0) * (1 - s.rough)) * (1 - 0.6 * s.rough);
     return float4(c + in.color.rgb * s.glow, 1);
@@ -375,25 +410,47 @@ fragment float4 glassFragment(Full in [[stage_in]], constant Frame &f [[buffer(0
 
 // MARK: Cseppek
 
-struct Drop { float4 position [[position]]; float2 local; float2 uv [[flat]]; };
+struct Drop { float4 position [[position]]; float2 local; float2 uv [[flat]]; float2 world [[flat]]; int pane [[flat]]; };
 vertex Drop dropVertex(uint id [[vertex_id]], uint which [[instance_id]], const device float4 *drops [[buffer(0)]], constant Frame &f [[buffer(2)]]) {
-    float2 l = float2(id & 1, id >> 1) * 2 - 1;
-    float2 p = drops[which].xy + l * drops[which].z * float2(1.0, 1.35);
+    // A csepp fölött rövid vizes nyom húzódik.
+    float2 l = float2(float(id & 1) * 3.6 - 1.8, float(id >> 1) * 10.6 - 1.8);
+    // Tévén is látszódjon: a legkisebb csepp is néhány képpont.
+    float2 p = drops[which].xy + l * (0.0065 + drops[which].z * 1.15);
     float4 c = f.viewProj * float4(p, 0.001, 1), m = f.viewProj * float4(drops[which].xy, 0, 1);
     int pane = f.size.z > 1.5 && drops[which].x > (f.panes[0].x + f.panes[0].z + f.panes[1].x) / 2 ? 1 : 0;
-    return { c, l, float2(m.x / m.w * 0.5 + 0.5 + inward(f, pane) / f.bounds.z, 0.5 - m.y / m.w * 0.5) };
+    return { c, l, float2(m.x / m.w * 0.5 + 0.5 + inward(f, pane) / f.bounds.z, 0.5 - m.y / m.w * 0.5), drops[which].xy, pane };
 }
-fragment float4 dropFragment(Drop in [[stage_in]], constant Frame &f [[buffer(0)]], texture2d<float> room [[texture(0)]]) {
+fragment float4 dropFragment(Drop in [[stage_in]], constant Frame &f [[buffer(0)]], texture2d<float> room [[texture(0)]],
+                             texture2d<float> one [[texture(1)]], texture2d<float> two [[texture(2)]]) {
     float2 l = in.local;
-    l.x *= 1 + 0.45 * saturate(l.y);
-    float d = length(l);
-    if (d > 1) discard_fragment();
-    // Lencse: fejjel lefelé mutatja a szobát.
-    float3 c = room.sample(smooth, in.uv + float2(-l.x, l.y) * float2(0.05, 0.09), level(2)).rgb;
-    float3 n = normalize(float3(l, sqrt(max(0.05, 1 - d * d))));
-    c = c * (1.15 - 0.7 * d * d) + skyLight(f) * (pow(saturate(dot(n, normalize(float3(-0.5, 0.65, 0.6)))), 30.0) * 2 + 0.15 * saturate(-n.y));
-    float a = smoothstep(1.0, 0.86, d);
-    return float4(c * a, a);
+    // Könnycsepp: fölfelé kissé megnyúlik.
+    float2 head = float2(l.x, l.y / (1 + 0.55 * saturate(l.y)));
+    float d = length(head);
+    float up = saturate((l.y - 1.0) / 7.6);
+    float wiggle = 0.22 * sin(l.y * 1.3 + in.world.x * 90);
+    float width = 0.50 * (1 - up);
+    float tail = l.y > 0.8 ? smoothstep(width, width * 0.4, abs(l.x - wiggle * up * 2)) * (1 - up) : 0;
+    float body_ = smoothstep(1.04, 0.90, d);
+    if (body_ <= 0 && tail <= 0) discard_fragment();
+    // A habon lefutó csepp világos marad.
+    float4 r = f.panes[in.pane];
+    float2 g = (in.world - r.xy) / r.zw;
+    float foam = f.dirty[in.pane] > 0.5 ? saturate((in.pane == 0 ? one : two).sample(smooth, g).z) : 0.0;
+    float3 day = skyLight(f) + f.sunColor.rgb * f.sunDir.w * 0.4;
+    float3 milk = float3(0.62, 0.74, 0.90) * day;
+    float shine = body_ > 0 ? 1.0 : 0.0;
+    float3 n = normalize(float3(head, sqrt(max(0.05, 1 - d * d))));
+    // Lencse: fejjel lefelé mutatja a szobát, a pereme sötét, az alja világos.
+    float3 c = room.sample(smooth, in.uv + float2(-head.x, head.y) * float2(0.05, 0.09), level(2)).rgb;
+    c = mix(c, milk, foam * 0.85);
+    c = c * (1.30 - 0.90 * pow(saturate(d), 3.0)) + day * 0.55 * saturate(-n.y) * d;
+    c += day * (pow(saturate(dot(n, normalize(float3(-0.5, 0.65, 0.6)))), 24.0) * 2.6 + 0.9 * smoothstep(0.24, 0.08, length(head - float2(-0.34, 0.38))));
+    float3 wet = mix(room.sample(smooth, in.uv + float2((l.x - wiggle) * 0.012, 0), level(1)).rgb, milk, foam * 0.85) * 1.1
+        + day * 0.45 * smoothstep(0.30, 0.0, abs(l.x - wiggle * up * 2 + 0.2));
+    float a = body_, b = tail * 0.75 * (1 - a);
+    // A csepp alatt halvány árnyék.
+    float shade = smoothstep(1.5, 0.9, length(head - float2(0.28, -0.42))) * 0.35 * (1 - a - b);
+    return float4(c * a * shine + wet * b, a + b + shade);
 }
 
 // MARK: Végső kép

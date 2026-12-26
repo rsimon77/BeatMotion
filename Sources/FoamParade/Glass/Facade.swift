@@ -11,15 +11,19 @@ enum Facade {
     private static let board = Paint(0xB58450, rough: 0.7, pattern: .planks, scale: 0.16)
     private static let rope = Paint(0xD8C08A, rough: 0.9, pattern: .weave)
 
+    /// Egy emelet: ennyi méter után a fal képe ismétlődik (a téglasorok is).
+    static let floor: Float = 6.8
+
     /// - Parameter reach: a kép széle középről, m-ben; a fal ennél kicsit nagyobb. `top`: a kép teteje.
-    static func mesh(panes: [GlassScene.Pane], reach: Float, top: Float) -> SolidMesh {
+    static func wall(panes: [GlassScene.Pane], reach: Float, top: Float) -> SolidMesh {
         var mesh = SolidMesh()
         let holes = panes.map { (low: SIMD2<Float>($0.origin), high: SIMD2<Float>($0.origin + $0.size)) }.sorted { $0.low.x < $1.low.x }
         func wall(_ low: SIMD2<Float>, _ high: SIMD2<Float>) {
             guard high.x > low.x, high.y > low.y else { return }
             mesh.box(V3((low.x + high.x) / 2, (low.y + high.y) / 2, -0.04), V3(high.x - low.x, high.y - low.y, 0.24), brick, round: 0.0003)
         }
-        let edge = reach + 0.6, low: Float = -0.7, high = top + 0.6, rim: Float = 0.07
+        // Emelkedéskor a fal ablak alatti és fölötti része is látszik.
+        let edge = reach + 0.6, low = -0.7 - floor, high = top + 0.6 + floor, rim: Float = 0.07
         var x = -edge
         for hole in holes {
             wall([x, low], [hole.low.x - rim, high])
@@ -42,22 +46,49 @@ enum Facade {
             mesh.box([middle.x, hole.high.y + rim + 0.06, 0.09], [size.x + 0.30, 0.12, 0.10], stone, round: 0.02)
         }
 
-        mesh.box([0, -0.07, 0.62], [2 * edge, 0.06, 0.86], board, round: 0.012)
-        mesh.box([0, -0.10, 1.07], [2 * edge, 0.12, 0.04], steel, round: 0.012)
-        for side in [Float(-1), 1] {
-            let x = side * (reach * 0.86)
-            mesh.rod([x, -0.05, 0.75], [x, high, 0.75], 0.014, rope)
-            mesh.rod([x, -0.05, 0.75], [x, 0.16, 0.75], 0.030, steel)
-        }
-        bucket(&mesh, at: [reach * 0.80, -0.04, 0.55])
         for (side, x) in [(Float(-1), holes.first?.low.x ?? 0), (1, holes.last?.high.x ?? 0)] {
             guard let hole = holes.first else { break }
             shutter(&mesh, edge: x + side * (rim + 0.02), side: side, low: hole.low.y - rim, high: hole.high.y + rim)
             let lamp = x + side * 0.92
             if abs(lamp) < reach { lantern(&mesh, at: [lamp, 1.78, 0.08]) }
-            if abs(x) + 1.0 < reach { ivy(&mesh, side: side, from: x + side * 1.18, to: side * edge, top: high) }
+            if abs(x) + 1.0 < reach { ivy(&mesh, side: side, from: x + side * 1.18, to: side * edge, top: 2.95) }
         }
         return mesh
+    }
+
+    /// Ami az állvánnyal együtt marad: deszka, korlát, kötelek, vödör.
+    static func scaffold(reach: Float, isShared: Bool = false) -> SolidMesh {
+        var mesh = SolidMesh()
+        let edge = reach + 0.6
+        mesh.box([0, -0.07, 0.62], [2 * edge, 0.06, 0.86], board, round: 0.012)
+        mesh.box([0, -0.10, 1.07], [2 * edge, 0.12, 0.04], steel, round: 0.012)
+        for side in [Float(-1), 1] {
+            let x = side * ropeSide(reach)
+            mesh.rod([x, -0.05, ropeDepth], [x, 0.16, ropeDepth], 0.030, steel)
+        }
+        // Két ablaknál középen áll, hogy ne lógjon a külső pedálra.
+        bucket(&mesh, at: [isShared ? 0 : reach * 0.80, -0.04, 0.55])
+        return mesh
+    }
+
+    /// Ennyivel van az állvány két kötele a fal előtt, és ilyen magasan van a tövük (m).
+    private static let ropeDepth: Float = 0.75, ropeFoot: Float = 0.10
+
+    /// Közelebb van a fal síkjánál, ezért beljebb kell állnia, hogy a képen maradjon; a kamera 5 m-re van.
+    private static func ropeSide(_ reach: Float) -> Float { reach * (1 - ropeDepth / GlassRenderer.distance) - 0.10 }
+
+    /// A két kötél, amely szélben kileng.
+    static func ropes(reach: Float, top: Float) -> SolidMesh {
+        var mesh = SolidMesh()
+        for side in [Float(-1), 1] { mesh.rod([side * ropeSide(reach), ropeFoot, ropeDepth], [side * ropeSide(reach), top + 0.6, ropeDepth], 0.014, rope) }
+        return mesh
+    }
+
+    /// A kötelek dőlése a tövüktől fölfelé, az állvánnyal együtt emelkedve.
+    static func ropes(sway: Double, lift: Float) -> SolidInstance {
+        var lean = matrix_identity_float4x4
+        lean.columns.1.x = Float(tan(sway))
+        return SolidInstance(part: 0, model: move(0, lift + ropeFoot, 0) * lean * move(0, -ropeFoot, 0))
     }
 
     /// Zsalugáter, a kerettől kifelé nyitva.

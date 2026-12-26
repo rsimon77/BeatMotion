@@ -14,12 +14,14 @@ package struct FoamView: View {
     }
 
     package var body: some View {
-        FoamLayout(model: model, phase: model.phase, cameraStatus: model.camera.status, needsStepBack: model.needsStepBack, scene: {
+        FoamLayout(model: model, phase: model.phase, cameraStatus: model.camera.status, needsStepBack: model.needsStepBack,
+                   isAway: model.isAway, scene: {
             model.noteDrawn()
             return model.scene()
-        }, leave: leave)
+        }, gameScene: { model.gameScene(calm: $0) }, leave: leave)
         .preferredColorScheme(.dark)
         .keepsDisplayAwake()
+        .onAppear { model.enter() }
     }
 }
 
@@ -28,15 +30,19 @@ struct FoamLayout: View {
     let phase: FoamModel.Phase
     var cameraStatus = CameraController.Status.running
     var needsStepBack = false
-    let scene: @MainActor () -> FoamScene
+    var isAway = false
+    var scene: @MainActor () -> FoamScene = { FoamScene() }
+    /// A paraméter a csökkentett mozgás.
+    var gameScene: @MainActor (Bool) -> FoamGameScene = { _ in FoamGameScene() }
     var leave: () -> Void = {}
 
     @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isCameraNeeded: Bool {
         switch phase {
-        case .standing, .trial: true
-        case .start, .trialDone: false
+        case .standing, .playing, .trial: true
+        case .start, .result, .trialDone: false
         }
     }
 
@@ -51,10 +57,13 @@ struct FoamLayout: View {
                 case .standing(let progress):
                     Fitted {
                         StandingCard(camera: model.camera, outlines: model.outlines, progress: progress, needsStepBack: needsStepBack,
-                                     colors: [Theme.violet], border: Theme.turquoise.opacity(0.6), name: { _ in nil }, back: model.backToStart)
+                                     colors: FoamGameStage.colors, border: Theme.turquoise.opacity(0.6), name: model.name, back: model.backToStart)
                     }
+                case .playing(let game): Fitted { playing(game) }
+                case .result(let game): Fitted { result(game) }
                 case .trial(let trial): Fitted { trying(trial) }
-                case .trialDone(let result): Fitted { FoamTrialCard(result: result, again: model.startTrial, back: model.backToStart) }
+                case .trialDone(let result):
+                    Fitted { FoamTrialCard(result: result, again: { model.start(isTrial: true) }, back: model.backToStart) }
                 }
             }
         }
@@ -66,26 +75,160 @@ struct FoamLayout: View {
         if case .trial = phase {
             // A kijelző ütemére rajzol, így a mért késés a valódi.
             if isSnapshot { FoamStage(scene: scene()) } else { TimelineView(.animation) { _ in FoamStage(scene: scene()) } }
+        } else if case .playing(let game) = phase {
+            let players = game.stage.homes.count
+            if isSnapshot {
+                FoamGameStage(scene: gameScene(reduceMotion), players: players)
+            } else {
+                TimelineView(.animation) { _ in FoamGameStage(scene: gameScene(reduceMotion), players: players) }
+            }
         } else {
             FoamShowcase()
             FoamArt.ink.opacity(0.30).ignoresSafeArea()
         }
     }
 
+    // MARK: Kezdőképernyő
+
     private var startScreen: some View {
-        VStack(spacing: 34) {
+        VStack(spacing: 26) {
             Text("Habparádé").font(Theme.display(110)).foregroundStyle(.white).neon(Theme.turquoise, radius: 16)
                 .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 14) {
-                Text("A játék még készül.").font(Theme.display(48)).foregroundStyle(.white)
-                Text("A kamerapróba már megy: megmutatja, jól követi-e a szivacs a kezedet.").font(Theme.body(32))
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 40) {
+                    rule("bubbles.and.sparkles.fill", "Habozd be az ablakot!")
+                    rule("arrow.down.to.line", "Húzd le a habot!")
+                    rule("shoe.fill", "Száraz a szivacs? Taposs a pedálra!")
+                }
+                .padding(.bottom, 8)
+                choice("Játékosok") {
+                    ForEach(1...2, id: \.self) { count in
+                        option(count == 1 ? "Egy játékos" : "Két játékos", isOn: model.playerCount == count) { model.playerCount = count }
+                    }
+                }
+                if model.playerCount == 1, model.names.count == 2 {
+                    choice("Ki játszik?") {
+                        ForEach(model.names, id: \.self) { name in
+                            option(name, isOn: model.soloName == name) { model.pickedName = name }
+                        }
+                    }
+                }
+                choice("Fokozat") {
+                    ForEach(FoamDifficulty.allCases, id: \.self) { level in
+                        option(level.title, isOn: model.difficulty == level) { model.difficulty = level }
+                    }
+                }
+                HStack(spacing: 14) {
+                    Text("Egyéni igazítás").font(Theme.body(28, .bold)).lineLimit(1).fixedSize().frame(width: 250, alignment: .leading)
+                    option("Be", isOn: model.adapts) { model.adapts = true }.frame(width: 130)
+                    option("Ki", isOn: !model.adapts) { model.adapts = false }.frame(width: 130)
+                    Text("A játék megjegyzi, ki meddig ér el.").font(Theme.body(24)).foregroundStyle(Theme.soft)
+                }
             }
-            .panel(padding: 40, border: Theme.turquoise.opacity(0.6))
-            Button("Kamerapróba", action: model.startTrial)
+            .panel(padding: 34, border: Theme.turquoise.opacity(0.6))
+            .frame(width: 1560)
+            Button("Mossuk le!") { model.start() }
                 .buttonStyle(BigButtonStyle(kind: .primary, size: 48)).keyboardShortcut(.defaultAction)
-            Button("Játékválasztó", action: leave).buttonStyle(BigButtonStyle(size: 32)).keyboardShortcut(.cancelAction)
+            HStack(spacing: 24) {
+                Button("Játékválasztó", action: leave).keyboardShortcut(.cancelAction)
+                Button("Kamerapróba") { model.start(isTrial: true) }
+            }
+            .buttonStyle(.big)
         }
     }
+
+    private func rule(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 36, weight: .bold)).foregroundStyle(Theme.gold).accessibilityHidden(true)
+            Text(text).font(Theme.body(28)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func choice(_ title: String, @ViewBuilder _ options: () -> some View) -> some View {
+        HStack(spacing: 14) {
+            Text(title).font(Theme.body(28, .bold)).frame(width: 250, alignment: .leading)
+            options()
+        }
+    }
+
+    private func option(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).frame(maxWidth: .infinity) }
+            .buttonStyle(ChoiceStyle(color: Theme.gold, isOn: isOn, size: 28))
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    // MARK: Játék
+
+    private func playing(_ game: FoamGame) -> some View {
+        ZStack {
+            FoamHUD(game: game, name: model.name)
+            backButton
+            if isAway { comeBack(game.stage.homes.count) }
+        }
+    }
+
+    private var backButton: some View {
+        VStack {
+            Spacer()
+            HStack {
+                Button("Vissza", action: model.backToStart).buttonStyle(BigButtonStyle(size: 30)).keyboardShortcut(.cancelAction)
+                Spacer()
+            }
+            .padding(.horizontal, 24).padding(.bottom, 8)
+        }
+    }
+
+    private func comeBack(_ players: Int) -> some View {
+        Text(players == 1 ? "Gyere vissza a kamera elé!" : "Gyertek vissza a kamera elé!").font(Theme.display(58)).foregroundStyle(.white)
+            .panel(padding: 44, border: Theme.gold)
+    }
+
+    // MARK: Eredmény
+
+    static func title(stars: Int) -> String { stars >= 3 ? "Ragyog az egész ház!" : stars == 2 ? "Szép tiszta munka!" : "Jó kezdés!" }
+
+    private func result(_ game: FoamGame) -> some View {
+        VStack(spacing: 22) {
+            Text(Self.title(stars: game.stars)).font(Theme.display(68)).foregroundStyle(.white)
+            HStack(spacing: 30) {
+                ForEach(1...3, id: \.self) { i in
+                    Image(systemName: i <= game.stars ? "star.fill" : "star").font(.system(size: 92, weight: .bold))
+                        .foregroundStyle(i <= game.stars ? Theme.gold : Theme.text.opacity(0.35))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(game.stars) csillag a háromból")
+            Text("\(game.score.formatted(.number.locale(Self.hungarian))) pont").font(Theme.display(70)).foregroundStyle(Theme.gold)
+            HStack(spacing: 20) {
+                ForEach(Array(game.rooms.enumerated()), id: \.offset) { window, room in
+                    if let kind = RoomKind(rawValue: room) {
+                        VStack(spacing: 8) {
+                            RoomThumbnail(room: kind, daylight: Double(window)).frame(width: 350, height: 230).clipShape(RoundedRectangle(cornerRadius: 16))
+                                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.7), lineWidth: 3))
+                                .accessibilityHidden(true)
+                            Text(kind.title).font(Theme.body(26, .bold)).lineLimit(1)
+                        }
+                    }
+                }
+            }
+            VStack(spacing: 6) {
+                ForEach(FoamHUD.order(game.stage.homes), id: \.self) { i in
+                    Text("\(model.name(i) ?? "\(i + 1). játékos"): \(Self.area(game.washed[i])) m² tiszta ablak")
+                        .font(Theme.body(36, .bold)).foregroundStyle(FoamGameStage.colors[i % 2])
+                }
+            }
+            HStack(spacing: 28) {
+                Button("Újra!") { model.start() }.buttonStyle(BigButtonStyle(kind: .primary, size: 40)).keyboardShortcut(.defaultAction)
+                Button("Vissza", action: model.backToStart).buttonStyle(BigButtonStyle(size: 32)).keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(.horizontal, 30)
+        .panel(padding: 40, border: Theme.turquoise.opacity(0.6))
+    }
+
+    private static let hungarian = Locale(identifier: "hu_HU")
+    static func area(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(hungarian)) }
 
     // MARK: Kamerapróba
 
@@ -94,14 +237,10 @@ struct FoamLayout: View {
             VStack {
                 progress(trial).plate(FoamArt.ink, border: Theme.gold).padding(.top, 20)
                 Spacer()
-                HStack {
-                    Button("Vissza", action: model.backToStart).buttonStyle(BigButtonStyle(size: 30)).keyboardShortcut(.cancelAction)
-                    Spacer()
-                }
-                .padding(.horizontal, 24).padding(.bottom, 8)
             }
+            backButton
             if trial.unseen > 0.6 {
-                Text("Gyere vissza a kamera elé!").font(Theme.display(58)).foregroundStyle(.white).panel(padding: 44, border: Theme.gold)
+                comeBack(1)
             } else {
                 card(trial.step)
             }
@@ -157,6 +296,51 @@ struct FoamLayout: View {
         .plate(FoamArt.ink, border: Theme.gold)
         .frame(maxWidth: .infinity, alignment: isLeft ? .leading : .trailing)
         .padding(.horizontal, 24)
+    }
+}
+
+private extension FoamDifficulty {
+    var title: String {
+        switch self {
+        case .easy: "Könnyű"
+        case .normal: "Közepes"
+        case .hard: "Nehéz"
+        }
+    }
+}
+
+/// Egy kész szoba kicsi képe tiszta ablakkal, ünneplő lakókkal.
+private struct RoomThumbnail: View {
+    let room: RoomKind, daylight: Double
+    @Environment(\.isSnapshot) private var isSnapshot
+    @State private var image: CGImage?
+    @MainActor private static var made: [String: CGImage] = [:]
+
+    private var key: String { "\(room)-\(daylight)" }
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.36, green: 0.45, blue: 0.66)
+            if let image = image ?? Self.made[key] ?? (isSnapshot ? make() : nil) {
+                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill)
+            }
+        }
+        .task {
+            guard image == nil, !isSnapshot else { return }
+            await GlassPipeline.shared?.prepare(room)
+            image = make()
+        }
+    }
+
+    private func make() -> CGImage? {
+        if let ready = Self.made[key] { return ready }
+        // A teljes képből csak az üveg mögötti szoba kell.
+        let scene = GlassScene(room: room, daylight: daylight, party: 1), size = CGSize(width: 1440, height: 1097), view = FoamViewport(size)
+        let from = view.point([-1.08, 2.02]), to = view.point([1.08, 0.6])
+        let whole = GlassRenderer.image(scene, GlassWatcher.still(scene, time: 14.2), width: Int(size.width), height: Int(size.height))?.image
+        let image = whole?.cropping(to: CGRect(x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y))
+        Self.made[key] = image
+        return image
     }
 }
 

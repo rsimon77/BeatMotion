@@ -7,7 +7,7 @@ import SwiftUI
 struct FoamScene {
     struct Tool {
         var center: SIMD2<Double>
-        /// Lelógó kéznél hamis: a szivacs ilyenkor halvány, és nem mos.
+        /// Lelógó kéznél hamis: a szivacs ilyenkor elemelkedik, és nem mos.
         var isTouching: Bool
     }
 
@@ -56,7 +56,7 @@ struct FoamScene {
     }
 }
 
-/// A próba képe: a 3D-s ablak, előtte szivacs, vezetőpont, pedálok és a játékos sziluettje.
+/// A próba képe: a 3D-s ablak, benne szivacs és pedálok, előtte a vezetőpont és a játékos sziluettje.
 struct FoamStage: View {
     let scene: FoamScene
 
@@ -73,43 +73,26 @@ struct FoamStage: View {
     private var window: GlassScene {
         var window = GlassScene(room: .livingRoom, hand: scene.tools.first { $0.isTouching }?.center)
         if let glass = scene.glass { window.panes = [.init(origin: glass.origin, size: glass.size, glass: glass)] }
+        window.tools = scene.tools.map {
+            ToolLook(kind: .sponge, blade: Blade(center: $0.center, across: [1, 0]), velocity: .zero, width: FoamTrial.sponge, isTouching: $0.isTouching)
+        }
+        if scene.showsPedals {
+            window.pedals = [-1.0, 1].map { PedalLook(x: $0 * Pedal.offset, press: scene.pressed == $0 ? 1 : 0, glow: scene.pedal == $0 ? 1 : 0) }
+        }
         if let hand = window.hand { window.viewpoint = hand.x * 0.4 }
         return window
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
         let view = FoamViewport(size)
-        // A játékos rajta áll a pedálon.
-        if scene.showsPedals { for side in [-1.0, 1] { pedal(context, side, view) } }
-        if let outline = scene.outline { figure(context, outline, view) }
-        for tool in scene.tools { sponge(context, tool, view) }
+        if let outline = scene.outline { FoamGameStage.figure(context, outline, view, player: 0) }
+        if scene.showsPedals, let side = scene.pedal, scene.pressed != side { arrow(context, side, view) }
         if let guide = scene.guide { lead(context, guide, view) }
     }
 
-    /// Karcsú, teli sziluett; kissé áttetsző, hogy a test előtt megmosott üveg is látsszon.
-    private func figure(_ context: GraphicsContext, _ outline: Outline, _ view: FoamViewport) {
-        let shape = outline.solidPath(view.point)
-        guard !shape.isEmpty else { return }
-        let line = { (width: Double) in StrokeStyle(lineWidth: view.scale * width, lineCap: .round, lineJoin: .round) }
-        var outside = context
-        outside.clip(to: shape, options: .inverse)
-        outside.stroke(shape, with: .color(FoamArt.ink.opacity(0.75)), style: line(0.075))
-        context.fill(shape, with: .color(Color(red: 0.30, green: 0.18, blue: 0.52).opacity(0.6)))
-        context.stroke(shape, with: .color(Theme.violet), style: line(0.042))
-    }
-
-    /// Lapos fellépő a járdán; a kért pedál arany, az eltalált zöld.
-    private func pedal(_ context: GraphicsContext, _ side: Double, _ view: FoamViewport) {
+    /// Nyíl a kért pedál fölött.
+    private func arrow(_ context: GraphicsContext, _ side: Double, _ view: FoamViewport) {
         let c = view.point([side * Pedal.offset, Pedal.height]), r = view.scale * Pedal.radius
-        let isPressed = scene.pressed == side, isAsked = scene.pedal == side
-        let color = isPressed ? Color(red: 0.35, green: 0.90, blue: 0.45) : isAsked ? Theme.gold : Color(red: 0.45, green: 0.52, blue: 0.64)
-        func plate(_ grow: Double, lift: Double) -> Path {
-            Path(ellipseIn: CGRect(x: c.x - r * grow, y: c.y - r * 0.45 * grow - lift, width: r * 2 * grow, height: r * 0.9 * grow))
-        }
-        if isAsked || isPressed { context.stroke(plate(1.25, lift: 0), with: .color(color), lineWidth: r * 0.08) }
-        context.fill(plate(1, lift: -r * 0.14), with: .color(FoamArt.ink))
-        context.fill(plate(1, lift: isPressed ? -r * 0.08 : 0), with: .color(color))
-        guard isAsked, !isPressed else { return }
         var arrow = Path()
         arrow.move(to: CGPoint(x: c.x, y: c.y - r * 0.75))
         arrow.addLine(to: CGPoint(x: c.x - r * 0.45, y: c.y - r * 1.35))
@@ -117,22 +100,6 @@ struct FoamStage: View {
         arrow.closeSubpath()
         context.fill(arrow, with: .color(Theme.gold))
         context.stroke(arrow, with: .color(FoamArt.ink), lineWidth: r * 0.06)
-    }
-
-    /// Pontosan akkora, amekkora sávot mos.
-    private func sponge(_ context: GraphicsContext, _ tool: FoamScene.Tool, _ view: FoamViewport) {
-        let c = view.point(tool.center), wide = view.scale * FoamTrial.sponge, tall = wide * 0.62
-        let box = CGRect(x: c.x - wide / 2, y: c.y - tall / 2, width: wide, height: tall)
-        let shape = Path(roundedRect: box, cornerRadius: wide * 0.14)
-        var context = context
-        context.opacity = tool.isTouching ? 0.95 : 0.35
-        context.fill(shape, with: .color(Color(red: 1.0, green: 0.80, blue: 0.25)))
-        for (x, y, size) in [(0.2, 0.3, 0.09), (0.45, 0.62, 0.12), (0.72, 0.32, 0.08), (0.83, 0.68, 0.06), (0.22, 0.74, 0.06)] {
-            let d = wide * size
-            context.fill(Path(ellipseIn: CGRect(x: box.minX + box.width * x - d / 2, y: box.minY + box.height * y - d / 2, width: d, height: d)),
-                         with: .color(Color(red: 0.86, green: 0.58, blue: 0.10)))
-        }
-        context.stroke(shape, with: .color(FoamArt.ink), lineWidth: wide * 0.035)
     }
 
     /// A vezetőpont a szivacs fölött is látszik; előtte halványuló pontsor mutatja az utat.

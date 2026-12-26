@@ -11,6 +11,8 @@ struct GlassScene {
         var origin: SIMD2<Double>, size: SIMD2<Double>
         /// Rács nélkül az üveg tiszta.
         var glass: FoamCore.Glass?
+        /// Az üvegen lévő foltok; a kész (1-es haladású) nem látszik.
+        package var stains: [Stain] = []
     }
 
     var room = RoomKind.livingRoom
@@ -26,6 +28,14 @@ struct GlassScene {
     var curtain = 0.0, wipe = 0.0
     /// Ennyi méter magas, illetve legalább ennyi széles a kép.
     var tall = 3.2, wide = 4.2
+    /// Az üveg előtt mozgó szerszámok, színpadi méterekben.
+    package var tools: [ToolLook] = []
+    /// Ennyi méterrel látszik lejjebb a ház (emelkedés); ami az állványhoz tartozik, a helyén marad.
+    var lift = 0.0
+    /// Az állvány köteleinek kilengése (rad), szélben.
+    var sway = 0.0
+    var pigeon: PigeonLook?
+    var pedals: [PedalLook] = []
 
     /// Két ablaknál a szobából a falköz kimarad, különben a középen zajló jelenetek nem látszanának.
     /// Az üveg pontjához a mögötte látható szobarész síkbeli helyét adja.
@@ -34,6 +44,48 @@ struct GlassScene {
         let left = panes[0].origin.x + panes[0].size.x, right = panes[1].origin.x, half = (right - left) / 2
         return [p.x + (p.x < left + half ? half : -half), p.y]
     }
+}
+
+/// Egy szerszám egy pillanatban, ahogyan a rajz látja.
+package struct ToolLook {
+    package enum Kind: Sendable, CaseIterable { case sponge, squeegee, brush, wideSqueegee }
+
+    package var kind: Kind
+    /// A közepe és az él iránya a színpadon.
+    package var blade: Blade
+    /// m/s; ebből dől és nyomódik össze a szivacs, és hajlik a gumi.
+    package var velocity: SIMD2<Double>
+    /// A mosott sáv szélessége (m).
+    package var width: Double
+    /// Hamis, ha elemelkedett az üvegtől.
+    package var isTouching: Bool
+
+    package init(kind: Kind, blade: Blade, velocity: SIMD2<Double>, width: Double, isTouching: Bool) {
+        self.kind = kind
+        self.blade = blade
+        self.velocity = velocity
+        self.width = width
+        self.isTouching = isTouching
+    }
+}
+
+/// A párkányra szálló galamb egy pillanatban.
+struct PigeonLook {
+    /// A teste közepe.
+    var place: SIMD2<Double>
+    /// Ennyi mp-e érkezett, illetve indult el.
+    var age: Double
+    var leaving: Double?
+    /// Elhessegették: ijedten repül el, és nem hagy pöttyöt.
+    var chased = false
+}
+
+/// Padlópedál az állványon, y = 0,10-nél, 0,22 m fél szélességgel.
+struct PedalLook {
+    var x: Double
+    /// 0…1.
+    var press: Double
+    var glow: Double
 }
 
 /// A színpad métereiből képernyőpontok.
