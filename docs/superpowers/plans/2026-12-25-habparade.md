@@ -313,15 +313,17 @@ public struct FoamGame {
 - **Profil:** csak a `reach` frissül, a `FruitGame` módján (a kézmozgások vízszintes távolságának 95. százaléka); `moves` és `reaction` nem változik. `adapts == false` esetén a `learned` azonos a kapottal.
 
 **Lépések:**
-- [ ] Tesztsegéd: bábu, amely a szabályos testhelyzetekkel végigmossa az ablakát (előbb szivacs-, aztán lehúzósávok, foltonként a kellő mozdulat). A 13. feladat demója is erre épül, ezért a `FoamCore/FoamPuppet.swift` fájlba kerül: `public struct FoamPuppet { init(stage: StageMap, space: BodySpace, player: Int, speed: Double); mutating func pose(for game: FoamGame, time: Double) -> BodyPose }`.
-- [ ] Bukó tesztek:
+- [x] Tesztsegéd: bábu, amely a szabályos testhelyzetekkel végigmossa az ablakát (előbb szivacs-, aztán lehúzósávok, foltonként a kellő mozdulat). A 13. feladat demója is erre épül, ezért a `FoamCore/FoamPuppet.swift` fájlba kerül: `public struct FoamPuppet { init(stage: StageMap, space: BodySpace, player: Int, speed: Double); mutating func pose(for game: FoamGame, time: Double) -> BodyPose }`.
+- [x] Bukó tesztek:
   - Menet: `negyAblakUtanVege`, `aBabuHaromCsillagotKap` (1 és 2 játékos, mindhárom fokozat, 1 m/s-os kéz; egyben azt is igazolja, hogy az idő elég), `akiCsakAllAzIsVegigjut` (1 csillag), `azIdoLejartaUtanTovabbmegy`, `azIdoLejartaNemPontozKetszer`, `aFokozatNemValtozik`, `ugyanabbolAMagbolUgyanazAJatek`, `negyKulonbozoSzoba`.
   - Két játékos: `aKetAblakFuggetlen`, `aNagyLehuzasMegvarjaAMasikat`, `akiVegzettEgyMasodpercenBelulBuborekotKap`, `amelyikAblakFolottVanAnnakAzEszkoze`, `azEgyuttesHuzasRaadastEr`.
   - Pont: `aPontokATervSzerintiek` (tételenként), `aCsillagokHatarai` (0,749 → 1; 0,75 → 2; 0,95 → 3).
   - Meglepetés: `aGalambElhessegetheto`, `aGalambPottyotHagy`, `lehuzasKozbenNincsGalamb`, `aSzelrohamAGuggolasertPontotAd`, `aSzelNemBuntet`.
   - Kiesés: `akiKimegyNemVeszit`, `huszMasodpercUtanMegtisztulAzAblaka`, `visszaterveFolytatja`, `uresSzobaElottAll` (10 percnyi üres képkocka), `felMasodpercAkadasNemUgrat`.
   - Profil: `csakAKinyulastTanulja`, `kikapcsolvaNemTanul`.
-- [ ] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
+- [x] Futtatás: bukik. Megvalósítás, zöld, teljes tesztkör, commit.
+
+**Megvalósítás közben eldőlt:** a `window` 0-tól számol, és az emelkedés felénél vált (`hasRisen`): onnan már az új, koszos ablak érkezik, de mosni csak a végén lehet. A galamb a játékos helyétől 0,35 m-re ül, és 0,95 m magasra pottyant. A 20 mp-es kiesés csak addig számít, amíg a társ látszik. A szél feltartja a nagy lehúzást, alatta víz csorog az üvegen.
 
 ### 7. feladat: Élethű üveg, ház és a macskás nappali
 

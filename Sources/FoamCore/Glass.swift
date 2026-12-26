@@ -203,6 +203,11 @@ public struct Glass: Sendable {
         }
     }
 
+    /// Fentről víz fut végig az üvegen.
+    mutating func shower() {
+        addDrip(at: origin + size * [Double.random(in: 0.01...0.99, using: &random), 0.99], size: Double.random(in: Self.dripSize.upperBound...Self.maxDripSize, using: &random))
+    }
+
     /// Új csepp, ha van még hely.
     mutating func addDrip(at position: SIMD2<Double>, size: Double) {
         guard drips.count < Self.maxDrips else { return }
@@ -261,7 +266,7 @@ public struct Glass: Sendable {
     }
 
     static func isLoose(_ cell: GlassCell) -> Bool { cell.y >= loose }
-    private static func isClean(_ cell: GlassCell) -> Bool { cell.x < clean && cell.z < clean }
+    static func isClean(_ cell: GlassCell) -> Bool { cell.x < clean && cell.z < clean }
 
     /// Az üveg állapota egy ponton; `nil`, ha a pont az üvegen kívül van.
     public subscript(_ point: SIMD2<Double>) -> GlassCell? { index(point).map { cells[$0] } }

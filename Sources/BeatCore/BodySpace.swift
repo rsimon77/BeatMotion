@@ -32,7 +32,8 @@ public enum Limb: String, CaseIterable, Codable, Sendable {
 /// Kis és nagy gyereknek így ugyanaz a kör ugyanannyira van messze.
 public struct BodySpace: Sendable {
     /// A mintafigura törzse és csípőmagassága.
-    private static let torso = 0.72, hip = 1.12
+    private static let torso = 0.72
+    package static let hip = 1.12
     public let scale: Double, homeX: Double
     private let hipHeight: Double
 

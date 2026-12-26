@@ -1,3 +1,9 @@
+/// Mennyi pontot érnek a dolgok.
+enum FoamPoints {
+    static let window = 500, stain = 50, streakFree = 100, bigPull = 100, together = 100
+    static let second = 5, bubble = 5, pigeon = 30, duck = 50
+}
+
 public enum FoamDifficulty: String, CaseIterable, Sendable {
     case easy, normal, hard
 

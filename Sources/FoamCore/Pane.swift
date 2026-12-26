@@ -16,7 +16,7 @@ public struct Pane: Sendable {
     /// Az üveg alsó és felső széle (m).
     static let bottom = 0.30, top = 2.20
     /// A láb csak ez alatt mos, ekkora kefével (m).
-    private static let footTop = 0.60, brush = 0.24
+    public static let footTop = 0.60, brush = 0.24
     /// Ennyi törlésre elég egy szivacsnyi víz (m), és ennyit ér szárazon.
     private static let spongePath = 8.0, dryStrength = 0.4
     /// A pedál vízsugarának szélessége (m).
@@ -30,6 +30,9 @@ public struct Pane: Sendable {
     public private(set) var glass: Glass, stains: [Stain], stage = Stage.foam
     /// A szivacs vize: 1 tele, 0 száraz.
     public private(set) var wetness = 1.0
+
+    /// Játékosonként az általuk lehúzott felület (m²).
+    public private(set) var washed: [Int: Double] = [:]
 
     private let difficulty: FoamDifficulty, hasFeet: Bool
     /// Az üvegnek még nem átadott idő.
@@ -66,6 +69,25 @@ public struct Pane: Sendable {
         return stage == .waiting ? 1 : (glass.foamedShare + glass.wipedShare) / 2
     }
 
+    /// 0…1, mennyi van meg a szakasz továbblépéséhez kellő felületből.
+    public var progress: Double {
+        switch stage {
+        case .foam: min(1, glass.foamedShare / difficulty.needed)
+        case .wipe: min(1, glass.wipedShare / difficulty.needed)
+        case .waiting, .rinsed: 1
+        }
+    }
+
+    /// Van-e még dolga a szivacsnak, illetve a lehúzónak ezen a ponton.
+    public func needsWork(at point: SIMD2<Double>) -> Bool {
+        guard let cell = glass[point] else { return false }
+        return switch stage {
+        case .foam: !Glass.isLoose(cell)
+        case .wipe: !Glass.isClean(cell)
+        case .waiting, .rinsed: false
+        }
+    }
+
     /// Egy képkocka mozdulatai és a közben eltelt idő.
     public mutating func add(_ moves: [ToolMove], strikes: [Strike], elapsed: Double) -> [PaneEvent] {
         var events: [PaneEvent] = refilled ? [.sponge(refilled: true)] : []
@@ -81,6 +103,12 @@ public struct Pane: Sendable {
             carry -= Glass.step
         }
         return events
+    }
+
+    /// Az öblítővíz egy képkockája a nagy lehúzás alatt.
+    mutating func shower() {
+        glass.shower()
+        glass.shower()
     }
 
     /// A vízpedál: újra tele a szivacs, habozás közben az üvegre is jut egy sugár.
@@ -138,7 +166,8 @@ public struct Pane: Sendable {
 
     private mutating func wipe(_ moves: [ToolMove], _ elapsed: Double, _ events: inout [PaneEvent]) {
         for move in moves.compactMap(onGlass) {
-            glass.pull(from: move.from, to: move.to, width: move.limb.isFoot ? Self.brush : difficulty.squeegee)
+            let cells = glass.pull(from: move.from, to: move.to, width: move.limb.isFoot ? Self.brush : difficulty.squeegee)
+            washed[move.player, default: 0] += Double(cells) * Glass.cell * Glass.cell
         }
         if let enough {
             self.enough = enough + elapsed
