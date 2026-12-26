@@ -1,6 +1,5 @@
-import BeatCore
+@testable import BeatCore
 import Testing
-@testable import FruitCore
 
 @Suite struct StrikeDetectorTests {
     /// Egy játékos a színpad közepén; a képen 1 egység 3,6 méter.

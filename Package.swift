@@ -11,10 +11,13 @@ let package = Package(
         .target(name: "BubbleDiver", dependencies: ["BeatCore", "BubbleCore", "MotionKit"]),
         .target(name: "FruitCore", dependencies: ["BeatCore"]),
         .target(name: "FruitStorm", dependencies: ["BeatCore", "FruitCore", "MotionKit"]),
-        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit", "BubbleDiver", "FruitCore", "FruitStorm"]),
+        .target(name: "FoamCore", dependencies: ["BeatCore"]),
+        .target(name: "FoamParade", dependencies: ["BeatCore", "FoamCore", "MotionKit"]),
+        .executableTarget(name: "BeatMotion", dependencies: ["BeatCore", "MotionKit", "BubbleDiver", "FruitCore", "FruitStorm", "FoamCore", "FoamParade"]),
         .testTarget(name: "BeatCoreTests", dependencies: ["BeatCore"]),
         .testTarget(name: "BubbleCoreTests", dependencies: ["BubbleCore", "BeatCore"]),
         .testTarget(name: "FruitCoreTests", dependencies: ["FruitCore", "BeatCore"]),
-        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleCore", "MotionKit", "BubbleDiver", "FruitCore", "FruitStorm"]),
+        .testTarget(name: "FoamCoreTests", dependencies: ["FoamCore", "BeatCore"]),
+        .testTarget(name: "BeatMotionTests", dependencies: ["BeatMotion", "BeatCore", "BubbleCore", "MotionKit", "BubbleDiver", "FruitCore", "FruitStorm", "FoamCore", "FoamParade"]),
     ]
 )

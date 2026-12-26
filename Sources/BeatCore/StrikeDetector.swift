@@ -1,5 +1,3 @@
-import BeatCore
-
 /// Egy gyors kéz- vagy lábmozdulat egy képkockányi útja a színpadon.
 public struct Strike: Sendable {
     /// Ennyivel nagyobb a gyümölcs, mint a rajza, hogy a súrolás is számítson.
