@@ -1,6 +1,6 @@
 #!/bin/bash
 # 30 másodperces demóvideók a build/demo mappába, ablak és kamera nélkül. Kell hozzá az ffmpeg.
-# Használat: scripts/demo-video.sh [dance|dive|fruit]…   Kész program megadható: BIN=…/BeatMotion
+# Használat: scripts/demo-video.sh [dance|dive|fruit|foam]…   Kész program megadható: BIN=…/BeatMotion
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +14,7 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$OUT"
 
 PARTS=3 FRAMES=900
-for game in "${@:-dance dive fruit}"; do for game in $game; do
+for game in "${@:-dance dive fruit foam}"; do for game in $game; do
     size=$((FRAMES / PARTS)) pids=()
     : > "$TMP/$game.txt"
     for ((p = 0; p < PARTS; p++)); do
@@ -29,6 +29,7 @@ for game in "${@:-dance dive fruit}"; do for game in $game; do
     "$BIN" --demo-sound "$game" "$TMP/$game.wav"
     name=BeatMotion-demo; [[ "$game" == dive ]] && name=Buborekbuvar-demo
     [[ "$game" == fruit ]] && name=Gyumolcsvihar-demo
+    [[ "$game" == foam ]] && name=Habparade-demo
     ffmpeg -v error -y -f concat -safe 0 -i "$TMP/$game.txt" -i "$TMP/$game.wav" -c:v copy -c:a aac -b:a 192k -t 30 \
         -movflags +faststart "$OUT/$name.mp4"
     echo "Kész: $OUT/$name.mp4"

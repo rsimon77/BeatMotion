@@ -17,7 +17,7 @@ A játékok leírása a `README.md`-ben, a tervek a `docs/superpowers/specs` és
 - Teszt: `swift test`
 - App: `scripts/build-app.sh` → `build/BeatMotion.app` (megépíteni szabad, megnyitni nem)
 - Demóvideók: `scripts/demo-video.sh`
-- Mintaképek ablak nélkül, a lefordított programmal: `BeatMotion --bubble-snapshots <mappa>`, `BeatMotion --fruit-snapshots <mappa>`, `BeatMotion --ui-snapshots <mappa> 1920`
+- Mintaképek ablak nélkül, a lefordított programmal: `BeatMotion --bubble-snapshots <mappa>`, `BeatMotion --fruit-snapshots <mappa>`, `BeatMotion --foam-snapshots <mappa>` (`HAB_CSAK=jatek` csak a menet, `HAB_CSAK=eszkoz` csak a szerszámok és foltok), `BeatMotion --ui-snapshots <mappa> 1920`
 - Kapcsoló nélkül a program megnyitja a játékot. Sikertelen build után ne futtasd, mert a régi program indulna el.
 - Új `--` kapcsolót a `BeatMotionApp.swift`-ben is fel kell venni; az ismeretlen kapcsoló 2-es kóddal kilép.
 
@@ -25,7 +25,7 @@ A játékok leírása a `README.md`-ben, a tervek a `docs/superpowers/specs` és
 
 - `BeatCore`: közös szabályok és számítások, felület nélkül
 - `MotionKit`: közös kamera, hang és megjelenítés
-- Játékonként két target: tiszta, tesztelhető szabályok (minta: `BubbleCore`), illetve nézet, rajz és hang (minta: `BubbleDiver`); a Gyümölcsviharé `FruitCore` és `FruitStorm`
+- Játékonként két target: tiszta, tesztelhető szabályok (minta: `BubbleCore`), illetve nézet, rajz és hang (minta: `BubbleDiver`); a Gyümölcsviharé `FruitCore` és `FruitStorm`, a Habparádéé `FoamCore` és `FoamParade`
 - A véletlen legyen magból ismételhető (`SplitMix64`).
 
 ## Játék és látvány

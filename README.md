@@ -1,7 +1,7 @@
 # BeatMotion
 
-Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáték, a [Buborékbúvár](#buborékbúvár) és a
-[Gyümölcsvihar](#gyümölcsvihar).
+Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáték, a [Buborékbúvár](#buborékbúvár), a
+[Gyümölcsvihar](#gyümölcsvihar) és a [Habparádé](#habparádé).
 
 A táncjátékban bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
 magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
@@ -111,9 +111,29 @@ megy neki, és ehhez igazítja a feladatokat. Ez csak néhány szám a
 `~/Library/Application Support/BeatMotion/profilok.json` fájlban; a **Profilok törlése** gombbal eltüntethető.
 A terve: `docs/superpowers/specs/2026-12-25-gyumolcsvihar-design.md`.
 
+## Habparádé
+
+A negyedik játék (a játékválasztóban a **4** billentyű): ablakmosás egy magas ház falán, függőállványról. A koszos
+ablakot előbb két kézzel, szivaccsal be kell habozni, aztán a gumis lehúzóval csíkról csíkra tisztára húzni; az üveg
+mögött közben előkerül a szoba. Négy emelet van reggeltől estig, menetenként más szobákkal (cukrászda, nappali,
+akváriumterem, játékbolt, múzeum, próbaterem), és mindegyikben történik valami vicces.
+
+- Ha kiszárad a szivacs, a láb melletti **pedálra** kell taposni. Az ablak alját lábbal, kefével is lehet súrolni.
+- A sarat dörzsölni, a matricát a sarkánál fogva lehúzni, a pókhálót lesöpörni kell. A galambot el lehet hessegetni,
+  mielőtt pöttyöt hagy.
+- Ha jön a **szél**, guggolj le! Ha egy ablak kész, két kézzel, egyetlen nagy húzással lehet lezárni, és az állvány
+  följebb emelkedik.
+- 1–2 játékos, három fokozat, közös idő és közös pont; mindenkinek saját ablaka van. A fokozat magától nem változik.
+  Veszíteni nem lehet: ha lejár az idő, az állvány továbbmegy, legfeljebb kevesebb csillag jár.
+
+Az **Egyéni igazítás** és a nevek ugyanúgy működnek, mint a Gyümölcsviharban. A kezdőlapi **Kamerapróba** megméri,
+mennyire követi a kamera a kezedet és a pedálra lépő lábadat; csak számokat ment, ide:
+`~/Library/Application Support/Habparade/proba.json`.
+A terve: `docs/superpowers/specs/2026-12-25-habparade-design.md`.
+
 ## Engedélyek
 
-- **Kamera:** a mozdulatok felismeréséhez és a játékosok sziluettjéhez (a táncjátékban a jobb alsó sarokban, a Buborékbúvárban maga a búvár, a Gyümölcsviharban a gyümölcsök előtt álló alakotok). A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
+- **Kamera:** a mozdulatok felismeréséhez és a játékosok sziluettjéhez (a táncjátékban a jobb alsó sarokban, a Buborékbúvárban maga a búvár, a Gyümölcsviharban és a Habparádéban a pálya előtt álló alakotok). A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
 - **Rendszerhang rögzítése:** csak YouTube-zenénél, a ritmus felismeréséhez. A hang sem kerül mentésre.
 
 Ha véletlenül letiltottad: Rendszerbeállítások → Adatvédelem és biztonság → Kamera, illetve
@@ -172,4 +192,4 @@ használatra készült; ha biztosra akarsz menni, játssz helyi zenefájllal.
 
 ## Demóvideók
 
-`scripts/demo-video.sh` mindhárom játékról 30 másodperces videót készít a `build/demo` mappába. Nem nyit ablakot, és nem használ kamerát: két bábu játszik a valódi szabályok szerint, saját zenére. Az `ffmpeg` kell hozzá.
+`scripts/demo-video.sh` mind a négy játékról 30 másodperces videót készít a `build/demo` mappába. Nem nyit ablakot, és nem használ kamerát: két bábu játszik a valódi szabályok szerint, saját zenére. Az `ffmpeg` kell hozzá.

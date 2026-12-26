@@ -366,13 +366,15 @@ Az árnyalóforrás Swift-szöveg, mint az `oceanShaderSource`. A cellák feltö
 A macska szeme és mancsa a `hand` felé fordul, legfeljebb 1,5 m/s-mal; `party`-nál feláll és dorombol.
 
 **Lépések:**
-- [ ] Bukó tesztek (Metal nélküli gépen kimaradnak): `azArnyalokLefordulnak`; `aTisztaUvegElesebb` (ugyanaz a jelenet koszosan és tisztán: a tiszta kép szomszédos képpontjai közti átlagos eltérés legalább kétszeres); `aHabVilagosit`; `aRacsHelyenVanAKep` (egyetlen tiszta sáv képernyőhelye a `FoamViewport` szerint, ≤ 3 képpont eltéréssel); `ugyanazAzIdoUgyanazAKep`; `csokkentettMozgasnalANezopontAll`.
-- [ ] Megvalósítás, zöld, teljes tesztkör.
-- [ ] `--foam-snapshots`: koszos, félig habos, habos, félig lehúzott, csorgó, tiszta; 1920 és 1280 szélességben, egy és két ablakkal. A készítő **megnézi, és addig javít**, amíg a terv „Kép: mitől élethű” részének minden pontja felismerhető a képen.
-- [ ] GPU-idő 1920×1080-ban, két ablakkal, 60 csepppel: ≤ 12 ms. Commit.
+- [x] Bukó tesztek (Metal nélküli gépen kimaradnak): `azArnyalokLefordulnak`; `aTisztaUvegElesebb` (ugyanaz a jelenet koszosan és tisztán: a tiszta kép szomszédos képpontjai közti átlagos eltérés legalább kétszeres); `aHabVilagosit`; `aRacsHelyenVanAKep` (egyetlen tiszta sáv képernyőhelye a `FoamViewport` szerint, ≤ 3 képpont eltéréssel); `ugyanazAzIdoUgyanazAKep`; `csokkentettMozgasnalANezopontAll`.
+- [x] Megvalósítás, zöld, teljes tesztkör.
+- [x] `--foam-snapshots`: koszos, félig habos, habos, félig lehúzott, csorgó, tiszta; 1920 és 1280 szélességben, egy és két ablakkal. A készítő **megnézi, és addig javít**, amíg a terv „Kép: mitől élethű” részének minden pontja felismerhető a képen.
+- [x] GPU-idő 1920×1080-ban, két ablakkal, 60 csepppel: ≤ 12 ms. Commit.
 
 > ### Megálló: képek
 > Megkapod a mintaképeket, és te mondod meg, elég élethű-e. Itt még olcsó változtatni. Az 5–6. feladat ettől függetlenül haladhat.
+
+> **Elkészült (2026. 12. 26.):** a foltok, cseppek, szerszámok, a galamb és a pedálok 3D-s hálóból vagy az üvegre vetített rajzból készülnek (`Glass/Props.swift`, `PropShaders.swift`). A házfal emeletenként (6,8 m) ismétlődik, ezért az emelkedés folytonos. A kamerapróba is ugyanezt a szivacsot és pedált mutatja.
 
 ### 8. feladat: Játékosok, élő rajz, feliratok
 
@@ -392,8 +394,10 @@ struct FoamHUD: View { init(game: FoamGame, name: @escaping (Int) -> String?) }
 - Feliratok: emelet, pont, csillag, egy közös idősáv, játékosonként „Habozz!”, „Húzd le!”, „Szép munka!”, „Kezek fel, aztán húzd le!”, a szélnél „Guggolj!” és lefelé nyíl. Száraz szivacsnál „Taposs a pedálra!”. 80%-tól a hiányzó pontok 2 mp-es, lágy csillanása.
 
 **Lépések:**
-- [ ] Bukó tesztek: `mindenKiferAKepernyon` (1920×1080, 1280×720, 1200×1100; a külső pedál is), `aSziluettbenNincsLyuk`, `aSzerszamAKezHelyenVan`, `mindenSzakasznakVanFelirata`, `aBalJatekosBalOldalonVan`.
-- [ ] Megvalósítás, zöld, mintaképek megnézése 1 és 2 játékossal, csökkentett mozgással is. Teljes tesztkör, commit.
+- [x] Bukó tesztek: `mindenKiferAKepernyon` (1920×1080, 1280×720, 1200×1100; a külső pedál is), `aSziluettbenNincsLyuk`, `aSzerszamAKezHelyenVan`, `mindenSzakasznakVanFelirata`, `aBalJatekosBalOldalonVan`.
+- [x] Megvalósítás, zöld, mintaképek megnézése 1 és 2 játékossal, csökkentett mozgással is. Teljes tesztkör, commit.
+
+> **Elkészült (2026. 12. 26.):** a jelenetet a `FoamShow` követi (`FoamGameStage.swift`), a feliratok a `FoamHUD.swift`-ben vannak. A galamb, a pedál és a kötelek 3D-sek, nem `Canvas`-rajzok. A galambot leszállás közben (0,7 mp) még nem lehet elhessegetni, különben a mosó kéz észrevétlenül elzavarná.
 
 ### 9. feladat: Zene és hangok
 
@@ -425,8 +429,10 @@ package enum FoamLoop: CaseIterable, Sendable { case sponge, squeak, water }
 - Ha 3 mp óta senki sem látszik: „Gyertek vissza a kamera elé!”.
 
 **Lépések:**
-- [ ] Bukó tesztek: `aBabuVegigjatszikEgyMenetet` (1 és 2 játékos, beállástól eredményig), `aBeallitasokMegmaradnak`, `aProfilAJatekVegenMentodik` (ideiglenes fájl; a másik játékos adata marad), `kikapcsoltIgazitasNemMent`, `kilepeskorMindenHangElhallgat` (mosás, emelkedés és szünet közben is), `ujraUjMenetetIndit`.
-- [ ] Megvalósítás, zöld, a kezdőlap és az eredmény képének megnézése, teljes tesztkör, commit.
+- [x] Bukó tesztek: `aBabuVegigjatszikEgyMenetet` (1 és 2 játékos, beállástól eredményig), `aBeallitasokMegmaradnak`, `aProfilAJatekVegenMentodik` (ideiglenes fájl; a másik játékos adata marad), `kikapcsoltIgazitasNemMent`, `kilepeskorMindenHangElhallgat` (mosás, emelkedés és szünet közben is), `ujraUjMenetetIndit`.
+- [x] Megvalósítás, zöld, a kezdőlap és az eredmény képének megnézése, teljes tesztkör, commit.
+
+> **Elkészült (2026. 12. 26.):** a kezdőlap, a menet, az eredmény és a profil mentése összekötve; a kamera és a hang minden kilépésnél leáll.
 
 ### 11. feladat: Cukrászda, akváriumterem, játékbolt *(a képek jóváhagyása után; a 12.-kel párhuzamos)*
 
@@ -452,14 +458,18 @@ package enum FoamLoop: CaseIterable, Sendable { case sponge, squeak, water }
 - `foam` demó, 30 mp: kezdőlap, habozás, lehúzás, galamb, nagy lehúzás, eredmény; `FoamPuppet` játszik Anna és Bence néven, a valódi szabályokkal. A kész fájl neve `Habparade-demo.mp4`.
 - Mintaképek: minden szakasz, hat szoba, négy napszak, 1 és 2 játékos, csökkentett mozgás, kezdőlap, eredmény; 1920 és 1280.
 - A README-be új fejezet és a `proba.json` helye, a CLAUDE.md-be a két target és a kapcsoló.
-- [ ] Bukó tesztek: `aDemobanMindenLenyegesLatszik` (habozás, lehúzás, galamb, nagy lehúzás), `aDemoHangjaHarmincMasodperc`, `aMintakepekElkeszulnek`.
-- [ ] Megvalósítás, zöld, a demó hat kockájának megnézése, commit.
+- [x] Bukó tesztek: `aDemobanMindenLenyegesLatszik` (habozás, lehúzás, galamb, nagy lehúzás), `aDemoHangjaHarmincMasodperc`, `aMintakepekElkeszulnek`.
+- [x] Megvalósítás, zöld, a demó hat kockájának megnézése, commit.
+
+> **Elkészült (2026. 12. 26.):** a demó az első ablakot egyben mutatja, utána a galamb és az eredmény jön. A mintaképek mindegyike 1920 és 1280 szélességben készül.
 
 ### 14. feladat: Ellenőrzés
 
-- [ ] Független átnézés a terv „Mikor kész” listája alapján, pontonként a bizonyító teszttel vagy képpel. A hibák javítása.
-- [ ] Teljes `swift test`; a többi játék mintaképeinek összevetése az 1. feladat előttiekkel.
-- [ ] Egy teljes kétjátékos bábumenet `release` módban: a szabályok ideje képkockánként ≤ 4 ms, a GPU ≤ 12 ms.
-- [ ] `scripts/build-app.sh`. A játék nem indul el.
+- [x] Független átnézés a terv „Mikor kész” listája alapján, pontonként a bizonyító teszttel vagy képpel. A hibák javítása.
+- [x] Teljes `swift test`; a többi játék mintaképeinek összevetése az 1. feladat előttiekkel.
+- [x] Egy teljes kétjátékos bábumenet `release` módban: a szabályok ideje képkockánként ≤ 4 ms, a GPU ≤ 12 ms.
+- [x] `scripts/build-app.sh`. A játék nem indul el.
+
+> **Elkészült (2026. 12. 26.):** az átnézés öt hibáját javítottuk: a csíkra járó ráadásban lejáró idő is kész ablakot ad; aki új ablaknál tér vissza, annak 5 mp ideje van; menet közben kilógó bokánál nem szárad ki a szivacs; lelógó kézen nem pukkan ki a buborék; a padlón lépő lábnak nincs hangja. Csökkentett mozgásnál harmadannyi a csepp. Release módban a szabályok ideje képkockánként legfeljebb 0,3 ms, a GPU-é legfeljebb 6,7 ms. A többi játék képe a véletlen háttértől és a szándékos Gyümölcsvihar-változástól eltekintve azonos.
 
 **Utána, veletek:** próba a tévé előtt, és a fokozatok idejének beállítása.
