@@ -3,8 +3,8 @@ import Foundation
 
 /// Bábu, amely a szabályos testhelyzetekkel végigjátssza a menetet: a teszteknek és a demóvideónak.
 public struct FoamPuppet: Sendable {
-    /// A suhintás sebessége, ha a játék gyors mozdulatot kér (m/s).
-    private static let fast = 3.2
+    /// A suhintás sebessége, ha a játék gyors mozdulatot kér (m/s). A test is vele dől, és a játék a csípőhöz képest mér.
+    private static let fast = 4.6
     private static let shoulder = SIMD2(0.19, 0.64), hipWidth = 0.11
     /// Felkar, alkar a tenyérrel; comb, lábszár (m).
     private static let arm = (0.34, 0.38), leg = (0.54, 0.54)

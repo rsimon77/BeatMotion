@@ -38,12 +38,14 @@ public struct FoamGame {
     public static let riseTime = 3.0, bigPullTime = 5.0
     /// Ennyi a szélroham figyelmeztetése, és utána ennyi idő jut a guggolásra.
     public static let gustWarning = 1.5, gustTime = 3.0
-    /// A galamb eddig marad.
-    public static let pigeonTime = 4.0
+    /// A galamb eddig marad; leszállás közben a mosó kéz még nem zavarja el.
+    public static let pigeonTime = 4.0, pigeonLanding = 0.7
     /// Egy képkocka legfeljebb ennyit léptet, hogy akadozó kameránál se ugorjon a játék.
     private static let maxStep = 0.1
     /// Ennyi láthatatlanság után nincs új feladat és áll az idő; ennyi után tisztul meg magától az ablaka.
     private static let lostAfter = 0.5, awayAfter = 20.0
+    /// Aki az új ablaknál sincs itt, arra már csak ennyit vár a társa. Ennyi után számít kilógónak a boka.
+    private static let returnTime = 5.0, footless = 2.0
     /// A nagy lehúzás: a kezek e fölé, majd ennyi időn belül ez alá.
     private static let raised = 1.7, lowered = 0.9, pullTime = 2.0, togetherTime = 1.5
     private static let gustAt = 12.0, crouch = 0.25, crouchTime = 1.0
@@ -60,6 +62,8 @@ public struct FoamGame {
         var unseen = FoamGame.lostAfter
         /// Ebből ennyi, amíg a társa játszott.
         var absent = 0.0
+        /// Ennyi ideje nem látszik a bokája, miközben ő igen.
+        var footless = 0.0
         /// Az ablaka magától tisztult meg; a következőtől újra játszik.
         var isAway = false
         /// Mikor voltak utoljára fent a kezei, és mikor sikerült a nagy lehúzás.
@@ -253,6 +257,7 @@ public struct FoamGame {
     private mutating func begin() {
         hasRisen = false
         washingSince = time
+        for player in seats.indices { seats[player].absent = min(seats[player].absent, Self.awayAfter - Self.returnTime) }
         pigeonDue = time + Double.random(in: Self.pigeonAt, using: &random)
         (pigeonCame, gustCame) = (false, false)
     }
@@ -262,14 +267,10 @@ public struct FoamGame {
     private mutating func wash(_ moves: [ToolMove], _ strikes: [Strike], _ delta: Double) {
         press()
         for player in panes.indices {
-            for event in panes[player].add(moves.filter { nearest($0.to.center.x) == player }, strikes: strikes, elapsed: delta) {
-                events.append(.pane(player: player, event))
-                switch event {
-                case .stainDone: score += FoamPoints.stain
-                case .wiped(let streakFree): score += FoamPoints.window + (streakFree ? FoamPoints.streakFree : 0)
-                case .foamed, .sponge: break
-                }
-            }
+            let feet = tools.tracked[player].map { pose in Limb.allCases.contains { $0.isFoot && pose[$0.joint] != nil } }
+            if let feet { seats[player].footless = feet ? 0 : seats[player].footless + delta }
+            panes[player].watch(seesFeet: seats[player].footless < Self.footless)
+            count(panes[player].add(moves.filter { nearest($0.to.center.x) == player }, strikes: strikes, elapsed: delta), player)
             if !seats[player].isAway, seats[player].absent >= Self.awayAfter {
                 seats[player].isAway = true
                 panes[player].rinse()
@@ -283,7 +284,10 @@ public struct FoamGame {
         if washing {
             guard gust == nil, seats.allSatisfy({ $0.isHere || $0.isAway }) else { return }
             remaining = max(0, remaining - delta)
-            if remaining <= 0 { close() }
+            guard remaining <= 0 else { return }
+            for player in panes.indices { count(panes[player].timeUp(), player) }
+            // Ha ezzel mindenki kész, jöhet a nagy lehúzás.
+            if panes.contains(where: { $0.stage == .foam || $0.stage == .wipe }) { close() }
         } else if gust == nil {
             if panes.contains(where: { $0.stage == .waiting }) {
                 score += Int(remaining) * FoamPoints.second
@@ -291,6 +295,17 @@ public struct FoamGame {
                 phase = .bigPull(since: time)
             } else {
                 close()
+            }
+        }
+    }
+
+    private mutating func count(_ news: [PaneEvent], _ player: Int) {
+        for event in news {
+            events.append(.pane(player: player, event))
+            switch event {
+            case .stainDone: score += FoamPoints.stain
+            case .wiped(let streakFree): score += FoamPoints.window + (streakFree ? FoamPoints.streakFree : 0)
+            case .foamed, .sponge: break
             }
         }
     }
@@ -369,7 +384,7 @@ public struct FoamGame {
         if let pigeon {
             if panes[pigeon.player].stage != .foam || !seats[pigeon.player].isHere {
                 leave(chased: false)
-            } else if strikes.contains(where: { !$0.limb.isFoot && distance(from: pigeon.position, toSegment: $0.from, $0.to) <= Self.pigeonReach }) {
+            } else if time - pigeon.since >= Self.pigeonLanding - Self.slack, strikes.contains(where: { !$0.limb.isFoot && distance(from: pigeon.position, toSegment: $0.from, $0.to) <= Self.pigeonReach }) {
                 score += FoamPoints.pigeon
                 leave(chased: true)
             } else if time - pigeon.since >= Self.pigeonTime - Self.slack {
@@ -429,8 +444,9 @@ public struct FoamGame {
         for i in bubbles.indices where !bubbles[i].isLow { bubbles[i].position.y += Self.bubbleRise * delta }
         bubbles.removeAll { bubble in
             if time - bubble.since >= Self.bubbleLife { return true }
+            // A mozdulatlanul lelógó kézen nem pukkan ki.
             guard let move = moves.first(where: {
-                distance(from: bubble.position, toSegment: $0.from.center, $0.to.center) <= bubble.radius + Self.bubbleReach
+                $0.isTouching && distance(from: bubble.position, toSegment: $0.from.center, $0.to.center) <= bubble.radius + Self.bubbleReach
             }) else { return false }
             score += FoamPoints.bubble
             events.append(.bubble(player: move.player))
@@ -447,7 +463,7 @@ public struct FoamGame {
                     blowBubble(player, [home + x, y], isLow: false)
                 }
             }
-            if panes[player].stage == .wipe, hasLegs[player], seats[player].isHere {
+            if panes[player].stage == .wipe, hasLegs[player], seats[player].isHere, seats[player].footless < Self.footless {
                 let due = seats[player].lowAt ?? time + Self.lowGap
                 seats[player].lowAt = due
                 if time >= due - Self.slack {

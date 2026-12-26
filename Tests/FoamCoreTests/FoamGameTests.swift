@@ -133,6 +133,21 @@ import Testing
         #expect(game.score == before && game.panes[0].cleanliness == 1 && game.panes[1].cleanliness == 0 && game.settled == [1, 0])
     }
 
+    /// Ha az idő a csíkra járó ráadásban jár le, a lehúzott ablak késznek számít.
+    @Test func aRaadasbanLejaroIdoIsKeszAblakotAd() {
+        var game = self.game()
+        game.panes[0] = pane(game, 0, .wipe)
+        game.panes[1] = pane(game, 1, .waiting)
+        // Hézagos húzások: a tiszta rész elég, de csík marad.
+        for x in [-0.6, -0.15, 0.3, 0.75] { _ = game.panes[0].add([PaneDriver.move([x - 1.4, 2.3], [x - 1.4, 0.2])], strikes: [], elapsed: 0) }
+        run(&game, 0.2, from: 0)
+        #expect(game.panes[0].stage == .wipe && game.panes[0].progress == 1)
+        game.remaining = 0.1
+        let events = run(&game, 0.3, from: 0.2)
+        #expect(events.contains(.pane(player: 0, .wiped(streakFree: false))) && game.score == 500 && game.panes[0].cleanliness == 1)
+        guard case .bigPull = game.phase else { Issue.record("a kész ablakot le is lehet zárni"); return }
+    }
+
     @Test func aFokozatNemValtozik() {
         var game = self.game(1, .hard)
         for time in [0.0, 5, 10] {
@@ -294,13 +309,20 @@ import Testing
 
     @Test func aGalambElhessegetheto() throws {
         var game = pigeonGame()
-        let pigeon = try #require(game.pigeon), x = game.stage.homes[pigeon.player], start = game.time + 0.1, score = game.score
+        let pigeon = try #require(game.pigeon), x = game.stage.homes[pigeon.player], score = game.score
         let stains = game.panes[pigeon.player].stains.count, homes = game.stage.homes
-        let events = run(&game, 0.4, from: start) { t in
-            homes.map { home in
-                pose(home, hands: [nil, home == x ? pigeon.position + [-0.6 + t * 3.5, 0.1] : nil], time: start + t)
+        func swipe(_ start: Double) -> [FoamEvent] {
+            run(&game, 0.4, from: start) { t in
+                homes.map { home in
+                    pose(home, hands: [nil, home == x ? pigeon.position + [-0.6 + t * 3.5, 0.1] : nil], time: start + t)
+                }
             }
         }
+        // Leszállás közben az éppen mosó kéz még nem zavarja el, különben meg sem látnánk.
+        let landing = swipe(game.time + 0.1)
+        #expect(!landing.contains { if case .pigeonLeft = $0 { true } else { false } } && game.pigeon != nil)
+        run(&game, 0.4, from: game.time + 0.1)
+        let start = game.time + 0.1, events = swipe(start)
         #expect(events.contains(.pigeonLeft(player: pigeon.player, chased: true)) && game.score == score + 30)
         #expect(game.pigeon == nil && game.panes[pigeon.player].stains.count == stains)
         // Ennél az ablaknál több nem jön.
@@ -425,6 +447,48 @@ import Testing
         #expect(game.window == 1 && game.panes[1].stage == .foam)
         run(&game, 1, from: 26.1)
         #expect(game.panes[1].stage == .foam)
+    }
+
+    /// Aki az új ablak elején ér vissza, azt nem előzi meg az öblítővíz; aki nem jön, arra a társa nem vár megint 20 mp-et.
+    @Test func azUjAblaknalVanIdoVisszaterni() {
+        var game = self.game()
+        run(&game, 1, from: 0)
+        run(&game, 20.6, from: 1) { t in [pose(-1.4, time: 1 + t), nil] }
+        game.remaining = 0.1
+        run(&game, 5, from: 21.6) { t in [pose(-1.4, time: 21.6 + t), nil] }
+        #expect(game.window == 1 && game.phase == .washing && game.panes[1].stage == .foam && !game.isAway[1])
+        var other = game
+        run(&game, 2, from: 26.6)
+        #expect(game.panes[1].stage == .foam && !game.isAway[1])
+        run(&other, 5, from: 26.6) { t in [pose(-1.4, time: 26.6 + t), nil] }
+        #expect(other.panes[1].stage == .rinsed && other.isAway[1])
+    }
+
+    /// Ha a boka menet közben lóg ki a képből, a szivacs nem szárad ki, mert a pedált sem lehetne lenyomni.
+    @Test func eltunoBokaMellettNemSzaradKi() {
+        func wash(feet: Bool) -> FoamGame {
+            var game = self.game(1)
+            run(&game, 3, from: 0)
+            run(&game, 12, from: 3) { t in
+                [pose(0, hands: [nil, [0.8 * sin(t * 5), 1.3]], feet: feet ? [[-0.15, 0.05], [0.15, 0.05]] : [nil, nil], time: 3 + t)]
+            }
+            return game
+        }
+        #expect(wash(feet: true).panes[0].wetness == 0)
+        var game = wash(feet: false)
+        #expect(game.panes[0].wetness > 0.2)
+        // Amint megint látszik, újra a pedál tölti.
+        run(&game, 12, from: 15) { t in [pose(0, hands: [nil, [0.8 * sin(t * 5), 1.3]], time: 15 + t)] }
+        #expect(game.panes[0].stage != .foam || game.panes[0].wetness == 0)
+    }
+
+    /// A buborékhoz nyúlni kell: a mozdulatlanul lógó kézen nem pukkan ki.
+    @Test func aLelogoKezNemPukkaszt() {
+        var game = self.game()
+        game.panes[0] = pane(game, 0, .waiting)
+        let hang: [SIMD2<Double>?] = [[-1.65, 0.85], [-1.15, 0.85]]
+        let events = run(&game, 20, from: 0) { t in [pose(-1.4, hands: hang, time: t), pose(1.4, time: t)] }
+        #expect(!events.contains(.bubble(player: 0)) && game.score == 0)
     }
 
     @Test func uresSzobaElottAll() {

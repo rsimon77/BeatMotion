@@ -41,7 +41,7 @@ public struct Pane: Sendable {
     private var enough: Double?
     /// Az öblítéskor rögzített tisztaság.
     private var settled: Double?
-    private var refilled = false
+    private var refilled = false, seesFeet = true
 
     /// Az ablak szélessége. Két játékosnál a messzire nyúló játékosé sem szélesebb, hogy ne érjen a társáéba.
     public static func width(players: Int, profile: PlayerProfile, adapts: Bool) -> Double {
@@ -120,6 +120,12 @@ public struct Pane: Sendable {
         glass.spray([center - Self.jet / 2, Self.bottom], [center + Self.jet / 2, Self.top])
     }
 
+    /// Amíg a boka kilóg a képből, a pedált sem lehet lenyomni, ezért a szivacs nem szárad.
+    mutating func watch(seesFeet: Bool) {
+        self.seesFeet = seesFeet
+        if !seesFeet, hasFeet, wetness == 0 { (wetness, refilled) = (1, true) }
+    }
+
     /// A galamb pöttye. Csak habozás közben jön, hogy lehúzóval ne kelljen foltot dörzsölni.
     public mutating func drop(at spot: SIMD2<Double>) {
         guard stage == .foam else { return }
@@ -175,15 +181,26 @@ public struct Pane: Sendable {
             enough = 0
         }
         guard let enough else { return }
+        finish(late: enough >= Self.streakTime - Self.slack, &events)
+    }
+
+    /// Lejárt az idő: ha a felület már megvan, és csak a csíkokra járó ráadás tart, az ablak kész.
+    mutating func timeUp() -> [PaneEvent] {
+        var events: [PaneEvent] = []
+        if stage == .wipe, enough != nil { finish(late: true, &events) }
+        return events
+    }
+
+    private mutating func finish(late: Bool, _ events: inout [PaneEvent]) {
         let streakFree = glass.streakShare <= Self.streaks
-        guard streakFree || enough >= Self.streakTime - Self.slack else { return }
+        guard streakFree || late else { return }
         stage = .waiting
         events.append(.wiped(streakFree: streakFree))
     }
 
     /// Csak az üvegen megtett út szárítja a szivacsot.
     private mutating func wear(_ move: ToolMove, _ events: inout [PaneEvent]) {
-        guard hasFeet, wetness > 0,
+        guard hasFeet, seesFeet, wetness > 0,
               let path = Self.clip(move.from.center, move.to.center, glass.origin, glass.origin + glass.size) else { return }
         wetness = max(0, wetness - length(path.to - path.from) / Self.spongePath)
         if wetness == 0 { events.append(.sponge(refilled: false)) }

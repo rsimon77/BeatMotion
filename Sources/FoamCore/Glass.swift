@@ -19,6 +19,8 @@ public struct Blade: Equatable, Sendable {
 
 /// Az üvegen lecsorgó csepp.
 public struct Drip: Sendable {
+    /// Végig ugyanaz marad; összeolvadáskor az egyiké.
+    public let id: Int
     public var position: SIMD2<Double>
     /// Lefelé, m/s.
     public var speed: Double
@@ -52,6 +54,7 @@ public struct Glass: Sendable {
     /// Soronként, alulról felfelé.
     public private(set) var cells: [GlassCell]
     public private(set) var drips: [Drip] = []
+    private var nextDrip = 0
     private var random: SplitMix64
     private var steps = 0
 
@@ -211,7 +214,8 @@ public struct Glass: Sendable {
     /// Új csepp, ha van még hely.
     mutating func addDrip(at position: SIMD2<Double>, size: Double) {
         guard drips.count < Self.maxDrips else { return }
-        drips.append(Drip(position: position, speed: Self.dripSpeed.lowerBound, size: size))
+        drips.append(Drip(id: nextDrip, position: position, speed: Self.dripSpeed.lowerBound, size: size))
+        nextDrip += 1
     }
 
     private mutating func flow() {
