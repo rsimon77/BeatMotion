@@ -218,55 +218,65 @@ struct FoamTrialCard: View {
     }
 }
 
-/// A játékválasztó plakátja: poros ablak, amelyen a lehúzó tiszta csíkot hagy, körülötte buborékok.
+/// A játékválasztó plakátja: habos cukrászdaablak, amelyen a lehúzó kígyózó tiszta csíkot hagyott, körülötte buborékok.
 package struct FoamPoster: View {
+    @Environment(\.isSnapshot) private var isSnapshot
+    @State private var image: CGImage?
+    @MainActor private static var made: CGImage?
+
     package init() {}
 
     package var body: some View {
-        Canvas { context, size in draw(context, size) }
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
+        GeometryReader { geometry in
+            let size = geometry.size
+            ZStack(alignment: .top) {
+                FoamArt.ink
+                // Az alján a felirat áll, oda már nem kell kép.
+                if let image = image ?? Self.made ?? (isSnapshot ? Self.make() : nil) {
+                    Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: size.width, height: size.height * 0.78, alignment: .top).clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                }
+                Canvas { context, size in bubbles(context, size) }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .task {
+            guard image == nil, !isSnapshot else { return }
+            await GlassPipeline.shared?.prepare(.bakery)
+            image = Self.make()
+        }
     }
 
-    private static let bubbles: [(x: Double, y: Double, r: Double)] = {
+    private static func make() -> CGImage? {
+        if let made { return made }
+        var glass = FoamCore.Glass(origin: [-0.7, 0.3], size: [1.4, 1.9], seed: 5)
+        glass.coverWithFoam()
+        // S alakban, folyamatosan forduló éllel végighúzva.
+        func blade(_ k: Int) -> Blade {
+            let t = Double(k) / 120, a = t * 3 * .pi, y = 2.18 - 1.5 * t, x = cos(a) * 0.62
+            let way = SIMD2(-sin(a) * 0.62 * 3 * .pi, -1.5), long = (way.x * way.x + way.y * way.y).squareRoot()
+            return Blade(center: [x, y], across: [-way.y / long, way.x / long])
+        }
+        for k in 0..<120 { glass.pull(from: blade(k), to: blade(k + 1), width: 0.34) }
+        let scene = GlassScene(room: .bakery, panes: [.init(origin: glass.origin, size: glass.size, glass: glass)], tall: 2.6, wide: 1.75)
+        made = GlassRenderer.image(scene, GlassWatcher.still(scene, time: 3), width: 720, height: 1264)?.image
+        return made
+    }
+
+    private static let spots: [(x: Double, y: Double, r: Double)] = {
         var random = SplitMix64(seed: 4)
         return (0..<26).map { _ in (.random(in: 0...1, using: &random), .random(in: 0.05...0.72, using: &random), .random(in: 0.008...0.04, using: &random)) }
     }()
 
-    private func draw(_ context: GraphicsContext, _ size: CGSize) {
-        FoamArt.wall(context, CGRect(origin: .zero, size: size))
-        let unit = min(size.width, size.height)
-        let wide = min(size.width * 0.78, size.height * 0.95), box = CGRect(x: (size.width - wide) / 2, y: size.height * 0.16, width: wide, height: size.height * 0.52)
-        FoamArt.window(context, box, frame: unit * 0.035)
-        var glass = context
-        glass.clip(to: Path(box))
-        // A lehúzó S alakú útja kimarad a porból.
-        var way = Path()
-        way.move(to: CGPoint(x: box.minX - wide * 0.1, y: box.minY + box.height * 0.2))
-        way.addCurve(to: CGPoint(x: box.midX, y: box.midY), control1: CGPoint(x: box.maxX * 1.05, y: box.minY), control2: CGPoint(x: box.maxX, y: box.midY))
-        way.addCurve(to: CGPoint(x: box.minX + wide * 0.68, y: box.minY + box.height * 0.84), control1: CGPoint(x: box.minX - wide * 0.1, y: box.midY),
-                     control2: CGPoint(x: box.minX, y: box.maxY))
-        let band = wide * 0.27, path = way.strokedPath(StrokeStyle(lineWidth: band, lineCap: .butt, lineJoin: .round))
-        glass.fill(Path(box).subtracting(path), with: .color(Color(red: 0.55, green: 0.60, blue: 0.68).opacity(0.82)))
-        glass.stroke(path, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: wide * 0.025, lineCap: .round, dash: [wide * 0.001, wide * 0.022]))
-        squeegee(context, CGPoint(x: box.minX + wide * 0.68, y: box.minY + box.height * 0.84), band)
-        for bubble in Self.bubbles {
-            let r = unit * bubble.r * 1.4, c = CGPoint(x: size.width * bubble.x, y: size.height * bubble.y)
+    private func bubbles(_ context: GraphicsContext, _ size: CGSize) {
+        for bubble in Self.spots {
+            let r = min(size.width, size.height) * bubble.r * 1.4, c = CGPoint(x: size.width * bubble.x, y: size.height * bubble.y)
             let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
             context.fill(disc, with: .radialGradient(Gradient(colors: [.white.opacity(0.05), Theme.turquoise.opacity(0.45)]), center: c, startRadius: r * 0.3, endRadius: r))
             context.stroke(disc, with: .color(.white.opacity(0.8)), lineWidth: max(1, r * 0.07))
             context.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.5, y: c.y - r * 0.55, width: r * 0.35, height: r * 0.25)), with: .color(.white))
         }
-    }
-
-    /// Jobbra húzott lehúzó: függőleges gumiél, mögötte nyél.
-    private func squeegee(_ context: GraphicsContext, _ c: CGPoint, _ long: Double) {
-        var context = context
-        context.translateBy(x: c.x, y: c.y)
-        context.rotate(by: .degrees(8))
-        let part = { (x: Double, y: Double, w: Double, h: Double) in Path(roundedRect: CGRect(x: x * long, y: y * long, width: w * long, height: h * long), cornerRadius: long * 0.05) }
-        context.fill(part(0.1, -0.08, 0.75, 0.16), with: .color(Theme.sun))
-        context.fill(part(0.02, -0.55, 0.14, 1.1), with: .color(Color(red: 0.88, green: 0.90, blue: 0.95)))
-        context.fill(part(-0.04, -0.57, 0.08, 1.14), with: .color(FoamArt.ink))
     }
 }
