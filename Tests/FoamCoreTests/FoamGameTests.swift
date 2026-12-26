@@ -476,9 +476,12 @@ import Testing
         }
         #expect(wash(feet: true).panes[0].wetness == 0)
         var game = wash(feet: false)
-        #expect(game.panes[0].wetness > 0.2)
+        let wetness = game.panes[0].wetness
+        #expect(wetness > 0.2)
+        run(&game, 1, from: 15) { t in [pose(0, hands: [nil, [0.8 * sin(t * 5), 1.3]], feet: [nil, nil], time: 15 + t)] }
+        #expect(game.panes[0].wetness == wetness && game.panes[0].stage == .foam)
         // Amint megint látszik, újra a pedál tölti.
-        run(&game, 12, from: 15) { t in [pose(0, hands: [nil, [0.8 * sin(t * 5), 1.3]], time: 15 + t)] }
+        run(&game, 12, from: 16) { t in [pose(0, hands: [nil, [0.8 * sin(t * 5), 1.3]], time: 16 + t)] }
         #expect(game.panes[0].stage != .foam || game.panes[0].wetness == 0)
     }
 
