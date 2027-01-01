@@ -1,195 +1,189 @@
 # BeatMotion
 
-Magyar nyelvű, kamerás mozgásos játék Macre és TV-re: táncos ritmusjáték, a [Buborékbúvár](#buborékbúvár), a
-[Gyümölcsvihar](#gyümölcsvihar) és a [Habparádé](#habparádé).
+**English** | [Magyar](README.hu.md)
 
-A táncjátékban bedobsz egy YouTube-linket vagy egy zenefájlt, a játék
-magától megtalálja a ritmust, a kamera pedig figyeli, hogy időben csinálod-e a mozdulatokat. 1–2 játékos
-(az egyik arany, a másik zöld), külön ponttal, COMBO-val és három fokozattal (könnyű, közepes, nehéz). Alapból végig
-a kezdésnél választott fokozat marad. A beállításokban bekapcsolható az automatikus szintváltás: ekkor, ha egy
-fokozat teljesül (az utolsó 36 mozdulatból 27 sikerül), zene közben magától jön a következő.
-A táncjáték első indításakor a játék megkérdezi, hányan vagytok és hogy hívnak titeket; később a főképernyőn, a „Ki táncol?”
-mellett a **Nevek** gombbal lehet változtatni. A pontok a színhez tartoznak, névváltáskor is megmaradnak.
-A YouTube-link időpontjától (`t=98s`) indul a tánc.
+A collection of four camera-controlled motion games for the Mac and a TV, for one or two players. The Mac's camera
+watches the players, and they play with their hands, feet and whole body. No controller is needed.
 
-Induláskor ötmásodperces zenés intro fut. Bármelyik billentyű vagy kattintás átugorja. Utána a játékválasztó jön.
+| Game | What you do |
+| --- | --- |
+| [BeatMotion](#beatmotion-the-dance-game) | Dance to any YouTube link or music file; the game finds the beat by itself |
+| [Bubble Diver](#bubble-diver-buborékbúvár) (*Buborékbúvár*) | Plug the leaks in a glass dome at the bottom of the sea |
+| [Fruit Storm](#fruit-storm-gyümölcsvihar) (*Gyümölcsvihar*) | Slice flying fruit by hand and kick the rolling ones |
+| [Foam Parade](#foam-parade-habparádé) (*Habparádé*) | Wash the windows of a tall building from a hanging platform |
 
-Zene közben félpercenként és minden új fokozatnál más helyszínre visz az út: napsütötte párizsi utca, holdfényes
-város, aranytorony, cukorország, fényalagút, kristálybarlang, neonerdő, víz alatt, kanyon, űrállomás, köztük
-véletlenül összerakott neon-retró világok. A sorrend minden játéknál más.
+The in-game interface is in Hungarian. In this document, button names are given in Hungarian with an English translation.
 
-Minden tánc egy fényalagúttal és könnyű bemelegítéssel indul (32 ütés, ugrás és guggolás nélkül), utána jön az igazi
-tánc. YouTube-zenénél a játék élőben követi, hogy nyugodt, lendületes vagy csúcsponti részhez ért-e a zene: ehhez
-igazítja a mozdulatokat, és rövid átvezetővel új helyszínre visz. Közben sem kell várni, a mozdulatok végig jönnek.
-A pálya a zene részeihez igazítja a sebességét: nyugodt résznél lassabb, a refrénnél gyorsabb, és mindig simán vált.
-A dobok mintáját is élőben tanulja: mély ütésre inkább láb-, pergőre inkább kézmozdulat jön, és ahol van hely
-sűríteni, ott a hangsúlyos ütésekre kerülnek a mozdulatok.
+Written in Swift 6 with SwiftPM, for macOS 15 and later, with no external dependencies. The graphics are drawn in code,
+and the three mini-games also generate their own music and sound effects.
 
-Egy zenét **elő is lehet készíteni**: a zene melletti **Előkészítés** gombbal (vagy az **Összes előkészítése** gombbal) a
-játék egyszer, halkan végighallgatja a YouTube-klipet, a saját fájlt pedig pár másodperc alatt elemzi. Ezután már a tánc
-elején tudja, hol jön a refrén, ezért a falak, a sebesség és az átvezetők pontosan a zenére esnek. Megszakításkor a már kész
-rész megmarad. YouTube-klipnél a videó színei is
-számítanak: ezekhez illő helyszínt választ, és finoman árnyalja az eget és a fényeket. Előkészítés nélkül is lehet játszani: ilyenkor élőben figyel, és a végén megjegyzi, amit hallott. Ha az
-előkészített ritmus elcsúszna a zenétől, játék közben magától élő figyelésre vált. Hang és kép soha nem kerül lemezre, csak
-számok, ide: `~/Library/Application Support/BeatMotion/terkepek`.
+## Build and run
 
-Az út mellett **boombox** hangfalak lüktetnek az ütemre. Másodpercenként legfeljebb háromszor villannak, kis felületen; a macOS
-„Mozgás csökkentése” beállításánál csak lágyan.
-
-A pályán **hosszú akadályok** suhannak be: fal az egyik oldalon (állj a másikra, közben a szabad oldalon jönnek a feladatok), falak
-kétoldalt (állj középre), alacsony tömb (terpesz), gerenda (guggolj) és padlócsík (tartsd rajta a lábad). Az első néhánynál
-felirat és nyíl is mutatja, mit kell tenni. A türkiz mindig a bal, a rózsaszín mindig a jobb oldal; a kesztyűkön és a
-cipőkön B és J betű van.
-
-A pályán alakzatok is jönnek szembe, oda, ahová a testrésznek kerülnie kell: a kerek a kézé, a szögletes a lábé, a nagy
-dupla gyűrű a felsőtesté. Ugrani gát fölött, guggolni gerenda alatt, tappantani padlókockára kell. A játékos kezét és
-lábát világító kesztyű és cipő mutatja. Néha vicces alakzat (kacsa, fánk, polip…) érkezik, eltalálva 500 plusz pontot ér.
-
-A téli és karácsonyi zene (a címéből derül ki) havas világot kap: jégpalota, fényvonat és jégpálya követi egymást,
-sarki fénnyel, hóeséssel és égősoros fenyőkkel. A zenére jobb gombbal kattintva bármelyik számnál be- vagy
-kikapcsolható.
-
-29 mozdulat van. Lábbal: tappantás bal és jobb lábbal a padlón érkező kockákra, szökkenés, ugrás, lépés, terpesz,
-guggolás, rúgás oldalra. Kézzel: kézemelés, taps elöl és a fej fölött, ütés, két ököllel oldalra, széttárt kar, hajolás. Lábbal és
-kézzel egyszerre: csillag, térdemelés, terpeszben ütés, guggolás és ugrás feltett kézzel. Minden zene saját
-táncfigurákat kap, és újrajátszva sem ugyanaz a tánc jön.
-
-## Fordítás és indítás
-
-Kell hozzá macOS 15 vagy újabb, Apple Silicon Mac és az Xcode (Swift 6). Külső függősége nincs.
+You need an Apple Silicon Mac with macOS 15 or later and Xcode (Swift 6).
 
 ```sh
 ./scripts/build-app.sh
 open build/BeatMotion.app
 ```
 
-A kamera- és hangengedély miatt az alkalmazást a kész `.app`-ból indítsd, ne `swift run`-nal.
-A tesztek: `swift test`.
+Start the game from the finished `.app`, not with `swift run`, because of the camera and audio permissions.
 
-Ha van a gépen „Apple Development” tanúsítvány, a script azzal ír alá, így az engedélyek újrafordítás után is
-megmaradnak. Ha nincs, helyi (ad hoc) aláírás készül, és a macOS újra rákérdezhet.
+Run the tests with:
 
-A kamerakép (a felismert drótvázzal) és a zene videója játék közben a fenti **Kamera** és **Videó** gombbal,
-a **K** és **V** billentyűvel vagy a beállításokban kapcsolható ki-be; a játék megjegyzi a választást.
-A kikapcsolt kamerakép mellett is figyeli a mozdulatokat, és a beálláskor mindig látszik.
+```sh
+swift test
+```
 
-A beállítások **Kézpróba** gombja egy perc alatt megméri, hogyan ismeri fel a kamera a táncos mozdulatokat. Csak számokat ment, ide:
-`~/Library/Application Support/BeatMotion/tancproba.json`.
+If the Mac has an "Apple Development" certificate, the script signs with it, so permissions survive a rebuild.
+Otherwise it uses a local (ad hoc) signature, and macOS may ask for permission again.
 
-## Buborékbúvár
+A five-second musical intro plays at launch; any key or click skips it. The game picker comes next.
 
-A második játék ugyanebben az appban: az intro után a játékválasztóban lehet eldönteni, hogy a táncjáték vagy a
-Buborékbúvár induljon. Egy üvegkupolában álltok a tenger mélyén, és a lékekre rá kell tenni a kezeteket vagy a
-lábatokat, amíg be nem forrnak. Három hullám van, 1–2 játékos, három fokozat, közös pont. Ha egy lék kimarad,
-bezúdul rajta a víz, és ha a kupola megtelik, mindketten veszítetek. A 2. és a 3. hullámban egy-egy nagy állat is
-nekiúszik az üvegnek: a repedést közösen kell betömni. A lékekből néha vicces lény kukucskál ki, a megérintése 200 pont.
-A kupolán túl élő tenger mozog halrajokkal, delfinekkel és bálnával. A zenét és a hangokat a program maga állítja elő, a zene hullámonként gyorsul.
+## Permissions and privacy
 
-A **Kamerapróba** egy perc alatt megméri, elég jól lát-e titeket a kamera. A mért számok (kép soha) a
-`~/Library/Application Support/Buborekbuvar/proba.json` fájlba kerülnek.
+- **Camera:** used to recognise movements and draw the players' silhouettes. The image exists only in memory; it is
+  never written to disk or sent over the network.
+- **System audio recording:** used only with YouTube music, to detect the beat. The audio is never saved.
 
-Még készül: bemutató, újabb helyszínek, kézzel vezérelt gombok, beszállás játék közben.
-A terve: `docs/superpowers/specs/2026-12-24-buborekbuvar-design.md`.
+The games store only names, settings, the song list, scores and measured numbers, locally, under `~/Library/Application Support`.
 
-## Gyümölcsvihar
+If you denied a permission by accident, open System Settings → Privacy & Security → Camera, or Screen & System Audio
+Recording, and then restart the game.
 
-A harmadik játék (a játékválasztóban a **3** billentyű): repülő gyümölcsöket kell kézzel átszelni, a guruló dinnyét és
-kókuszt lábbal elrúgni, a kaktuszhoz pedig nem szabad érni. Három hullám, 1–2 játékos, három fokozat, közös pont; a
-hullámok vége felé óriásdinnye jön, amelyet ketten egyszerre (egyedül háromszor) kell megütni. A kezdőlapon öt helyszín
-közül választhattok (tengerpart, őserdei vízesés, gyümölcsöskert, havas hegyek, holdbázis), vagy kérhettek meglepetést.
-A helyszínek háromdimenziósak és élnek: az állatok a szemükkel követik a repülő gyümölcsöket, és közben megy a saját
-bohózatuk – például a napozó rák ernyőjéről lepattanó kókuszdióból ital lesz.
+## Setting up at the TV
 
-Ha egyedül játszol és két név van megadva, a **Ki játszik?** sorban választhatod ki, kié legyen a kör. Ketten a
-táncjáték „Helycsere” utáni sorrendje szerint kapjátok a neveteket.
+- Connect the Mac to the TV over HDMI and switch the TV to **game mode**; otherwise the picture lags.
+- Keep the MacBook open below or beside the TV, with its camera facing the players.
+- Stand about **2–3.5 metres** away, visible from head to toe. If your feet are not visible, the dance game uses only
+  upper-body moves.
+- Light should come from the front or above. A window or lamp behind you makes recognition harder.
+- Stand still for about a second and a half during calibration. With two players, be in the picture at the same time;
+  the player on the left is the first player.
+- If the scoring regularly judges your moves as late, adjust the picture delay in the settings (default: 50 ms).
+- Jumps can be turned off for evening play.
 
-A kezdőlapi **Kamerapróba** egy játékossal megméri, mennyire ismeri fel a kamera a szeléseket és a rúgásokat; csak számokat
-ment, ide: `~/Library/Application Support/Gyumolcsvihar/proba.json`.
+## BeatMotion, the dance game
 
-Bekapcsolt **Egyéni igazítás** mellett a játék megjegyzi, ki meddig ér el, milyen gyorsan reagál és melyik mozdulat
-megy neki, és ehhez igazítja a feladatokat. Ez csak néhány szám a
-`~/Library/Application Support/BeatMotion/profilok.json` fájlban; a **Profilok törlése** gombbal eltüntethető.
-A terve: `docs/superpowers/specs/2026-12-25-gyumolcsvihar-design.md`.
+Paste a YouTube link or add a music file. The game finds the beat, and the camera checks whether you make the moves in
+time. One player is gold and the other green, each with their own score and combo. A YouTube link with a timestamp
+(`t=98s`) starts from that point.
 
-## Habparádé
+**Difficulty.** There are three levels: easy, medium and hard. The level you choose stays for the whole song by default.
+Automatic level changes can be turned on in the settings: you then move up after 27 of the last 36 moves succeed.
 
-A negyedik játék (a játékválasztóban a **4** billentyű): ablakmosás egy magas ház falán, függőállványról. A koszos
-ablakot előbb két kézzel, szivaccsal be kell habozni, aztán a gumis lehúzóval csíkról csíkra tisztára húzni; az üveg
-mögött közben előkerül a szoba. Négy emelet van reggeltől estig, menetenként más szobákkal (cukrászda, nappali,
-akváriumterem, játékbolt, múzeum, próbaterem), és mindegyikben történik valami vicces.
+**Moves.** There are 29 moves: stomps, hops, jumps, steps, squats, side kicks, punches, claps, raised and spread arms,
+leans and combinations. Each song gets its own dance figures, and replaying it does not repeat the same dance.
 
-- Ha kiszárad a szivacs, a láb melletti **pedálra** kell taposni. Az ablak alját lábbal, kefével is lehet súrolni.
-- A sarat dörzsölni, a matricát a sarkánál fogva lehúzni, a pókhálót lesöpörni kell. A galambot el lehet hessegetni,
-  mielőtt pöttyöt hagy.
-- Ha jön a **szél**, guggolj le! Ha egy ablak kész, két kézzel, egyetlen nagy húzással lehet lezárni, és az állvány
-  följebb emelkedik.
-- 1–2 játékos, három fokozat, közös idő és közös pont; mindenkinek saját ablaka van. A fokozat magától nem változik.
-  Veszíteni nem lehet: ha lejár az idő, az állvány továbbmegy, legfeljebb kevesebb csillag jár.
+**The track.** Shapes come towards you at the place where your body part has to be:
 
-Az **Egyéni igazítás** és a nevek ugyanúgy működnek, mint a Gyümölcsviharban. A kezdőlapi **Kamerapróba** megméri,
-mennyire követi a kamera a kezedet és a pedálra lépő lábadat; csak számokat ment, ide:
-`~/Library/Application Support/Habparade/proba.json`.
-A terve: `docs/superpowers/specs/2026-12-25-habparade-design.md`.
+- Round shapes are for hands, square ones for feet, and the large double ring for the upper body.
+- Cyan is always left and pink is always right. Gloves and shoes are marked B (*bal*, left) and J (*jobb*, right).
+- Long obstacles also rush in: a wall on one side (stand on the other), walls on both sides (stand in the middle), a low
+  block (straddle it), a beam (squat) and a floor strip (keep your foot on it). Captions and arrows explain the first few.
+- Now and then a silly shape such as a duck, doughnut or octopus arrives; hitting it earns 500 bonus points.
 
-## Engedélyek
+**Following the music.** Every dance opens with a light tunnel and a 32-beat warm-up. With YouTube music the game then
+listens live: the moves and the speed of the track follow calm parts and choruses, and low drum hits tend to bring foot
+moves while snares bring hand moves. Boombox speakers beside the road pulse with the beat, at most three times a second,
+and only gently when macOS "Reduce motion" is on.
 
-- **Kamera:** a mozdulatok felismeréséhez és a játékosok sziluettjéhez (a táncjátékban a jobb alsó sarokban, a Buborékbúvárban maga a búvár, a Gyümölcsviharban és a Habparádéban a pálya előtt álló alakotok). A kép csak a memóriában létezik, semmi nem kerül lemezre vagy hálózatra.
-- **Rendszerhang rögzítése:** csak YouTube-zenénél, a ritmus felismeréséhez. A hang sem kerül mentésre.
+**Places.** The road visits a different location every half minute: a Paris street, a moonlit city, a candy land, a
+crystal cave, an underwater world, a canyon, a space station and randomly generated neon worlds. Winter and Christmas
+songs get a snowy world.
 
-Ha véletlenül letiltottad: Rendszerbeállítások → Adatvédelem és biztonság → Kamera, illetve
-Képernyő- és rendszerhang-felvétel. Utána indítsd újra a játékot.
+**Preparing a song.** The *Előkészítés* (Prepare) button makes the game listen to a YouTube clip once, quietly, or analyse
+a local file in a few seconds. It then knows in advance where the chorus comes, and for YouTube clips it also picks a
+location that suits the colours of the video. Songs can be played without preparation too.
 
-## Felállás a TV-nél
+**Camera and video panels.** The **K** key toggles the camera image and the **V** key the music video. Movements are still
+tracked when the camera image is hidden.
 
-- Kösd a Macet HDMI-vel a TV-re, és kapcsold a TV-t **játék módba** (Game Mode), különben a kép késik.
-- A macOS Game Mode teljes képernyőn kapcsol be.
-- A MacBook maradjon nyitva, a TV alatt vagy mellett, a kamerája nézzen a játékosokra.
-- Álljatok kb. **2–3,5 méterre**, hogy fejtől lábfejig látszódjatok. Ha a láb nem látszik, csak felsőtestes
-  mozdulatok jönnek (nincs tappantás, terpesz, guggolás, ugrás).
-- A fény szemből vagy felülről jöjjön; a hátatok mögötti ablak vagy lámpa zavarja a felismerést.
-- Kalibráláskor álljatok nyugodtan körülbelül másfél másodpercig. Kétjátékos módban egyszerre legyetek a képben;
-  induláskor a bal oldali játékos az első.
-- Ha a pontozás rendszeresen késésnek látja a mozdulatokat, állíts a képkésés beállításán (alapérték: 50 ms).
-- Esti játéknál az ugrás kikapcsolható.
+**Hand trial.** *Kézpróba* in the settings takes a minute and measures how well the camera recognises the dance moves.
 
-## Hogyan működik az automatikus BPM?
+### How the beat is detected
 
-A program a hangban a hirtelen energiaugrásokat (dob, basszus, új hang) keresi, ezekből megméri, milyen
-időközönként ismétlődnek (ez a tempó), majd megkeresi, hol vannak pontosan az ütések.
+The program looks for sudden rises in energy (drums, bass, new notes), measures how often they repeat to get the tempo,
+and then locates the individual beats.
 
-- **Helyi fájlnál** az egész zenét közvetlenül elemzi.
-- **YouTube-nál** a videóból nem lehet kivenni a hangot, ezért az app belehallgat abba, amit a Mac lejátszik
-  (nagyjából 10–25 másodperc). Játék közben is végig figyel: ha a klipben megváltozik a zene vagy a tempó, néhány
-  másodperc múlva az új ritmusra jönnek a mozdulatok, a pontszám megmarad. Közben ne szóljon más a gépen.
-- **Amit megtanult, elmenti** a zenével, így a következő játéknál a tempóváltások már a helyükön vannak.
+- **Local files** are analysed directly.
+- **YouTube** audio cannot be extracted, so the app listens to what the Mac is playing, for roughly 10–25 seconds, and
+  keeps listening during play. If the tempo changes, the moves follow within a few seconds and the score is kept. Nothing
+  else should be playing on the Mac.
+- What it learns is saved with the song, so tempo changes are in the right place next time.
 
-Ha a ritmus bizonytalan, az app jelzi. Ilyenkor megfelezheted vagy megduplázhatod a tempót, vagy te magad
-kopoghatod ki a szóközzel (legalább 8 koppintás).
+If the result is uncertain, the app says so. You can halve or double the tempo, or tap the beat with the space bar (at
+least 8 taps).
 
-## Ismert korlátok
+## Bubble Diver (*Buborékbúvár*)
 
-- A felismerés tévedhet fél- vagy dupla tempót, és ritmus nélküli, lassan induló vagy nagyon változó zenénél
-  bizonytalan. YouTube-nál az első lejátszáskor a tempóváltást csak pár másodperc késéssel tudja követni.
-- Van olyan videó, amelyet a feltöltő nem enged más alkalmazásban lejátszani.
-- A YouTube-reklám alatt a pálya általában megáll és vár; ezt érdemes a saját gépeteken kipróbálni.
-- A kamerás felismerés tűrései még a TV előtti kipróbálásra várnak. Takarás, rossz fény vagy laza, egybeolvadó
-  ruha ronthatja. Ha nem látszol, a mozdulat kimarad, nem hibának számít.
-- Kétjátékos módban a követés arcfelismerés nélkül, helyzet alapján megy: ha egymást hosszan takarjátok,
-  felcserélődhettek.
-- Ha a két játékos nehézsége vagy a lábai láthatósága eltér, a pályájuk is különbözik.
+You stand in a glass dome deep under the sea. Put your hands or feet on the leaks until they seal. There are three waves,
+three difficulty levels and a shared score for one or two players.
 
-- A zene részeit pár másodperc késéssel ismeri fel, és eddig csak mesterséges zenén volt kipróbálva. Helyi
-  fájlnál nem követi a részeket, ott csak a bemelegítés és a helyszínváltás működik.
+If you miss a leak, water pours in, and if the dome fills up, both players lose. In the second and third waves a large
+animal swims into the glass, and the crack has to be sealed together. Sometimes a funny creature peeks out of a leak;
+touching it earns 200 points. Outside the dome, schools of fish, dolphins and a whale swim by.
 
-## A YouTube-ról
+Still to come: a tutorial, more locations, hand-operated buttons and joining mid-game.
 
-A videó mindig látható, takaratlan panelen, a hivatalos YouTube lejátszóban fut. Ha kikapcsolod, a zene
-tovább szól, de a lejátszó a YouTube szabályai miatt 200×200 pontos méretben a jobb alsó sarokban marad
-(helyi videófájlnál a kép teljesen eltűnik). A lejátszott hangba való
-belehallgatás viszont a YouTube felhasználási feltételei szempontjából **szürke zóna**: a hangot nem mentjük
-és nem adjuk tovább, de a YouTube feltételei ezt kifejezetten nem is engedik meg. Saját, otthoni
-használatra készült; ha biztosra akarsz menni, játssz helyi zenefájllal.
+## Fruit Storm (*Gyümölcsvihar*)
 
-## Demóvideók
+Slice the flying fruit with your hands, kick the rolling melons and coconuts, and do not touch the cactus. There are three
+waves, three difficulty levels and a shared score for one or two players. A giant melon arrives near the end of each wave:
+two players must hit it together, and a single player must hit it three times.
 
-`scripts/demo-video.sh` mind a négy játékról 30 másodperces videót készít a `build/demo` mappába. Nem nyit ablakot, és nem használ kamerát: két bábu játszik a valódi szabályok szerint, saját zenére. Az `ffmpeg` kell hozzá.
+There are five animated 3D locations: a beach, a jungle waterfall, an orchard, snowy mountains and a moon base. You can
+also ask for a surprise.
+
+## Foam Parade (*Habparádé*)
+
+Cover the dirty window in foam with a sponge in each hand, then pull it clean strip by strip with the squeegee. The room
+behind the glass gradually appears. You climb four floors from morning to evening, with different rooms each time: a
+bakery, a living room, an aquarium, a toy shop, a museum and a rehearsal room.
+
+- When the sponge dries out, step on the **pedal** by your feet. The bottom of the window can also be scrubbed with a foot.
+- Rub off mud, peel stickers from the corner and sweep away cobwebs. Shoo the pigeon before it leaves a spot.
+- Squat when the **wind** comes. Finish a clean window with one big two-handed pull, and the platform rises.
+- Each player has their own window; time and score are shared. You cannot lose, only earn fewer stars.
+
+## Camera trials and personal adjustment
+
+Each of the three mini-games has a *Kamerapróba* (Camera trial) that checks how well the camera sees you.
+
+In Fruit Storm and Foam Parade, *Egyéni igazítás* (Personal adjustment) remembers how far each player can reach, how fast
+they react and which moves suit them, and adapts the tasks. This is a handful of numbers stored locally, and it can be
+deleted with *Profilok törlése* (Delete profiles) in Fruit Storm.
+
+## Project layout
+
+| Target | Contents |
+| --- | --- |
+| `BeatCore` | Shared rules and calculations, without UI |
+| `MotionKit` | Shared camera, sound and display code |
+| `SolidKit` | Shared 3D drawing for Fruit Storm and Foam Parade |
+| `BubbleCore`, `FruitCore`, `FoamCore` | Testable rules of each mini-game |
+| `BubbleDiver`, `FruitStorm`, `FoamParade` | Views, drawing and sound of each mini-game |
+| `BeatMotion` | The app itself, the game picker and the dance game |
+
+The design documents and plans are in `docs/superpowers`, in Hungarian.
+
+`scripts/demo-video.sh` renders a 30-second demo video of each game into `build/demo`. It opens no window and uses no
+camera: two simulated players play by the real rules to original music. It needs `ffmpeg`.
+
+## Known limitations
+
+- Beat detection can settle on half or double the tempo, and is uncertain with music that has no clear rhythm, starts
+  slowly or changes a lot.
+- Some YouTube videos cannot be played in other apps because the uploader does not allow it.
+- During YouTube ads the track usually stops and waits; try this on your own setup.
+- Camera tolerances still need more testing in front of a TV. Poor light, loose clothing or one player covering the other
+  can affect recognition. In the dance game, a move you make while out of sight is skipped, not counted as a mistake.
+- Players are tracked by position, without face recognition, so they can be swapped if one hides the other for long.
+
+## About YouTube
+
+Videos play in the official YouTube player, in an always visible and uncovered panel. When the video is turned off, the
+music continues and the player stays in the corner at 200×200 points, as YouTube's rules require.
+
+Listening to the played audio is a **grey area** under YouTube's terms of service: the audio is neither saved nor shared,
+but the terms do not explicitly allow it either. The project was made for private home use. To be on the safe side, play
+with local music files.

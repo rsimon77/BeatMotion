@@ -2,7 +2,7 @@
 
 Magyar nyelvű, kamerás macOS-játékgyűjtemény tévére, két gyereknek (1 vagy 2 játékos). Swift 6, SwiftPM, macOS 15+, külső függőség nélkül.
 
-A játékok leírása a `README.md`-ben, a tervek a `docs/superpowers/specs` és `docs/superpowers/plans` mappában vannak. Új munka előtt a legfrissebb tervet olvasd el, ne az egész kódot.
+A játékok leírása a `README.hu.md`-ben (angolul: `README.md`; a kettőt együtt frissítsd), a tervek a `docs/superpowers/specs` és `docs/superpowers/plans` mappában vannak. Új munka előtt a legfrissebb tervet olvasd el, ne az egész kódot.
 
 ## Munkamód
 
